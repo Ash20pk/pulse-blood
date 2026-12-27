@@ -79,6 +79,10 @@ with sync_playwright() as p:
     check('no console errors', not errs, errs[:4])
     q = b.new_page(viewport={'width': 1180, 'height': 1000}); q.emulate_media(reduced_motion='reduce'); q.goto(url); q.wait_for_timeout(1800)
     n = q.evaluate("()=>new Promise(d=>{let n=0;const o=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(...a){n++;return o.apply(this,a)};setTimeout(()=>d(n),1000)})"); check('reduced motion holds still', n == 0, n)
+    # Five frames a second, as on a very slow computer: 1.1 seconds of holding must still be about that.
+    q = b.new_page(viewport={'width': 1180, 'height': 1000}); q.add_init_script("window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 200)"); q.goto(url); q.wait_for_timeout(1500)
+    h = q.locator('[data-piece=HoldButton]'); r = h.locator('canvas').bounding_box(); q.mouse.move(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); q.mouse.down(); q.wait_for_timeout(2200); q.mouse.up()
+    said = h.locator('figcaption span').inner_text(); check('a slow computer keeps real time', 'Used 1 ' in said, said); q.close()
     m = b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2); m.goto(url); m.wait_for_timeout(1000)
     check('phone has no sideways scroll', m.evaluate('document.documentElement.scrollWidth') <= 390)
     m.locator('[data-piece=CodeInput] canvas').scroll_into_view_if_needed(); m.wait_for_timeout(600); m.screenshot(path=out + '/phone.png')
