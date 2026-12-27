@@ -22,7 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        # A release is built on Linux, so it does not wait for one of GitHub's Macs, which can take hours.
+        os: ${{ fromJSON(startsWith(github.ref, 'refs/tags/') && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -72,14 +73,14 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
           npm init -y > /dev/null
-          npm install "$RUNNER_TEMP"/pulse-blood-*.tgz react react-dom typescript @types/react
+          npm install "$RUNNER_TEMP"/pulse-blood-ui-*.tgz react react-dom typescript @types/react
           cp "$GITHUB_WORKSPACE"/web/site/app/examples/*.tsx .
           npx tsc --noEmit --strict --jsx react-jsx --module esnext --moduleResolution bundler --target es2022 --lib es2023,dom --types react *.tsx
-          node --input-type=module -e "import * as p from 'pulse-blood/react'; import {createElement as h} from 'react'; import {renderToString as r} from 'react-dom/server'; const s = r(h(p.VoltButton, null, 'Save')); if (!s.includes('Save')) throw new Error(s); console.log(Object.keys(p).length, 'components')"
+          node --input-type=module -e "import * as p from 'pulse-blood-ui/react'; import {createElement as h} from 'react'; import {renderToString as r} from 'react-dom/server'; const s = r(h(p.VoltButton, null, 'Save')); if (!s.includes('Save')) throw new Error(s); console.log(Object.keys(p).length, 'components')"
       - uses: actions/upload-artifact@v7
         with:
           name: package
-          path: ${{ runner.temp }}/pulse-blood-*.tgz
+          path: ${{ runner.temp }}/pulse-blood-ui-*.tgz
           if-no-files-found: error
       - name: Pack the built pages for the browser tests
         run: tar czf "$RUNNER_TEMP/pages.tgz" web/react/dist web/demo/.vessel web/site/.vessel web/site/public web/site/app/gallery.ts

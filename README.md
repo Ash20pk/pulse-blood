@@ -13,11 +13,11 @@ A button that bends space until you let go. A switch where the moon slides over 
 27 pieces, as React components.
 
 ```sh
-npm install pulse-blood
+npm install pulse-blood-ui
 ```
 
 ```tsx
-import { VoltButton } from "pulse-blood/react"
+import { VoltButton } from "pulse-blood-ui/react"
 
 export default function Page() {
   return <VoltButton onPress={() => console.log("saved")}>Save</VoltButton>

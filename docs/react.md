@@ -1,11 +1,11 @@
 # Pulse for React
 
 ```sh
-npm install pulse-blood
+npm install pulse-blood-ui
 ```
 
 ```tsx
-import { DayNightSwitch } from "pulse-blood/react"
+import { DayNightSwitch } from "pulse-blood-ui/react"
 ```
 
 Every component is a client component and needs React 18 or later. On the server it renders the real control underneath, and the drawing starts in the browser.

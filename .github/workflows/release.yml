@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: npm
-      url: https://www.npmjs.com/package/pulse-blood/v/${{ needs.version.outputs.version }}
+      url: https://www.npmjs.com/package/pulse-blood-ui/v/${{ needs.version.outputs.version }}
     permissions:
       contents: write # create the GitHub release
       id-token: write # npm provenance
@@ -61,8 +61,8 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           [ -n "$NODE_AUTH_TOKEN" ] || { echo "::error::the NPM_TOKEN secret is not set, see RELEASING.md"; exit 1; }
-          if [ "$(npm view "pulse-blood@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then echo "already on npm"; exit 0; fi
-          npm publish "./package/pulse-blood-$VERSION.tgz" --access public --tag "$NPM_TAG" --provenance
+          if [ "$(npm view "pulse-blood-ui@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then echo "already on npm"; exit 0; fi
+          npm publish "./package/pulse-blood-ui-$VERSION.tgz" --access public --tag "$NPM_TAG" --provenance
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -70,4 +70,4 @@ jobs:
           awk -v h="## $VERSION" '$0 == h { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > notes.md
           gh release view "v$VERSION" > /dev/null 2>&1 && exit 0
           flag=--latest; [ "$NPM_TAG" = next ] && flag=--prerelease
-          gh release create "v$VERSION" "package/pulse-blood-$VERSION.tgz" --title "v$VERSION" --notes-file notes.md --verify-tag $flag
+          gh release create "v$VERSION" "package/pulse-blood-ui-$VERSION.tgz" --title "v$VERSION" --notes-file notes.md --verify-tag $flag

@@ -1,15 +1,15 @@
-# pulse-blood
+# pulse-blood-ui
 
 Animated buttons, switches, charts and loaders for React, written in [Blood](https://github.com/anomalyco/blood).
 
 ![Buttons from Pulse](https://raw.githubusercontent.com/Ash20pk/pulse-blood/main/docs/media/buttons.jpg)
 
 ```sh
-npm install pulse-blood
+npm install pulse-blood-ui
 ```
 
 ```tsx
-import { VoltButton, DayNightSwitch } from "pulse-blood/react"
+import { VoltButton, DayNightSwitch } from "pulse-blood-ui/react"
 
 <VoltButton onPress={save}>Save</VoltButton>
 <DayNightSwitch label="Night mode" defaultOn />

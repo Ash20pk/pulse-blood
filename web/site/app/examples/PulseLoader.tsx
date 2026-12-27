@@ -1,4 +1,4 @@
-import { PulseLoader } from "pulse-blood/react"
+import { PulseLoader } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

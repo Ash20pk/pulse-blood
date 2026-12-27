@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { SplitFlap } from "pulse-blood/react"
+import { SplitFlap } from "pulse-blood-ui/react"
 
 const messages = ["Now boarding", "Gate 7 open", "Shipped today", "Stay curious"]
 

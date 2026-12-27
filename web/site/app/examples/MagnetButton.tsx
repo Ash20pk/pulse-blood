@@ -1,4 +1,4 @@
-import { MagnetButton } from "pulse-blood/react"
+import { MagnetButton } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

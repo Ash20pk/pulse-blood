@@ -1,4 +1,4 @@
-import { FloodButton } from "pulse-blood/react"
+import { FloodButton } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (
