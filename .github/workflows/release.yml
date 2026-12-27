@@ -19,7 +19,7 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       npm_tag: ${{ steps.v.outputs.npm_tag }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - id: v
         name: Tag, package.json and CHANGELOG agree
         run: |
@@ -47,7 +47,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       NPM_TAG: ${{ needs.version.outputs.npm_tag }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: 24
