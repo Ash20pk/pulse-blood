@@ -1,6 +1,6 @@
 # Pulse in a Blood app
 
-Pieces are copied into your project, so you can change anything. You need Blood 0.0.24. Window apps are tested on macOS; Linux should work but nobody has tried it yet.
+All [219 pieces](pieces.md) work here. They are copied into your project, so you can change anything. You need Blood 0.0.24. Window apps are tested on macOS; Linux should work but nobody has tried it yet.
 
 ## Add pieces
 
