@@ -1,6 +1,7 @@
 """Uses every piece on the demo page the way a person would.  walk.py URL OUT [chrome|firefox|webkit]"""
-import os, sys, tempfile
+import os, sys
 from playwright.sync_api import sync_playwright
+from browser import launch
 url, out, kind = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else 'chrome')
 os.makedirs(out, exist_ok=True); bad = 0
 def check(name, good, extra=''):
@@ -14,18 +15,17 @@ def check(name, good, extra=''):
     if callable(extra): extra = extra()
     if not good: bad += 1
     if not good or '-v' in sys.argv: print('ok  ' if good else 'FAIL', name, extra)
-# Firefox wants a home folder it may write to, so it gets its own.
-HOME = {**os.environ, 'CFFIXED_USER_HOME': tempfile.mkdtemp()}
-os.makedirs(HOME['CFFIXED_USER_HOME'] + '/Library/Application Support')
 with sync_playwright() as p:
-    b = p.chromium.launch(channel='chrome', args=['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] if sys.platform == 'darwin' else ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']) if kind == 'chrome' else getattr(p, kind).launch(env=HOME)
+    b = launch(p, kind)
     pg = b.new_page(viewport={'width': 1180, 'height': 1000}, device_scale_factor=2)
     errs = []
     # Firefox says this about any page that uses its built-in unzip, even an empty one.
     own = lambda t: kind == 'firefox' and 'execution of microtasks on this page was reordered' in t
     pg.on('console', lambda m: errs.append(m.text[:300]) if m.type in ('error', 'warning') and not own(m.text) else None); pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
     pg.goto(url)
-    pg.wait_for_function("(()=>{const c=[...document.querySelectorAll('canvas')];return c.length==27&&c.every(x=>getComputedStyle(x).opacity=='1')})()", timeout=25000)
+    try: pg.wait_for_function("(()=>{const c=[...document.querySelectorAll('canvas')];return c.length==27&&c.every(x=>getComputedStyle(x).opacity=='1')})()", timeout=25000)
+    except Exception:
+        pg.screenshot(path=out + '/stuck.png'); print('FAIL the pictures never appeared', errs[:4]); sys.exit(1)
     if kind == 'chrome':
         tr = pg.evaluate("performance.getEntriesByType('resource').map(r=>r.transferSize)"); print('whole page downloaded, KB', round(sum(tr) / 1024))
     card = lambda n: pg.locator(f'[data-piece={n}]')
@@ -43,7 +43,11 @@ with sync_playwright() as p:
         pg.wait_for_timeout(350); pg.mouse.up(); pg.wait_for_timeout(150)
     # buttons, by pointer then by keyboard
     for n, h in (('FloodButton', 60), ('MagnetButton', 60), ('VoltButton', 60), ('BlackHoleButton', 500), ('HoldButton', 1400)):
-        click(n, hold=h); check(n + ' by pointer', lambda: 'Used 1 ' in note(n), lambda: note(n))
+        if n == 'HoldButton':
+            # Time in a piece runs slow when frames do, so hold until it bursts.
+            pg.mouse.move(*at(n)); pg.mouse.down(); pg.wait_for_timeout(h); check('HoldButton bursts', lambda: 'Used 1 ' in note(n), lambda: note(n)); pg.mouse.up()
+        else: click(n, hold=h)
+        check(n + ' by pointer', lambda: 'Used 1 ' in note(n), lambda: note(n))
     drag('SlideButton', -93, 110); check('SlideButton by pointer', lambda: 'Used 1 ' in note('SlideButton'), lambda: note('SlideButton'))
     click('MorphButton'); check('MorphButton waits for the work', lambda: 'Used 0' in note('MorphButton')); pg.wait_for_timeout(1000); check('MorphButton finishes', lambda: 'Used 1 ' in note('MorphButton'))
     pg.wait_for_timeout(1700)
@@ -55,7 +59,7 @@ with sync_playwright() as p:
     click('OrbitRadio', 92, -14); check('OrbitRadio by pointer', lambda: note('OrbitRadio') == 'Large', lambda: note('OrbitRadio')); card('OrbitRadio').locator('input').nth(2).focus(); pg.keyboard.press('ArrowLeft'); pg.wait_for_timeout(150); check('OrbitRadio by keyboard', lambda: note('OrbitRadio') == 'Medium', lambda: note('OrbitRadio'))
     click('StretchTabs', 108); check('StretchTabs by pointer', lambda: note('StretchTabs') == 'Year', lambda: note('StretchTabs')); card('StretchTabs').locator('input').nth(3).focus(); pg.keyboard.press('ArrowLeft'); pg.wait_for_timeout(150); check('StretchTabs by keyboard', lambda: note('StretchTabs') == 'Month', lambda: note('StretchTabs'))
     # numbers
-    drag('ElasticSlider', 0, 78, 14); check('ElasticSlider by pointer', lambda: note('ElasticSlider') in ('79', '80', '81'), lambda: note('ElasticSlider')); v = int(note('ElasticSlider')); card('ElasticSlider').locator('input').focus(); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(100); check('ElasticSlider by keyboard', lambda: int(note('ElasticSlider')) == v + 1, lambda: note('ElasticSlider'))
+    drag('ElasticSlider', 0, 78, 14); check('ElasticSlider by pointer', lambda: note('ElasticSlider') in ('79', '80', '81'), lambda: note('ElasticSlider')); pg.wait_for_timeout(500); v = int(note('ElasticSlider')); card('ElasticSlider').locator('input').focus(); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(100); check('ElasticSlider by keyboard', lambda: int(note('ElasticSlider')) == v + 1, lambda: note('ElasticSlider'))
     drag('Dial', 0, -45); check('Dial by pointer', lambda: note('Dial') in ('24', '25', '26'), lambda: note('Dial'))
     drag('RangeSlider', 52, 104, 6); check('RangeSlider high end', lambda: note('RangeSlider') in [f'$125 to ${k}' for k in range(445, 456)], lambda: note('RangeSlider')); card('RangeSlider').locator('input').first.focus(); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(100); check('RangeSlider low end by keyboard', lambda: note('RangeSlider').startswith('$126 '), lambda: note('RangeSlider'))
     click('Stepper', 100); check('Stepper up', lambda: note('Stepper') == '129', lambda: note('Stepper')); click('Stepper', -100); click('Stepper', -100); check('Stepper down', lambda: note('Stepper') == '127', lambda: note('Stepper'))
@@ -75,6 +79,14 @@ with sync_playwright() as p:
     check('no console errors', not errs, errs[:4])
     q = b.new_page(viewport={'width': 1180, 'height': 1000}); q.emulate_media(reduced_motion='reduce'); q.goto(url); q.wait_for_timeout(1800)
     n = q.evaluate("()=>new Promise(d=>{let n=0;const o=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(...a){n++;return o.apply(this,a)};setTimeout(()=>d(n),1000)})"); check('reduced motion holds still', n == 0, n)
+    # Five frames a second, as on a very slow computer. Counting frames gives the same answer on any machine:
+    # 1.1 seconds is about 6 of them, but 22 or more if the clock falls behind.
+    q = b.new_page(viewport={'width': 1180, 'height': 1000}); q.add_init_script("window.__n = 0; window.requestAnimationFrame = f => setTimeout(() => { window.__n++; f(performance.now()) }, 200)"); q.goto(url)
+    h = q.locator('[data-piece=HoldButton]'); q.wait_for_function("getComputedStyle(document.querySelector('[data-piece=HoldButton] canvas')).opacity == '1'", timeout=25000)
+    r = h.locator('canvas').bounding_box(); q.mouse.move(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); q.mouse.down(); start = q.evaluate('__n')
+    try: q.wait_for_function("document.querySelector('[data-piece=HoldButton] figcaption span').innerText.includes('Used 1 ')", polling=50, timeout=20000)
+    except Exception: pass
+    n = q.evaluate('__n') - start; q.mouse.up(); check('a slow computer keeps real time', 'Used 1 ' in h.locator('figcaption span').inner_text() and n < 15, f'{n} frames'); print('held for', n, 'slow frames'); q.close()
     m = b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2); m.goto(url); m.wait_for_timeout(1000)
     check('phone has no sideways scroll', m.evaluate('document.documentElement.scrollWidth') <= 390)
     m.locator('[data-piece=CodeInput] canvas').scroll_into_view_if_needed(); m.wait_for_timeout(600); m.screenshot(path=out + '/phone.png')

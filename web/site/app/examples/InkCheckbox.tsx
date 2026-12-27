@@ -1,4 +1,4 @@
-import { InkCheckbox } from "pulse-blood/react"
+import { InkCheckbox } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

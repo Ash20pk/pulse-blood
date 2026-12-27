@@ -1,4 +1,4 @@
-import { Stepper } from "pulse-blood/react"
+import { Stepper } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

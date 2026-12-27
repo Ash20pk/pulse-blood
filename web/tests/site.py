@@ -1,6 +1,7 @@
 """Uses the website like a visitor.  site.py URL OUT [chrome|firefox|webkit]"""
-import json, os, pathlib, sys, tempfile
+import json, os, pathlib, sys
 from playwright.sync_api import sync_playwright
+from browser import launch
 url, out, kind = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else 'chrome')
 os.makedirs(out, exist_ok=True); bad = 0
 root = pathlib.Path(__file__).parent.parent / 'site'
@@ -8,9 +9,8 @@ names = [p['name'] for g in json.loads((root / 'tools/gallery.json').read_text()
 def check(name, good, extra=''):
     global bad
     if not good: bad += 1; print('FAIL', name, extra)
-home = {**os.environ, 'CFFIXED_USER_HOME': tempfile.mkdtemp()}; os.makedirs(home['CFFIXED_USER_HOME'] + '/Library/Application Support')
 with sync_playwright() as p:
-    b = p.chromium.launch(channel='chrome', args=['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] if sys.platform == 'darwin' else ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']) if kind == 'chrome' else getattr(p, kind).launch(env=home)
+    b = launch(p, kind)
     pg = b.new_page(viewport={'width': 1600, 'height': 900}); errs = []
     own = lambda t: kind == 'firefox' and 'execution of microtasks on this page was reordered' in t
     pg.on('console', lambda m: errs.append(m.text[:300]) if m.type in ('error', 'warning') and not own(m.text) else None); pg.on('pageerror', lambda e: errs.append(str(e)[:300]))

@@ -1,4 +1,4 @@
-import { RangeSlider } from "pulse-blood/react"
+import { RangeSlider } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

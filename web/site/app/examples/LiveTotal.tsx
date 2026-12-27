@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { LiveTotal } from "pulse-blood/react"
+import { LiveTotal } from "pulse-blood-ui/react"
 
 export default function Example() {
   const [total, setTotal] = useState(48294)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type { CSSProperties } from "react"
-import { LiquidSwitch } from "pulse-blood/react"
+import { LiquidSwitch } from "pulse-blood-ui/react"
 import { Creature } from "./creature-view"
 import { GALLERY } from "./gallery"
 import type { Piece } from "./gallery"
@@ -92,8 +92,8 @@ export default function Page() {
           <div className="head"><h2>Set up</h2></div>
           <ol>
             <li><h3>Start a Vessel app</h3><p>Skip this if you have one.</p><pre tabIndex={0}><code>npx create-vessel-app my-app</code></pre></li>
-            <li><h3>Add Pulse</h3><p>It brings its own font and needs nothing else.</p><pre tabIndex={0}><code>npm install pulse-blood</code></pre></li>
-            <li><h3>Use a piece</h3><p>Paste this in, or copy any example above.</p><pre tabIndex={0}><code>{`import { VoltButton } from "pulse-blood/react"\n\n<VoltButton onPress={save}>Save</VoltButton>`}</code></pre></li>
+            <li><h3>Add Pulse</h3><p>It brings its own font and needs nothing else.</p><pre tabIndex={0}><code>npm install pulse-blood-ui</code></pre></li>
+            <li><h3>Use a piece</h3><p>Paste this in, or copy any example above.</p><pre tabIndex={0}><code>{`import { VoltButton } from "pulse-blood-ui/react"\n\n<VoltButton onPress={save}>Save</VoltButton>`}</code></pre></li>
           </ol>
           <dl>
             <div><dt>Small downloads</dt><dd>The first piece on a page brings a shared core of about 71 KB. Most pieces after that add 3 to 4 KB.</dd></div>

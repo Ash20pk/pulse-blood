@@ -1,4 +1,4 @@
-import { VoiceOrb } from "pulse-blood/react"
+import { VoiceOrb } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

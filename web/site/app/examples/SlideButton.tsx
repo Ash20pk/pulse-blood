@@ -1,4 +1,4 @@
-import { SlideButton } from "pulse-blood/react"
+import { SlideButton } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

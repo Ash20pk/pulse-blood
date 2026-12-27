@@ -1,4 +1,4 @@
-import { CodeInput } from "pulse-blood/react"
+import { CodeInput } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

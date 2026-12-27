@@ -1,4 +1,4 @@
-import { ElasticSlider } from "pulse-blood/react"
+import { ElasticSlider } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (
