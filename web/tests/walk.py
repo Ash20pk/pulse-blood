@@ -1,6 +1,7 @@
 """Uses every piece on the demo page the way a person would.  walk.py URL OUT [chrome|firefox|webkit]"""
-import os, sys, tempfile
+import os, sys
 from playwright.sync_api import sync_playwright
+from browser import launch
 url, out, kind = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else 'chrome')
 os.makedirs(out, exist_ok=True); bad = 0
 def check(name, good, extra=''):
@@ -14,18 +15,17 @@ def check(name, good, extra=''):
     if callable(extra): extra = extra()
     if not good: bad += 1
     if not good or '-v' in sys.argv: print('ok  ' if good else 'FAIL', name, extra)
-# Firefox wants a home folder it may write to, so it gets its own.
-HOME = {**os.environ, 'CFFIXED_USER_HOME': tempfile.mkdtemp()}
-os.makedirs(HOME['CFFIXED_USER_HOME'] + '/Library/Application Support')
 with sync_playwright() as p:
-    b = p.chromium.launch(channel='chrome', args=['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] if sys.platform == 'darwin' else ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']) if kind == 'chrome' else getattr(p, kind).launch(env=HOME)
+    b = launch(p, kind)
     pg = b.new_page(viewport={'width': 1180, 'height': 1000}, device_scale_factor=2)
     errs = []
     # Firefox says this about any page that uses its built-in unzip, even an empty one.
     own = lambda t: kind == 'firefox' and 'execution of microtasks on this page was reordered' in t
     pg.on('console', lambda m: errs.append(m.text[:300]) if m.type in ('error', 'warning') and not own(m.text) else None); pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
     pg.goto(url)
-    pg.wait_for_function("(()=>{const c=[...document.querySelectorAll('canvas')];return c.length==27&&c.every(x=>getComputedStyle(x).opacity=='1')})()", timeout=25000)
+    try: pg.wait_for_function("(()=>{const c=[...document.querySelectorAll('canvas')];return c.length==27&&c.every(x=>getComputedStyle(x).opacity=='1')})()", timeout=25000)
+    except Exception:
+        pg.screenshot(path=out + '/stuck.png'); print('FAIL the pictures never appeared', errs[:4]); sys.exit(1)
     if kind == 'chrome':
         tr = pg.evaluate("performance.getEntriesByType('resource').map(r=>r.transferSize)"); print('whole page downloaded, KB', round(sum(tr) / 1024))
     card = lambda n: pg.locator(f'[data-piece={n}]')
@@ -43,7 +43,11 @@ with sync_playwright() as p:
         pg.wait_for_timeout(350); pg.mouse.up(); pg.wait_for_timeout(150)
     # buttons, by pointer then by keyboard
     for n, h in (('FloodButton', 60), ('MagnetButton', 60), ('VoltButton', 60), ('BlackHoleButton', 500), ('HoldButton', 1400)):
-        click(n, hold=h); check(n + ' by pointer', lambda: 'Used 1 ' in note(n), lambda: note(n))
+        if n == 'HoldButton':
+            # Time in a piece runs slow when frames do, so hold until it bursts.
+            pg.mouse.move(*at(n)); pg.mouse.down(); pg.wait_for_timeout(h); check('HoldButton bursts', lambda: 'Used 1 ' in note(n), lambda: note(n)); pg.mouse.up()
+        else: click(n, hold=h)
+        check(n + ' by pointer', lambda: 'Used 1 ' in note(n), lambda: note(n))
     drag('SlideButton', -93, 110); check('SlideButton by pointer', lambda: 'Used 1 ' in note('SlideButton'), lambda: note('SlideButton'))
     click('MorphButton'); check('MorphButton waits for the work', lambda: 'Used 0' in note('MorphButton')); pg.wait_for_timeout(1000); check('MorphButton finishes', lambda: 'Used 1 ' in note('MorphButton'))
     pg.wait_for_timeout(1700)

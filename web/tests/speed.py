@@ -1,10 +1,10 @@
 """Frame rate after some use, one browser at a time.  speed.py URL [chrome|firefox|webkit]..."""
-import os, sys, tempfile
+import os, sys
 from playwright.sync_api import sync_playwright
-home = {**os.environ, 'CFFIXED_USER_HOME': tempfile.mkdtemp()}; os.makedirs(home['CFFIXED_USER_HOME'] + '/Library/Application Support')
+from browser import launch
 with sync_playwright() as p:
     for kind in sys.argv[2:]:
-        b = p.chromium.launch(channel='chrome', args=['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] if sys.platform == 'darwin' else ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']) if kind == 'chrome' else getattr(p, kind).launch(env=home)
+        b = launch(p, kind)
         pg = b.new_page(viewport={'width': 1180, 'height': 1000}, device_scale_factor=2); pg.goto(sys.argv[1]); pg.wait_for_timeout(1500)
         for i in range(2): pg.locator('[data-piece=LiquidSwitch] button').focus(); pg.keyboard.press('Space'); pg.wait_for_timeout(400)
         for n in ('FloodButton', 'OrbitRadio', 'LiquidBars'):
