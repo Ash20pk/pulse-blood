@@ -1,0 +1,54 @@
+namespace pulse.alerts
+
+/// Ribbon banner: an announcement that waves, and lifts where you point.
+pub struct Strip { pub text: str = "New season, new kit.   Free this week.   Tell a friend.   ", lift: pulse.Spring = pulse.Spring {}, at: f32 = 0.0 }
+
+/// How high the ribbon hangs at `x`.
+priv fn wave(f: pulse.Frame, x: f32, base: f32, phase: f32, at: f32, lift: f32) -> f32 {
+    f.cy + base + pulse.sin(x * 0.0095 + f.t * 1.5 + phase) * 36.0 - pulse.exp((x - at) * (x - at) / -9000.0) * 26.0 * lift
+}
+
+impl pulse.Piece for Strip {
+    fn frame(mut s: Strip, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if f.over { s.at = f.x }
+        let lift = s.lift.go(f, if f.over { 1.0 } else { 0.0 }, 90.0, 14.0)
+        p.save()
+        p.clip_box(0.0, 0.0, f.w, f.h, 28.0)
+        let n = (f.w / 10.0).to_u64() + 3
+        for j in 0..2u64 {
+            let front = j == 1
+            let base: f32 = if front { -14.0 } else { 26.0 }
+            let phase: f32 = if front { 0.0 } else { 1.9 }
+            let c = if front { p.theme.accent } else { pulse.hex(0x5b0f1c) }
+            // Quads laid edge to edge: a strip this thin needs no triangulating.
+            let y0 = wave(f, -10.0, base, phase, s.at, lift)
+            for i in 1..n {
+                let x = i.to_f32() * 10.0 - 10.0
+                let y1 = wave(f, x, base, phase, s.at, lift)
+                p.slab(x - 10.0, x, y0 - 25.0, y1 - 25.0, y0 + 25.0, y1 + 25.0, c)
+                y0 = y1
+            }
+        }
+        let long = p.width(s.text, 23.0, .Semibold)
+        if long > 1.0 {
+            let x = 0.0 - pulse.wrap(f.t * 70.0, long)
+            while x < f.w {
+                for c in s.text.chars() {
+                    let w = p.advance(c, 23.0, .Semibold)
+                    if x > -20.0 && x < f.w + 20.0 {
+                        let mid = x + w * 0.5
+                        let slope = (wave(f, mid + 6.0, -14.0, 0.0, s.at, lift) - wave(f, mid - 6.0, -14.0, 0.0, s.at, lift)) / 12.0
+                        p.save()
+                        p.shift(mid, wave(f, mid, -14.0, 0.0, s.at, lift))
+                        p.spin(pulse.atan2(slope, 1.0))
+                        p.letter(c, 0.0, 8.2, 23.0, .Semibold, p.theme.text)
+                        p.restore()
+                    }
+                    x += w
+                }
+            }
+        }
+        p.restore()
+        if f.click { .Fired } else { .Idle }
+    }
+}

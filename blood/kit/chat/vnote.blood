@@ -1,0 +1,61 @@
+namespace pulse.chat
+
+/// Voice note: hold the wave in your hand.
+pub struct Vnote {
+    pub seconds: f32 = 24.0
+    pub playing: bool = false
+    /// 0..1 of the way through.
+    pub value: f32 = 0.0
+}
+
+impl pulse.Piece for Vnote {
+    fn frame(mut s: Vnote, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let x = f.cx - 140.0
+        let hit = f.click && f.hit(280.0, 80.0)
+        if hit { s.playing = !s.playing }
+        let on = s.playing || f.demo()
+        if on {
+            s.value += f.dt / pulse.max(1.0, if f.demo() { 5.0 } else { s.seconds })
+            if s.value >= 1.0 {
+                s.value = 0.0
+                s.playing = false
+            }
+        }
+        let q = pulse.unit(s.value)
+        let white = pulse.hex(0xffffff)
+        p.box(x, f.cy - 37.0, 280.0, 74.0, 37.0, p.theme.accent)
+        p.dot(x + 38.0, f.cy, 24.0, white)
+        if on {
+            p.box(x + 30.0, f.cy - 9.0, 6.0, 18.0, 2.0, p.theme.accent)
+            p.box(x + 41.0, f.cy - 9.0, 6.0, 18.0, 2.0, p.theme.accent)
+        } else { p.poly([pulse.pt(x + 32.0, f.cy - 10.0), pulse.pt(x + 49.0, f.cy), pulse.pt(x + 32.0, f.cy + 10.0)], p.theme.accent) }
+        let pale = pulse.mix(p.theme.accent, white, 0.32)
+        let u0: f32 = 0.0
+        let a0: f32 = 0.0
+        let b0: f32 = 0.0
+        for i in 0..61u64 {
+            let n = i.to_f32()
+            let u = n / 60.0
+            let d = (u - q) * 6.0
+            let h = (5.0 + 15.0 * pulse.abs(pulse.sin(n * 0.5) * pulse.sin(n * 0.19 + 1.0))) * (0.7 + pulse.exp(0.0 - d * d) * 0.8)
+            let a = f.cy - h * (1.0 + 0.15 * pulse.sin(f.t * 9.0 + n))
+            let b = f.cy + h * (1.0 + 0.15 * pulse.cos(f.t * 8.0 + n))
+            if i > 0 {
+                let l = x + 76.0 + u0 * 142.0
+                let r = x + 76.0 + u * 142.0
+                if u <= q || u0 >= q { p.slab(l, r, a0, a, b0, b, if u <= q { white } else { pale }) } else {
+                    // The playhead falls inside this one: cut it in two.
+                    let k = (q - u0) / (u - u0)
+                    let m = pulse.lerp(l, r, k)
+                    p.slab(l, m, a0, pulse.lerp(a0, a, k), b0, pulse.lerp(b0, b, k), white)
+                    p.slab(m, r, pulse.lerp(a0, a, k), a, pulse.lerp(b0, b, k), b, pale)
+                }
+            }
+            u0 = u
+            a0 = a
+            b0 = b
+        }
+        p.tx(pulse.minutes(((1.0 - q) * s.seconds + 0.5).to_u64()), x + 248.0, f.cy, 15.0, p.theme.text)
+        if hit { pulse.Out.On { on: s.playing } } else { .Idle }
+    }
+}

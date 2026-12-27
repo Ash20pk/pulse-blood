@@ -1,0 +1,37 @@
+namespace pulse.alerts
+
+pub struct Note { pub text: str, pub color: u32 }
+
+const SHADES: [u32; 3] = [0x37303e, 0x2c2533, 0x231c27]
+
+/// Notification pile: open it with a click and the three slide apart.
+pub struct Pile {
+    pub items: [pulse.alerts.Note; 3] = [
+        pulse.alerts.Note { text: "Mira sent a sketch", color: 0xcf1b2b }
+        pulse.alerts.Note { text: "Build passed", color: 0x2fbf7a }
+        pulse.alerts.Note { text: "Lunch at one", color: 0xe0982a }
+    ]
+    pub open: bool = true
+    u: [pulse.Spring; 3] = [pulse.Spring {}; 3]
+}
+
+impl pulse.Piece for Pile {
+    fn frame(mut s: Pile, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(280.0, 200.0)
+        if hit || (f.cue && f.beat % 2 == 1) { s.open = !s.open }
+        for k in 0..3u64 {
+            let i = 2 - k
+            let n = i.to_f32()
+            let u = s.u[i].go(f, if s.open { 1.0 } else { 0.0 }, 150.0 - n * 25.0, 12.0)
+            let y = f.cy + pulse.lerp(-34.0 + n * 13.0, (n - 1.0) * 64.0 - 30.0, u)
+            let w = 270.0 * (1.0 - (1.0 - u) * n * 0.07)
+            let x = f.cx - w * 0.5
+            p.panel(x, y, w, 58.0, 19.0, pulse.mix(pulse.hex(SHADES[i]), pulse.hex(0x2c2533), u), 1.5, pulse.hex(0x4a4152))
+            let seen: f32 = if i == 0 { 1.0 } else { pulse.unit(u) }
+            if seen < 0.02 { continue }
+            p.dot(x + 30.0, y + 29.0, 12.0, pulse.hexa(s.items[i].color, seen))
+            p.say(s.items[i].text, x + 54.0, y + 29.0, 16.0, .Left, pulse.fade(p.theme.text, seen))
+        }
+        if hit { pulse.Out.On { on: s.open } } else { .Idle }
+    }
+}

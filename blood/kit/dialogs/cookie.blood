@@ -1,0 +1,77 @@
+namespace pulse.dialogs
+
+const BITES: u64 = 7
+const EDGE: u64 = 120
+
+/// Honest cookie: every click takes a bite, and the eighth brings a fresh one.
+pub struct Cookie {
+    pub gone: str = "All gone"
+    bites: u64 = 0
+    pop: pulse.Spring = pulse.Spring.at(1.0)
+    crumbs: pulse.Burst = pulse.Burst {}
+}
+
+/// How far the cookie reaches toward `a` once `bites` are taken: each bite is five small tooth marks.
+priv fn reach(a: f32, bites: u64) -> f32 {
+    let far: f32 = 80.0
+    let ux = pulse.cos(a)
+    let uy = pulse.sin(a)
+    for i in 0..bites {
+        let q = i.to_f32() * 0.95 - 0.9
+        let bx = pulse.cos(q) * 66.0
+        let by = pulse.sin(q) * 66.0
+        if bx * ux + by * uy < 0.0 { continue }
+        for j in 0..5u64 {
+            let t = j.to_f32() * pulse.TAU / 5.0
+            let cx = bx + pulse.cos(t) * 14.0
+            let cy = by + pulse.sin(t) * 14.0
+            let along = cx * ux + cy * uy
+            let off = 17.0 * 17.0 - (cx * cx + cy * cy - along * along)
+            if off > 0.0 { far = pulse.min(far, along - pulse.sqrt(off)) }
+        }
+    }
+    far
+}
+
+impl pulse.Piece for Cookie {
+    fn frame(mut s: Cookie, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(170.0, 170.0)
+        if hit || f.cue {
+            if s.bites >= BITES { s.bites = 0 } else {
+                let a = s.bites.to_f32() * 0.95 - 0.9
+                s.bites += 1
+                s.crumbs.boom(f, f.cx + pulse.cos(a) * 60.0, f.cy + pulse.sin(a) * 60.0, 16, 170.0, 0.0)
+                s.pop.kick(-5.0)
+            }
+        }
+        let k = s.pop.go(f, 1.0, 260.0, 9.0)
+        p.save()
+        p.shift(f.cx, f.cy)
+        p.zoom(k, k)
+        for layer in 0..2u64 {
+            p.start()
+            for i in 0..EDGE {
+                let a = i.to_f32() / 120.0 * pulse.TAU
+                let ux = pulse.cos(a)
+                let uy = pulse.sin(a)
+                let r = reach(a, s.bites)
+                if layer == 1 { r = pulse.min(r, 72.0 - ux * 4.0 - uy * 5.0) }
+                p.line_to(ux * r, uy * r)
+            }
+            p.close()
+            p.fill_with(if layer == 0 { pulse.hex(0xd99a5b) } else { pulse.hex(0xe8b176) })
+        }
+        for i in 0..13u64 {
+            let n = i.to_f32()
+            let a = n * 2.4
+            let d = 16.0 + pulse.hash(n) * 48.0
+            // A chip on the edge of a bite is bitten too.
+            let r = pulse.min(5.0 + pulse.hash(n + 9.0) * 5.0, reach(a, s.bites) - d)
+            if r > 1.0 { p.dot(pulse.cos(a) * d, pulse.sin(a) * d, r, if i % 3 == 0 { p.theme.accent } else { pulse.hex(0x5b2a18) }) }
+        }
+        p.restore()
+        s.crumbs.paint(mut p, f, 620.0, pulse.hex(0xe8b176))
+        if s.bites >= BITES { p.tx(s.gone, f.cx, f.cy + 96.0, 16.0, p.theme.text) }
+        if hit { pulse.Out.Value { v: s.bites.to_f32() } } else { .Idle }
+    }
+}

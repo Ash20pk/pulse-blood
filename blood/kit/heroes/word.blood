@@ -1,0 +1,67 @@
+namespace pulse.heroes
+
+@derive(Copy)
+struct Grain { x: f32, y: f32, hx: f32, hy: f32, vx: f32 = 0.0, vy: f32 = 0.0 }
+
+/// Particle type: push it, and click to blow it apart.
+pub struct Word {
+    pub text: str = "BLOOD"
+    /// Points between grains. Smaller is finer, and costs more.
+    pub gap: f32 = 5.0
+    grains: Vec<pulse.heroes.Grain> = []
+    made: str = ""
+    wide: f32 = 0.0
+    dice: pulse.Dice = pulse.Dice.new(41)
+}
+
+impl pulse.Piece for Word {
+    fn frame(mut s: Word, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if s.wide != f.w || s.made != s.text {
+            s.wide = f.w
+            s.made = s.text.clone()
+            s.grains.clear()
+            let size = pulse.min(f.w * 0.25, 176.0)
+            for q in p.grains(s.text, f.cx, f.cy, size, pulse.max(2.0, s.gap)) { s.grains.push(pulse.heroes.Grain { x: q.x, y: q.y, hx: q.x, hy: q.y }) }
+        }
+        let n = s.grains.len()
+        if (f.click || (f.cue && f.beat % 4 == 2)) && !f.still {
+            for i in 0..n {
+                let a = s.dice.span(0.0, pulse.TAU)
+                let v = s.dice.span(5.0, 23.0)
+                s.grains[i].vx += pulse.cos(a) * v
+                s.grains[i].vy += pulse.sin(a) * v
+            }
+        }
+        // Speeds are points per sixtieth of a second, so the feel is the same at any frame rate.
+        let k = f.dt * 60.0
+        let slow = pulse.pow(0.87, k)
+        let push = f.over && f.key == .None
+        for i in 0..n {
+            let g = s.grains[i]
+            if f.still {
+                p.speck(g.hx, g.hy, 3.2, p.theme.accent)
+                continue
+            }
+            let ax = (g.hx - g.x) * 0.045
+            let ay = (g.hy - g.y) * 0.045
+            if push {
+                let dx = g.x - f.x
+                let dy = g.y - f.y
+                let q = dx * dx + dy * dy
+                if q < 7000.0 {
+                    let z = (1.0 - q / 7000.0) * 5.0 / (pulse.sqrt(q) + 1.0)
+                    ax += dx * z
+                    ay += dy * z
+                }
+            }
+            g.vx = (g.vx + ax * k) * slow
+            g.vy = (g.vy + ay * k) * slow
+            g.x += g.vx * k
+            g.y += g.vy * k
+            s.grains[i] = g
+            let fast = pulse.min(1.0, (pulse.abs(g.vx) + pulse.abs(g.vy)) / 7.0)
+            p.speck(g.x, g.y, 3.2 + fast * 1.6, if fast > 0.5 { pulse.hex(0xffd9dc) } else if fast > 0.12 { p.theme.bright } else { p.theme.accent })
+        }
+        if f.click { .Fired } else { .Idle }
+    }
+}

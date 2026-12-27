@@ -1,0 +1,47 @@
+namespace pulse.pickers
+
+/// Rolling stepper: the digits spin like a counter. Up and Down, or the two buttons.
+pub struct Count {
+    pub value: u64 = 128
+    pub most: u64 = 999
+    reels: [pulse.Spring; 3] = [pulse.Spring {}; 3]
+    knock: [pulse.Spring; 2] = [pulse.Spring.at(1.0); 2]
+}
+
+impl pulse.Piece for Count {
+    fn frame(mut s: Count, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.value
+        let mouse = f.key == .None
+        let less = (mouse && f.tapped(f.cx - 125.0, f.cy - 25.0, 50.0, 50.0)) || f.key == .Down || f.key == .Left
+        let more = (mouse && f.tapped(f.cx + 75.0, f.cy - 25.0, 50.0, 50.0)) || f.key == .Up || f.key == .Right
+        if less && s.value > 0 { s.value -= 1 }
+        if more && s.value < s.most { s.value += 1 }
+        if less { s.knock[0].kick(-5.0) }
+        if more { s.knock[1].kick(-5.0) }
+        let moved = s.value != was
+        if f.cue {
+            let k = f.beat % 4
+            s.value = if k == 2 { if s.value > 12 { s.value - 12 } else { 0 } } else { s.value + (if k == 0 { 7 } else if k == 1 { 34 } else { 96 }) }
+            if s.value > s.most { s.value = 128 }
+        }
+        let n = s.value
+        for i in 0..3u64 {
+            let at = s.reels[i].go(f, n.to_f32(), 95.0, 13.0)
+            p.reel(f.cx + 18.0 - i.to_f32() * 36.0, f.cy - 42.0, 36.0, 84.0, pulse.max(at, 0.0), 58.0, p.theme.text)
+            n = n / 10
+        }
+        for k in 0..2u64 {
+            let x = f.cx + (if k == 0 { -100.0 } else { 100.0 })
+            let z = s.knock[k].go(f, 1.0, 320.0, 14.0)
+            let over = mouse && f.within(x - 25.0, f.cy - 25.0, 50.0, 50.0)
+            let base = if k == 0 { pulse.hex(0x2a2430) } else { p.theme.accent }
+            p.save()
+            p.about(x, f.cy, 0.0, z)
+            p.box(x - 25.0, f.cy - 25.0, 50.0, 50.0, 17.0, if over { pulse.mix(base, pulse.hex(0xffffff), 0.12) } else { base })
+            p.seg(x - 7.0, f.cy, x + 7.0, f.cy, 2.4, pulse.hex(0xffffff))
+            if k == 1 { p.seg(x, f.cy - 7.0, x, f.cy + 7.0, 2.4, pulse.hex(0xffffff)) }
+            p.restore()
+        }
+        if moved { pulse.Out.Value { v: s.value.to_f32() } } else { .Idle }
+    }
+}

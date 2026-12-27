@@ -1,0 +1,33 @@
+namespace pulse.content
+
+/// Shortcut keys: they really travel.
+pub struct Keys {
+    pub items: [str; 3] = ["cmd", "shift", "K"]
+    on: u64 = 2
+    age: [f32; 3] = [9.0; 3]
+    y: [pulse.Spring; 3] = [pulse.Spring {}; 3]
+}
+
+impl pulse.Piece for Keys {
+    fn frame(mut s: Keys, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.on = f.choose(s.on, 3, 88.0, 96.0)
+        let hit = f.click && (f.key != .None || f.hit(264.0, 96.0))
+        if hit { s.age[s.on] = 0.0 }
+        if f.cue { s.age[f.beat % 3] = 0.0 }
+        for i in 0..3u64 {
+            s.age[i] += f.dt
+            let a = s.age[i]
+            let hot = i == 2
+            let down = a < 0.13 || (f.down && f.key == .None && s.on == i && f.hit(264.0, 96.0))
+            let y = f.cy + s.y[i].go(f, if down { 13.0 } else { 0.0 }, 700.0, 24.0)
+            let x = f.cx + (i.to_f32() - 1.0) * 88.0
+            if a < 1.0 && !f.still { p.box_line(x - 40.0 - a * 26.0, f.cy - 34.0 - a * 20.0, 80.0 + a * 52.0, 88.0 + a * 40.0, 22.0 + a * 14.0, 2.5 * (1.0 - a), pulse.fade(p.theme.bright, 1.0 - a)) }
+            p.box(x - 39.0, f.cy - 24.0, 78.0, 76.0, 19.0, pulse.hex(if hot { 0x7a0f1b } else { 0x1c1721 }))
+            p.box(x - 39.0, y - 40.0, 78.0, 74.0, 19.0, if hot { p.theme.accent } else { pulse.hex(0x3a3142) })
+            p.box(x - 31.0, y - 36.0, 62.0, 60.0, 14.0, pulse.hex(if hot { 0xe2293a } else { 0x463b4f }))
+            p.tx(s.items[i], x, y - 6.0, if hot { 28.0 } else { 17.0 }, p.theme.text)
+            if f.focus && s.on == i { p.box_line(x - 43.0, y - 44.0, 86.0, 82.0, 22.0, 2.0, p.theme.glow) }
+        }
+        if hit { pulse.Out.Pick { ix: s.on } } else { .Idle }
+    }
+}

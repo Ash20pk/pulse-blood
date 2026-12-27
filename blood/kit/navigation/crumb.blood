@@ -1,0 +1,61 @@
+namespace pulse.navigation
+
+/// Elastic breadcrumbs: they make room for the one you point at. Up to six.
+pub struct Crumb {
+    pub items: Vec<str> = ["Home", "Projects", "Orbit", "Settings"]
+    /// The page you are on.
+    pub at: u64 = 3
+    wide: [pulse.Spring; 6] = [pulse.Spring {}; 6]
+    lit: [pulse.Spring; 6] = [pulse.Spring {}; 6]
+}
+
+impl pulse.Piece for Crumb {
+    fn frame(mut s: Crumb, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = if s.items.len() > 6 { 6 } else { s.items.len() }
+        if n == 0 { return .Idle }
+        // The pointer and the picture agree: both use where each arrow is drawn.
+        let total: f32 = 0.0
+        for i in 0..n { total += s.wide[i].x + 4.0 }
+        let left = f.cx - total * 0.5
+        let over = n
+        if f.over && f.key == .None && pulse.abs(f.y - f.cy) < 40.0 {
+            let x = left
+            for i in 0..n {
+                let w = s.wide[i].x + 4.0
+                if f.x >= x && f.x < x + w { over = i }
+                x += w
+            }
+        }
+        let was = s.at
+        if f.click && over < n { s.at = over }
+        if f.key == .Right && s.at + 1 < n { s.at += 1 }
+        if f.key == .Left && s.at > 0 { s.at -= 1 }
+        let picked = s.at != was
+        if f.cue { s.at = (3 + f.beat * 2 + f.beat / 2) % n }
+        let big = if over < n { over } else { s.at }
+        let x = left
+        for i in 0..n {
+            let on = i == big
+            let w = s.wide[i].go(f, if on { 112.0 } else { 50.0 }, 190.0, 13.0)
+            let u = s.lit[i].go(f, if i > s.at { 0.0 } else if on { 1.0 } else { 0.45 }, 120.0, 14.0)
+            let c = pulse.mix(pulse.hex(0x2a2130), p.theme.accent, u)
+            p.start()
+            p.line_to(x, f.cy - 26.0)
+            p.line_to(x + w - 10.0, f.cy - 26.0)
+            p.line_to(x + w + 6.0, f.cy)
+            p.line_to(x + w - 10.0, f.cy + 26.0)
+            p.line_to(x, f.cy + 26.0)
+            p.line_to(x + 14.0, f.cy)
+            p.close()
+            p.fill_with(c)
+            p.stroke_with(5.0, c)
+            let long = pulse.unit((w - 74.0) / 36.0)
+            let short = pulse.unit(1.0 - (w - 60.0) / 24.0)
+            let mid = x + w * 0.5 + 3.0
+            if long > 0.0 { p.tx(s.items[i], mid, f.cy, 15.0, pulse.fade(p.theme.text, long)) }
+            if short > 0.0 && s.items[i].len > 0 { p.tx(s.items[i][0..1], mid, f.cy, 16.0, pulse.fade(p.theme.text, short)) }
+            x += w + 4.0
+        }
+        if picked { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

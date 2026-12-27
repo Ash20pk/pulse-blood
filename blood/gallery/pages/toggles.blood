@@ -1,0 +1,58 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Toggles {
+    sun_: pulse.toggles.Sun = pulse.toggles.Sun {}
+    tog_: pulse.toggles.Tog = pulse.toggles.Tog {}
+    lever_: pulse.toggles.Lever = pulse.toggles.Lever {}
+    orad_: pulse.toggles.Orad = pulse.toggles.Orad {}
+    inkb_: pulse.toggles.Inkb = pulse.toggles.Inkb {}
+    eye_: pulse.toggles.Eye = pulse.toggles.Eye {}
+    lock_: pulse.toggles.Lock = pulse.toggles.Lock {}
+    fader_: pulse.toggles.Fader = pulse.toggles.Fader {}
+    power_: pulse.toggles.Power = pulse.toggles.Power {}
+    tilt_: pulse.toggles.Tilt = pulse.toggles.Tilt {}
+    rate_: pulse.toggles.Rate = pulse.toggles.Rate {}
+    cord_: pulse.toggles.Cord = pulse.toggles.Cord {}
+    mute_: pulse.toggles.Mute = pulse.toggles.Mute {}
+    check_: pulse.toggles.Check = pulse.toggles.Check {}
+}
+
+pub fn Toggles.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        wide("Day and night", "The moon slides over the sun")
+        cell("Liquid switch", "It stretches, then snaps")
+        cell("Breaker", "Throw it and the lamp wakes")
+        cell("Orbit radio", "The dot leaps between options")
+        cell("Ink checkbox", "The ink floods in, then ticks")
+        cell("Watchful eye", "It looks back")
+        cell("Padlock", "The shackle has a spring")
+        wide("Mode ribbon", "It twists through every state")
+        cell("Power core", "Press to bring it alive")
+        cell("Seesaw choice", "The ball rolls to your pick")
+        cell("Drop rating", "Fills drop by drop")
+        cell("Pull cord", "Tug it for light")
+        cell("Sound toggle", "The waves snap flat")
+        cell("Splash checklist", "Tick them off")
+    ]
+}
+
+pub fn Toggles.paint(mut s: pulse.gallery.Toggles, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.sun_.frame(mut p, f)
+        1 => s.tog_.frame(mut p, f)
+        2 => s.lever_.frame(mut p, f)
+        3 => s.orad_.frame(mut p, f)
+        4 => s.inkb_.frame(mut p, f)
+        5 => s.eye_.frame(mut p, f)
+        6 => s.lock_.frame(mut p, f)
+        7 => s.fader_.frame(mut p, f)
+        8 => s.power_.frame(mut p, f)
+        9 => s.tilt_.frame(mut p, f)
+        10 => s.rate_.frame(mut p, f)
+        11 => s.cord_.frame(mut p, f)
+        12 => s.mute_.frame(mut p, f)
+        13 => s.check_.frame(mut p, f)
+        _ => .Idle
+    }
+}

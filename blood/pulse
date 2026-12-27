@@ -1,0 +1,9 @@
+#!/bin/sh
+# Builds the `pulse` command the first time, then runs it.
+here="$(cd "$(dirname "$0")" && pwd)"
+export PULSE_KIT="${PULSE_KIT:-$here}"
+bin="$here/build/pulse"
+if [ ! -x "$bin" ] || [ "$here/tools/pulse.blood" -nt "$bin" ]; then
+  (cd "$here" && mkdir -p build && ./blood build pulse.tools.cli.main -o build/pulse >&2) || exit 1
+fi
+exec "$bin" "$@"

@@ -1,0 +1,7 @@
+/// Helpers for the pieces on this page.
+namespace pulse.loaders
+
+/// The value to show: the app's own, or a loop that rests at the end.
+fn progress(f: pulse.Frame, value: f32, speed: f32, long: f32) -> f32 {
+    if value >= 0.0 { pulse.unit(value) } else if f.still { 0.64 } else { pulse.ease(pulse.wrap(f.t * speed, long)) }
+}

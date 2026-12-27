@@ -1,0 +1,38 @@
+namespace pulse.chat
+
+/// Typing blob: three dots become a message.
+pub struct Typing {
+    pub first: str = "On my way, five"
+    pub second: str = "minutes out"
+    /// The message has arrived.
+    pub done: bool = false
+    u: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Typing {
+    fn frame(mut s: Typing, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(260.0, 150.0)
+        if hit || (f.cue && f.beat % 2 == 1) { s.done = !s.done }
+        let u = s.u.go(f, if s.done { 1.0 } else { 0.0 }, 100.0, 11.0)
+        let long = pulse.max(p.width(s.first, 18.0, .Regular), p.width(s.second, 18.0, .Regular)) + 48.0
+        let x = f.cx - 125.0
+        let h = 60.0 + u * 14.0
+        let c = p.theme.accent
+        p.box(x, f.cy - h * 0.5, pulse.max(60.0, 104.0 + u * (long - 104.0)), h, 28.0, c)
+        p.dot(x + 9.0, f.cy + h * 0.5 - 3.0, 9.0, c)
+        p.dot(x - 5.0, f.cy + h * 0.5 + 10.0, 4.5, c)
+        let dots = pulse.unit(1.0 - u * 2.2)
+        if dots > 0.0 {
+            for i in 0..3u64 {
+                let y = pulse.max(0.0, pulse.sin(f.t * 6.0 - i.to_f32() * 0.8)) * 15.0
+                p.oval(x + 30.0 + i.to_f32() * 22.0, f.cy - y, 7.5 - y * 0.08, 7.5 + y * 0.12, 0.0, pulse.hexa(0xffffff, dots))
+            }
+        }
+        let seen = pulse.unit(u * 2.0 - 1.0)
+        if seen > 0.0 {
+            p.say(s.first, x + 24.0, f.cy - 11.0, 18.0, .Left, pulse.fade(p.theme.text, seen))
+            p.say(s.second, x + 24.0, f.cy + 12.0, 18.0, .Left, pulse.fade(p.theme.text, seen))
+        }
+        if hit { pulse.Out.On { on: s.done } } else { .Idle }
+    }
+}

@@ -1,0 +1,46 @@
+namespace pulse.menus
+
+/// Radial menu: slices reach for your pointer. Left and Right turn the needle.
+pub struct Radial {
+    pub items: [str; 6] = ["Copy", "Paste", "Cut", "Share", "Pin", "Undo"]
+    /// The slice the keyboard is on, or 6 when the pointer leads.
+    at: u64 = 6
+    /// Seconds since a slice was picked.
+    age: f32 = 9.0
+    lit: [pulse.Spring; 6] = [pulse.Spring {}; 6]
+}
+
+impl pulse.Piece for Radial {
+    fn frame(mut s: Radial, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let eye = f.eye()
+        let a = pulse.atan2(eye.y - f.cy, eye.x - f.cx)
+        let under = pulse.wrap(pulse.floor(a / SIXTH + 0.5) + 0.1, 6.0).to_u64() % 6
+        if f.press && f.key == .None { s.at = 6 }
+        if f.key == .Right || f.key == .Down { s.at = ((if s.at < 6 { s.at } else { under }) + 1) % 6 }
+        if f.key == .Left || f.key == .Up { s.at = ((if s.at < 6 { s.at } else { under }) + 5) % 6 }
+        let on = if s.at < 6 { s.at } else { under }
+        let way = if s.at < 6 { s.at.to_f32() * SIXTH } else { a }
+        let hit = f.click && (f.key != .None || pulse.hypot(f.x - f.cx, f.y - f.cy) < 108.0)
+        if hit { s.age = 0.0 }
+        for i in 0..6u64 {
+            let u = s.lit[i].go(f, if i == on { 1.0 } else { 0.0 }, 210.0, 11.0)
+            let q = i.to_f32() * SIXTH
+            let ring: f32 = if i == on && s.age < 0.5 && !f.still { pulse.sin(s.age * 20.0) * 6.0 * (1.0 - s.age * 2.0) } else { 0.0 }
+            let r = 86.0 + u * 19.0 + ring
+            let half = 0.485 + u * 0.05
+            let x = f.cx + pulse.cos(q) * u * 5.0
+            let y = f.cy + pulse.sin(q) * u * 5.0
+            p.start()
+            p.arc_to(x, y, r, q - half, q + half)
+            p.arc_to(x, y, 36.0, q + half, q - half)
+            p.close()
+            p.fill_with(pulse.mix(pulse.hex(0x2a2130), p.theme.accent, u))
+            p.tx(s.items[i], f.cx + pulse.cos(q) * (64.0 + u * 10.0), f.cy + pulse.sin(q) * (64.0 + u * 10.0), 14.0 + u * 2.0, p.theme.text)
+        }
+        p.dot(f.cx, f.cy, 28.0, pulse.hex(0x1d1822))
+        p.seg(f.cx, f.cy, f.cx + pulse.cos(way) * 18.0, f.cy + pulse.sin(way) * 18.0, 5.0, p.theme.bright)
+        p.dot(f.cx, f.cy, 5.0, pulse.hex(0xffffff))
+        if hit { pulse.Out.Pick { ix: on } } else { .Idle }
+    }
+}

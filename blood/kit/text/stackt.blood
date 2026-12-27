@@ -1,0 +1,30 @@
+namespace pulse.text
+
+const ECHOES: u64 = 10
+
+/// Echo headline: layers that follow with a delay.
+pub struct Stackt { pub text: str = "Again", x: [pulse.Spring; 10] = [pulse.Spring {}; 10], y: [pulse.Spring; 10] = [pulse.Spring {}; 10] }
+
+impl pulse.Piece for Stackt {
+    fn frame(mut s: Stackt, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let eye = f.eye()
+        let size = pulse.min(96.0, f.w * 0.145)
+        // The outline is worked out once and drawn nine times over.
+        p.text_path(s.text, 0.0, size * 0.355, size, .Semibold, .Center)
+        for k in 0..ECHOES {
+            let i = ECHOES - 1 - k
+            let n = i.to_f32()
+            let x = s.x[i].go(f, (eye.x - f.cx) * 0.22, 190.0 / (1.0 + n * 1.1), 14.0 / (1.0 + n * 0.42))
+            let y = s.y[i].go(f, (eye.y - f.cy) * 0.35, 190.0 / (1.0 + n * 1.1), 14.0 / (1.0 + n * 0.42))
+            if i == 0 {
+                p.tx(s.text, f.cx + x, f.cy + y, size, p.theme.text)
+                break
+            }
+            p.save()
+            p.shift(f.cx + x, f.cy + y)
+            p.stroke_with(1.6, pulse.mix(p.theme.bright, pulse.hex(0x3c0b18), n / 9.0))
+            p.restore()
+        }
+        .Idle
+    }
+}

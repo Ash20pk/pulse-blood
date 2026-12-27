@@ -1,0 +1,38 @@
+namespace pulse.menus
+
+const LETTERS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+/// Letter wave: slide down the alphabet and it swells round your finger.
+pub struct Az { pub at: u64 = 8, held: bool = false, u: pulse.Spring = pulse.Spring {} }
+
+impl pulse.Piece for Az {
+    fn frame(mut s: Az, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.at
+        if f.press && f.key == .None && f.hit(280.0, 220.0) { s.held = true }
+        if s.held { s.at = pulse.clamp((f.y - f.cy + 100.0) / 200.0 * 26.0, 0.0, 25.9).to_u64() }
+        if !f.down { s.held = false }
+        if f.key == .Down && s.at < 25 { s.at += 1 }
+        if f.key == .Up && s.at > 0 { s.at -= 1 }
+        let picked = s.at != was
+        if f.cue { s.at = (f.beat * 9) % 26 }
+        let v = s.u.go(f, s.at.to_f32(), 90.0, 12.0)
+        let swell: [f32; 26] = [0.0; 26]
+        let sum: f32 = 0.0
+        for i in 0..26u64 {
+            let d = i.to_f32() - v
+            swell[i] = pulse.exp(d * d / -5.0)
+            sum += 1.0 + swell[i] * 4.4
+        }
+        let y = f.cy - 100.0
+        for i in 0..26u64 {
+            let e = swell[i]
+            let h = (1.0 + e * 4.4) * 200.0 / sum
+            if i % 3 == 0 || h > 11.0 { p.tx(LETTERS[i..i + 1], f.cx + 108.0 - e * 62.0, y + h * 0.5, 12.0 + e * 13.0, pulse.mix(pulse.hex(0xa79eac), pulse.hex(0xff6b79), e)) }
+            y += h
+        }
+        let k = pulse.clamp(v + 0.5, 0.0, 25.9).to_u64()
+        p.dot(f.cx - 58.0, f.cy, 50.0, p.theme.accent)
+        p.tx(LETTERS[k..k + 1], f.cx - 58.0, f.cy, 56.0, p.theme.text)
+        if picked { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

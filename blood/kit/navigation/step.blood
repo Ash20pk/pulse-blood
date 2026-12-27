@@ -1,0 +1,72 @@
+namespace pulse.navigation
+
+/// Current stepper: energy races along the line to the next step. Up to six.
+pub struct Step {
+    pub items: Vec<str> = ["Account", "Team", "Plan", "Launch"]
+    pub at: u64 = 2
+    pub back: str = "Back"
+    pub next: str = "Next step"
+    e: pulse.Spring = pulse.Spring {}
+    lit: [pulse.Spring; 6] = [pulse.Spring {}; 6]
+    /// The last step the current reached, so a spark flies once.
+    reached: i64 = -1
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+const WIRES: [u32; 3] = [0x7a1420, 0xff3d4f, 0xffd9dc]
+const DIGIT: [str; 6] = ["1", "2", "3", "4", "5", "6"]
+
+impl pulse.Piece for Step {
+    fn frame(mut s: Step, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = if s.items.len() > 6 { 6 } else { s.items.len() }
+        if n < 2 { return .Idle }
+        let gaps = (n - 1).to_f32()
+        let bw = p.width(s.back, 15.0, .Semibold) + 36.0
+        let nw = p.width(s.next, 15.0, .Semibold) + 40.0
+        let bx = f.cx - (bw + nw + 10.0) * 0.5
+        let by = f.cy + 29.0
+        let mouse = f.key == .None
+        let was = s.at
+        if ((mouse && f.tapped(bx, by, bw, 46.0)) || f.key == .Left) && s.at > 0 { s.at -= 1 }
+        if ((mouse && f.tapped(bx + bw + 10.0, by, nw, 46.0)) || f.key == .Right || (f.click && !mouse)) && s.at + 1 < n { s.at += 1 }
+        let picked = s.at != was
+        if f.cue && f.beat % 2 == 1 { s.at = (s.at + 1) % n }
+        let w = pulse.min(500.0, f.w - 110.0)
+        let x = f.cx - w * 0.5
+        let y = f.cy - 26.0
+        let e = s.e.go(f, s.at.to_f32(), 34.0, 9.0)
+        let end = pulse.unit(e / gaps) * w
+        p.seg(x, y, x + w, y, 3.0, pulse.hex(0x3a3240))
+        let wild = 6.0 + pulse.min(10.0, pulse.abs(s.e.v) * 5.0)
+        let dots = (end / 4.0).to_u64()
+        if dots > 1 {
+            for j in 0..3u64 {
+                let q = j.to_f32()
+                p.start()
+                for i in 0..dots + 1 {
+                    let d = i.to_f32() * 4.0
+                    let a = pulse.sin(pulse.wrap(d / (w / gaps), 1.0) * pulse.PI) * wild
+                    p.line_to(x + d, y + pulse.sin(d * 0.06 - f.t * (9.0 + q * 3.0) + q * 2.0) * a)
+                }
+                p.stroke_with(4.5 - q * 1.5, pulse.hex(WIRES[j]))
+            }
+        }
+        let now = pulse.whole(e)
+        if now > s.reached && s.reached >= 0 { s.sparks.boom(f, x + now.to_f32() / gaps * w, y, 36, 230.0, 0.0) }
+        s.reached = now
+        for i in 0..n {
+            let u = s.lit[i].go(f, if e > i.to_f32() - 0.12 { 1.0 } else { 0.0 }, 260.0, 9.0)
+            let at = x + i.to_f32() / gaps * w
+            if u > 0.02 { p.glow(at, y, 50.0, pulse.fade(p.theme.bright, u * 0.6)) }
+            p.dot(at, y, 19.0 + u * 5.0, pulse.mix(pulse.hex(0x2a2430), p.theme.accent, u))
+            p.tx(DIGIT[i], at, y, 16.0, p.theme.text)
+            p.say(s.items[i], at, y - 42.0, 14.0, .Center, if u > 0.5 { p.theme.text } else { p.theme.muted })
+        }
+        s.sparks.paint(mut p, f, 200.0, p.theme.glow)
+        p.box(bx, by, bw, 46.0, 16.0, if mouse && f.within(bx, by, bw, 46.0) { pulse.hex(0x3a3240) } else { pulse.hex(0x2a2430) })
+        p.tx(s.back, bx + bw * 0.5, by + 23.0, 15.0, pulse.fade(p.theme.text, if s.at == 0 { 0.5 } else { 1.0 }))
+        p.box(bx + bw + 10.0, by, nw, 46.0, 16.0, if mouse && f.within(bx + bw + 10.0, by, nw, 46.0) { pulse.hex(0xeadfe2) } else { pulse.hex(0xffffff) })
+        p.tx(s.next, bx + bw + 10.0 + nw * 0.5, by + 23.0, 15.0, pulse.hex(0x100e12))
+        if picked { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

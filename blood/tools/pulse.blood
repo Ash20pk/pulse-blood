@@ -1,0 +1,174 @@
+/// The `pulse` command: lists the pieces, copies them into a project, and rebuilds the gallery's index.
+///
+///     pulse list [PAGE]
+///     pulse add NAME... --to DIR
+///     pulse index
+///
+/// Run it from the kit's folder, or point PULSE_KIT at it.
+namespace pulse.tools.cli
+
+struct Entry { page: str, file: str, kind: str, name: str, hint: str, wide: bool }
+
+const PAGES: [(str, str); 20] = [
+    ("buttons", "Buttons"), ("inputs", "Inputs"), ("toggles", "Toggles and choices"), ("pickers", "Sliders and pickers")
+    ("forms", "Forms"), ("cards", "Cards"), ("lists", "Lists and tables"), ("charts", "Charts")
+    ("navigation", "Navigation"), ("menus", "Menus and commands"), ("dialogs", "Dialogs and overlays"), ("alerts", "Notifications")
+    ("loaders", "Loaders and progress"), ("text", "Text effects"), ("avatars", "Avatars, badges and tags"), ("content", "Accordions and content")
+    ("media", "Media"), ("chat", "Chat and voice"), ("heroes", "Heroes and backgrounds"), ("sections", "Website sections")
+]
+
+const CORE: [str; 13] = ["app", "edit", "font", "geist", "geom", "icons", "motif", "motion", "pack", "pen", "piece", "theme", "view"]
+
+priv fn say(text: str) needs { std.sys.Stdio } { std.sys.Stdio.write_out("${text}\n") catch { _ => () } }
+
+priv fn kit() -> str needs { std.sys.Env } { std.sys.Env.var("PULSE_KIT") ?? "." }
+
+priv fn entries(root: str) -> Vec<pulse.tools.cli.Entry> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let out: Vec<Entry> = []
+    for l in std.text.lines(std.sys.Fs.read_text("${root}/pieces.tsv")?) {
+        let c = std.text.split(l, "\t")
+        if c.len() < 6 { continue }
+        out.push(Entry { page: c[0].clone(), file: c[1].clone(), kind: c[2].clone(), name: c[3].clone(), hint: c[4].clone(), wide: c[5] == "wide" })
+    }
+    out
+}
+
+priv fn save(path: str, move text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let bytes: [u8] = text
+    std.sys.Fs.write(path, bytes.to_vec())?
+}
+
+priv fn title(s: str) -> str {
+    let head = std.text.ascii_upper_str("${s[0..1]}")
+    "${head}${s[1..]}"
+}
+
+/// Writes one gallery file per page, for the pieces whose source is there, and the list of pages.
+priv fn index(root: str) -> u64 needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let all = entries(root)?
+    let fields = ""
+    let titles = ""
+    let slugs = ""
+    let cells = ""
+    let paints = ""
+    let n: u64 = 0
+    let count: u64 = 0
+    for pg in PAGES {
+        let (slug, name) = pg
+        let own = ""
+        let list = ""
+        let arms = ""
+        let k: u64 = 0
+        for e in all {
+            if e.page != slug || !std.sys.Fs.exists("${root}/kit/${slug}/${e.file}.blood")? { continue }
+            own = "${own}    ${e.file}_: pulse.${slug}.${e.kind} = pulse.${slug}.${e.kind} {}\n"
+            list = "${list}        ${if e.wide { "wide" } else { "cell" }}(\"${e.name}\", \"${e.hint}\")\n"
+            arms = "${arms}        ${k} => s.${e.file}_.frame(mut p, f)\n"
+            k += 1
+        }
+        if k == 0 { continue }
+        let kind = title(slug)
+        save("${root}/gallery/pages/${slug}.blood", "/// Written by `pulse index` from pieces.tsv.\nnamespace pulse.gallery\n\npub struct ${kind} {\n${own}}\n\npub fn ${kind}.cells() -> Vec<pulse.gallery.Cell> {\n    [\n${list}    ]\n}\n\npub fn ${kind}.paint(mut s: pulse.gallery.${kind}, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {\n    match ix {\n${arms}        _ => .Idle\n    }\n}\n")?
+        fields = "${fields}    ${slug}: pulse.gallery.${kind} = pulse.gallery.${kind} {}\n"
+        titles = "${titles}        ${n} => \"${name}\"\n"
+        slugs = "${slugs}        ${n} => \"${slug}\"\n"
+        cells = "${cells}        ${n} => pulse.gallery.${kind}.cells()\n"
+        paints = "${paints}        ${n} => s.${slug}.paint(ix, mut p, f)\n"
+        n += 1
+        count += k
+    }
+    save("${root}/gallery/pages.blood", "/// Written by `pulse index` from pieces.tsv.\nnamespace pulse.gallery\n\npub const PAGE_COUNT: u64 = ${n}\npub const PIECE_COUNT: u64 = ${count}\n\npub struct Pages {\n${fields}}\n\npub fn title_of(page: u64) -> str {\n    match page {\n${titles}        _ => \"\"\n    }\n}\npub fn slug_of(page: u64) -> str {\n    match page {\n${slugs}        _ => \"\"\n    }\n}\npub fn cells_of(page: u64) -> Vec<pulse.gallery.Cell> {\n    match page {\n${cells}        _ => []\n    }\n}\npub fn paint_of(mut s: pulse.gallery.Pages, page: u64, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {\n    match page {\n${paints}        _ => .Idle\n    }\n}\n")?
+    count
+}
+
+priv fn carry(from: str, to: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    // A file already there may have been edited, so it is never overwritten.
+    if std.sys.Fs.exists(to)? { return false }
+    std.sys.Fs.write(to, std.sys.Fs.read(from)?)?
+    true
+}
+
+priv fn folder(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !std.sys.Fs.exists(path)? { std.sys.Fs.create_dir_mode(path, 0o755)? }
+}
+
+priv fn add(root: str, a: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let to = ""
+    let names: Vec<str> = []
+    let i: u64 = 1
+    while i < a.len() {
+        if a[i] == "--to" && i + 1 < a.len() {
+            to = a[i + 1].clone()
+            i += 1
+        } else { names.push(a[i].clone()) }
+        i += 1
+    }
+    if to.len == 0 || names.len() == 0 {
+        std.sys.Stdio.eprintln("usage: pulse add NAME... --to DIR")
+        return 2
+    }
+    let all = entries(root)?
+    let found: Vec<(str, str)> = []
+    for n in names {
+        let hit = false
+        for e in all {
+            if e.file == n || "${e.page}/${e.file}" == n {
+                found.push((e.page.clone(), e.file.clone()))
+                hit = true
+            }
+        }
+        if !hit {
+            std.sys.Stdio.eprintln("pulse: no piece called ${n}. `pulse list` shows them all.")
+            return 1
+        }
+    }
+    folder(to)?
+    folder("${to}/pulse")?
+    folder("${to}/pulse/core")?
+    for c in CORE { let _ = carry("${root}/kit/core/${c}.blood", "${to}/pulse/core/${c}.blood")? }
+    for f in found {
+        let (page, file) = f
+        folder("${to}/pulse/${page}")?
+        // Pieces on a page may lean on a shared helper file.
+        if std.sys.Fs.exists("${root}/kit/${page}/shared.blood")? { let _ = carry("${root}/kit/${page}/shared.blood", "${to}/pulse/${page}/shared.blood")? }
+        let path = "${to}/pulse/${page}/${file}.blood"
+        if carry("${root}/kit/${page}/${file}.blood", path)? { say("added ${path}") } else { say("kept  ${path} (already there)") }
+    }
+    0
+}
+
+priv fn list(root: str, a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    for e in entries(root)? {
+        if a.len() > 1 && a[1] != e.page { continue }
+        say("${e.page}/${e.file}  ${e.name}: ${e.hint}")
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        let root = kit()
+        let code: u8 = 0
+        try {
+            if a.len() > 0 && a[0] == "index" {
+                let n = index(root)?
+                say("gallery: ${n} pieces")
+            } else if a.len() > 0 && a[0] == "list" { list(root, a)? }
+            else if a.len() > 0 && a[0] == "add" { code = add(root, a)? }
+            else {
+                std.sys.Stdio.eprintln("usage: pulse list [PAGE] | add NAME... --to DIR | index")
+                code = 2
+            }
+        } catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("pulse: could not read or write a file. Is this the kit's folder? Set PULSE_KIT to point at it.")
+                code = 1
+            }
+            _ => {
+                std.sys.Stdio.eprintln("pulse: pieces.tsv is not text")
+                code = 1
+            }
+        }
+        code
+    }
+}

@@ -1,0 +1,24 @@
+
+@export("open_@NAME@") pub fn open_@NAME@() -> u64 { std.hot.box_new<@TYPE@>(@TYPE@ {}) }
+@export("close_@NAME@") pub fn close_@NAME@(at: u64) -> bool { std.hot.try_box_drop<@TYPE@>(at) }
+@export("step_@NAME@") pub fn step_@NAME@(at: u64, body: u64, pen: u64, dt: f32, still: bool, mut out: [f32]) {
+    let s = std.hot.box_take<@TYPE@>(at)
+    let b = std.hot.box_take<pulse.web.Body>(body)
+    let p = std.hot.box_take<pulse.Pen>(pen)
+    let f = pulse.web.begin(mut b, mut p, dt, still)
+    let did = s.frame(mut p, f)
+    pulse.web.report(did, s.state(), mut out)
+    std.hot.box_put<pulse.Pen>(pen, move p)
+    std.hot.box_put<pulse.web.Body>(body, move b)
+    std.hot.box_put<@TYPE@>(at, move s)
+}
+@export("words_@NAME@") pub fn words_@NAME@(at: u64, item: u32, text: [u8]) {
+    let s = std.hot.box_take<@TYPE@>(at)
+    s.words(item, std.text.from_utf8_lossy(text))
+    std.hot.box_put<@TYPE@>(at, move s)
+}
+@export("numbers_@NAME@") pub fn numbers_@NAME@(at: u64, what: u32, v: [f32]) {
+    let s = std.hot.box_take<@TYPE@>(at)
+    s.numbers(what, v)
+    std.hot.box_put<@TYPE@>(at, move s)
+}

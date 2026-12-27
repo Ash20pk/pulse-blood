@@ -1,0 +1,115 @@
+/// The window loop: input, then one `frame` for the animations, then `draw`, once per screen refresh.
+namespace pulse
+
+/// The clock for one frame.
+pub struct Tick {
+    /// Seconds of motion. Stands still when motion is reduced; `clock` never does.
+    pub t: f32 = 3.0
+    pub clock: f32 = 0.0
+    pub dt: f32 = 0.016
+    /// Reduced motion.
+    pub still: bool = false
+    pub n: u64 = 0
+    /// The window's size, and how far the app's scroll area has moved.
+    pub w: f32 = 0.0
+    pub h: f32 = 0.0
+    pub scroll: f32 = 0.0
+    /// Copy and paste.
+    pub board: pulse.Board = pulse.Board {}
+}
+
+/// Opens a window and runs until it closes. `frame` moves the state on and paints pieces, `draw` lays them out,
+/// `on` hears messages. `still` is `pulse.wants_still()` unless the app has its own switch. `scroller` names the scroll area whose offset `Tick.scroll` reports. Answers 0, or 2 when no window could open.
+@inline
+pub fn run<S, Msg: std.Clone + std.Storable>(
+    title: str,
+    w: f32,
+    h: f32,
+    scroller: ui.Id,
+    still: bool,
+    move state: S,
+    frame: |mut S, mut pulse.Tick| -> () from {},
+    draw: |S, mut ui.View<Msg>| -> () from { draw },
+    on: |mut S, move Msg, move ui.Cmds<Msg>| -> ui.Cmds<Msg> from { on },
+) -> u8 needs { ui.WindowHost } {
+    let sh = ui.Window.open(w, h, title, ui.tokens.Theme.Dark, ui.SurfaceMode.Standard {})
+    if !sh.is_open() { return 2u8 }
+    defer sh.close()
+    let scene = ui.Scene.open<Msg>(256, w, h)
+    let ev: buf<ui.engine.HostEvent> = std.buf.filled<ui.engine.HostEvent>(64, ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 })
+    let text = ui.OutlineText {}
+    let tick = pulse.Tick { still }
+    let last = std.perf.now_ns()
+    loop {
+        let open = {
+            let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut ev, 0u64, 64u64)
+            sh.poll_inputs_with(4u64, mut into, mut scene, mut state, text, draw, on)
+        }
+        if !open || scene.quit { break }
+        let now = std.perf.now_ns()
+        let dt = (now - last).to_f32() / 1000000000.0
+        last = now
+        tick.dt = pulse.clamp(dt, 0.001, 0.05)
+        tick.clock += tick.dt
+        if !tick.still { tick.t += tick.dt }
+        tick.n += 1
+        let vp = scene.vp()
+        tick.w = vp.w
+        tick.h = vp.h
+        tick.scroll = scene.scroll_of(scroller)
+        frame(mut state, mut tick)
+        if tick.board.copy.len > 0 {
+            let _ = sh.clipboard_write(tick.board.copy)
+            tick.board.copy = ""
+        }
+        if tick.board.ask {
+            tick.board.ask = false
+            tick.board.paste = sh.clipboard_read() ?? ""
+        }
+        scene.invalidate()
+        let kind = scene.step_host_with(state, mut sh, draw)
+        if !(kind is ui.engine.FrameKind.Idle) { let _ = sh.present(mut scene, kind, true) }
+    }
+    0u8
+}
+
+/// Renders one picture without a window: runs `frame` for `seconds` at 60 a second, then draws once. The process must
+/// have been started with `--headless-render FILE.png`; the file is written when this returns.
+@inline
+pub fn shoot<S, Msg: std.Clone + std.Storable>(
+    w: f32,
+    h: f32,
+    move state: S,
+    seconds: f32,
+    still: bool,
+    frame: |mut S, mut pulse.Tick| -> () from {},
+    draw: |S, mut ui.View<Msg>| -> () from { draw },
+) -> u8 needs { ui.WindowHost } {
+    let sh = ui.Window.open(w, h, "shot", ui.tokens.Theme.Dark, ui.SurfaceMode.Standard {})
+    if !sh.is_open() { return 2u8 }
+    defer sh.close()
+    let scene = ui.Scene.open<Msg>(256, w, h)
+    let n = (seconds * 60.0).to_u64() + 1
+    for i in 0..n {
+        let tick = pulse.Tick { t: 3.0 + (if still { 0.0 } else { i.to_f32() / 60.0 }), clock: i.to_f32() / 60.0, dt: 0.0166667, still, n: i, w, h }
+        frame(mut state, mut tick)
+    }
+    for _ in 0..2u64 {
+        scene.invalidate()
+        let kind = scene.step_host_with(state, mut sh, draw)
+        if !(kind is ui.engine.FrameKind.Idle) { let _ = sh.present_offscreen(mut scene, kind, false) }
+    }
+    0u8
+}
+
+/// Whether this person asked their Mac for less motion. PULSE_STILL=1 says yes, for trying it out.
+pub fn wants_still() -> bool needs { std.sys.Env, std.sys.Process } {
+    if std.sys.Env.var("PULSE_STILL") is .Some(v) { return v == "1" }
+    let ask = std.sys.command("/usr/bin/defaults")
+    std.sys.arg(mut ask, "read")
+    std.sys.arg(mut ask, "com.apple.universalaccess")
+    std.sys.arg(mut ask, "reduceMotion")
+    std.sys.timeout(mut ask, 500000000)
+    let out = std.sys.Process.run(ask) catch { _ => { return false } }
+    std.text.trim(out.stdout) == "1"
+}

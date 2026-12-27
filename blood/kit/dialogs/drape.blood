@@ -1,0 +1,53 @@
+namespace pulse.dialogs
+
+const FOLDS: u64 = 13
+
+/// Curtain dialog: for the big reveal.
+pub struct Drape {
+    pub title: str = "Meet version two"
+    pub about: str = "Click to close"
+    pub open: bool = true
+    u: pulse.Spring = pulse.Spring {}
+}
+
+/// One edge of a fold, `at` of the way across the cloth: its sideways place at height `y` (0 to 1).
+priv fn hem(f: pulse.Frame, u: f32, open: f32, i: f32, at: f32, y: f32) -> f32 {
+    let sway = pulse.sin(y * 3.0 + f.t * 1.6 + i * 0.4) * 4.0 * y - (1.0 - pulse.abs(u - 0.5) * 2.0) * y * y * 26.0
+    at * open * (1.0 - 0.1 * pulse.sin(y * pulse.PI) * u) + sway
+}
+
+impl pulse.Piece for Drape {
+    fn frame(mut s: Drape, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click
+        if hit || (f.cue && f.beat % 3 == 0) { s.open = !s.open }
+        let u = s.u.go(f, if s.open { 1.0 } else { 0.0 }, 22.0, 6.0)
+        let h = f.h - 48.0
+        p.save()
+        p.clip_box(0.0, 0.0, f.w, f.h, 28.0)
+        p.glow(f.cx, h * 0.4, 210.0, pulse.hexa(0xffbe8c, 0.34))
+        p.tx(s.title, f.cx, h * 0.5 - 4.0, pulse.min(46.0, f.w * 0.075), p.theme.text)
+        p.say(s.about, f.cx, h * 0.5 + 36.0, 15.0, .Center, pulse.hex(0xe6dbe0))
+        let open = f.w * 0.5 * (0.14 + 0.88 * (1.0 - pulse.clamp(u, -0.1, 1.1)))
+        for side in 0..2u64 {
+            for i in 0..FOLDS {
+                let n = i.to_f32()
+                p.start()
+                for j in 0..13u64 {
+                    let y = j.to_f32() / 12.0
+                    let x = hem(f, u, open, n, n / 13.0, y)
+                    p.line_to(if side == 0 { x } else { f.w - x }, y * h)
+                }
+                for j in 0..13u64 {
+                    let y = 1.0 - j.to_f32() / 12.0
+                    let x = hem(f, u, open, n, (n + 1.15) / 13.0, y)
+                    p.line_to(if side == 0 { x } else { f.w - x }, y * h)
+                }
+                p.close()
+                p.fill_with(if i % 2 == 1 { pulse.hex(0x8e1322) } else { p.theme.accent })
+            }
+        }
+        p.box(0.0, 0.0, f.w, 15.0, 0.0, pulse.hex(0x5b0f1c))
+        p.restore()
+        if hit { pulse.Out.On { on: s.open } } else { .Idle }
+    }
+}

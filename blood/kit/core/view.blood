@@ -1,0 +1,35 @@
+/// Five painted landscapes, for wherever a picture goes until there is a real one.
+namespace pulse
+
+pub const VIEWS: u64 = 5
+/// Sky, horizon, sun, land.
+const LOOKS: [[u32; 4]; 5] = [
+    [0x2a0f2e, 0xcf1b2b, 0xffb38a, 0x120911]
+    [0x0c1a3a, 0x2f62c4, 0xbfe0ff, 0x060c1a]
+    [0x0b2a22, 0x16794a, 0xd8ffb0, 0x04120d]
+    [0x3a1a08, 0xd9772b, 0xffe6a8, 0x1a0b04]
+    [0x1d0b3a, 0x7a2bd0, 0xffc2ec, 0x0c0418]
+]
+
+/// Paints landscape `look` into a box.
+pub fn Pen.view(mut p: pulse.Pen, look: u64, x: f32, y: f32, w: f32, h: f32) {
+    let k = LOOKS[look % VIEWS]
+    p.scene(x, y, w, h, pulse.hex(k[0]), pulse.hex(k[1]), pulse.hex(k[2]), pulse.hex(k[3]))
+}
+
+/// The colour of landscape `look` at `u`, `v` of a picture `wide` times as wide as it is tall. It must agree
+/// with `Pen.scene`, which paints the same hills.
+pub fn view_at(look: u64, u: f32, v: f32, wide: f32) -> ui.Color {
+    let k = LOOKS[look % VIEWS]
+    let low = pulse.hex(k[2])
+    let land = pulse.hex(k[3])
+    let dx = (u - 0.64) * wide
+    let c = if dx * dx + (v - 0.5) * (v - 0.5) < 0.0289 { low } else if v < 0.62 { pulse.mix(pulse.hex(k[0]), pulse.hex(k[1]), v / 0.62) } else { pulse.mix(pulse.hex(k[1]), low, (v - 0.62) / 0.38) }
+    for j in 0..3u64 {
+        let q = j.to_f32()
+        if v > pulse.hill(q, u * 24.0) { c = pulse.mix(c, land, 0.45 + q * 0.275) }
+    }
+    c
+}
+/// How far down the picture hill `j`, 0 to 2, stands at `i`, which runs from 0 to 24 across it.
+pub fn hill(j: f32, i: f32) -> f32 { 0.62 + j * 0.125 + pulse.sin(i * 0.5 + j * 2.1) * 0.05 + pulse.sin(i * 1.1 + j) * 0.03 }

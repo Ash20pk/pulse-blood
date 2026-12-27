@@ -1,0 +1,31 @@
+namespace pulse.navigation
+
+/// Stretch tabs: one end of the pill races ahead and pulls the other across.
+pub struct Pill {
+    pub items: Vec<str> = ["Day", "Week", "Month", "Year"]
+    pub at: u64 = 1
+    a: pulse.Spring = pulse.Spring {}
+    b: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Pill {
+    fn frame(mut s: Pill, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = s.items.len()
+        if n == 0 { return .Idle }
+        let was = s.at
+        s.at = f.choose(s.at, n, 72.0, 60.0)
+        let picked = s.at != was
+        if f.cue { s.at = (f.beat * 2 + 1 + f.beat % 2) % n }
+        let wide = n.to_f32() * 72.0
+        let to = f.cx - wide * 0.5 + 36.0 + s.at.to_f32() * 72.0
+        let a = s.a.go(f, to, 330.0, 23.0)
+        let b = s.b.go(f, to, 80.0, 13.0)
+        let l = pulse.min(a, b)
+        let r = pulse.max(a, b)
+        let q = pulse.min(18.0, (r - l) * 0.15)
+        p.box(f.cx - wide * 0.5 - 6.0, f.cy - 30.0, wide + 12.0, 60.0, 26.0, p.theme.raised)
+        p.box(l - 33.0, f.cy - 23.0 + q * 0.5, r - l + 66.0, 46.0 - q, 20.0, p.theme.accent)
+        for i in 0..n { p.tx(s.items[i], f.cx - wide * 0.5 + 36.0 + i.to_f32() * 72.0, f.cy, 15.0, p.theme.text) }
+        if picked { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

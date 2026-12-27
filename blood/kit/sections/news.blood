@@ -1,0 +1,80 @@
+namespace pulse.sections
+
+/// Flying newsletter: the address leaves in an envelope. Read it from `text` when it answers `Fired`.
+pub struct News {
+    pub hint: str = "you@site.com"
+    pub label: str = "Subscribe"
+    pub done: str = "On its way"
+    pub text: pulse.Edit = pulse.Edit {}
+    age: f32 = 9.0
+    shake: f32 = 9.0
+}
+
+impl pulse.Piece for News {
+    fn frame(mut s: News, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        s.shake += f.dt
+        let on = s.age < 3.2
+        // What was sent stays readable until the envelope is out of sight.
+        if !on && s.age - f.dt < 3.2 { s.text.set("") }
+        if !on { let _ = s.text.feed(mut p, f) }
+        let w = pulse.min(480.0, f.w - 60.0)
+        let x = f.cx - w * 0.5
+        let over = f.key == .None && f.within(x + w - 138.0, f.cy - 25.0, 129.0, 50.0)
+        let ask = !on && ((f.click && over) || f.key == .Enter)
+        let good = ask && pulse.is_mail(s.text.text())
+        if ask && !good { s.shake = 0.0 }
+        if good || (!on && f.cue && f.beat % 4 == 1) { s.age = 0.0 }
+        on = s.age < 3.2
+        let a = s.age
+        let leave: f32 = if on && !f.still { pulse.ease(a / 0.7) } else { 0.0 }
+        let back: f32 = if on && !f.still { pulse.ease((a - 2.5) / 0.6) } else { 1.0 }
+        let seen = pulse.max(1.0 - leave, back)
+        if f.still && on { seen = 0.0 }
+        if seen > 0.02 {
+            let going = on && a < 1.0
+            let w2 = if going { w * (1.0 - leave * 0.72) } else { w }
+            p.save()
+            if !f.still { p.shift(pulse.thud(s.shake, 7.0, 42.0) * 10.0, 0.0) }
+            p.dim(seen)
+            p.panel(f.cx - w2 * 0.5, f.cy - 34.0, w2, 68.0, 24.0, p.theme.raised, 2.0, if s.shake < 1.0 { p.theme.bright } else if f.focus { p.theme.accent } else { p.theme.raised })
+            if going { p.dim(pulse.unit(1.0 - leave * 2.4)) }
+            let _ = s.text.paint(mut p, f, pulse.Line { x: x + 26.0, y: f.cy, w: w - 180.0, size: 18.0, color: p.theme.text, hint: pulse.hex(0xc9c0cc) }, s.hint)
+            p.box(x + w - 138.0, f.cy - 25.0, 129.0, 50.0, 18.0, if over { p.theme.bright } else { p.theme.accent })
+            p.tx(s.label, x + w - 73.5, f.cy, 16.0, p.theme.text)
+            p.restore()
+        }
+        if on && f.still { p.tx(s.done, f.cx, f.cy, 30.0, p.theme.text) }
+        if on && !f.still && a > 0.35 && a < 2.7 {
+            let b = a - 0.35
+            let big = pulse.unit(b / 0.35)
+            let fly = pulse.ease((b - 0.75) / 1.3)
+            if fly > 0.0 {
+                for i in 0..14u64 {
+                    let q = pulse.max(0.0, fly - i.to_f32() * 0.022)
+                    p.dot(f.cx + q * f.w * 0.62 * (0.4 + q * 0.6) - 40.0, f.cy - pulse.sin(q * 3.0) * 60.0 - q * 40.0, 3.0, pulse.hexa(0xff97a0, 0.35 * (1.0 - i.to_f32() / 14.0)))
+                }
+            }
+            p.save()
+            p.shift(f.cx + fly * f.w * 0.62 * (0.4 + fly * 0.6), f.cy - pulse.sin(fly * 3.0) * 60.0 - fly * 40.0 + pulse.sin(b * 6.0) * 3.0)
+            p.spin(fly * -0.35)
+            p.zoom(pulse.max(big, 0.01), pulse.max(big, 0.01))
+            p.dim(big)
+            if fly > 0.0 {
+                let beat = pulse.cos(pulse.sin(f.t * 22.0) * 0.6)
+                for i in 0..2u64 {
+                    let k: f32 = if i == 0 { -1.0 } else { 1.0 }
+                    let tall = beat * (if i == 0 { 0.8 } else { 1.0 })
+                    p.poly([pulse.pt(-6.0, -18.0), pulse.pt(-52.0, -18.0 + (-44.0 * k - 10.0) * tall), pulse.pt(-22.0, -18.0 - 4.0 * tall)], if i == 0 { pulse.hex(0xd9ccd2) } else { pulse.hex(0xffffff) })
+                }
+            }
+            p.box(-52.0, -32.0, 104.0, 66.0, 9.0, pulse.hex(0xf4eef0))
+            p.seg(-49.0, -28.0, 0.0, 9.0, 4.0, p.theme.accent)
+            p.seg(0.0, 9.0, 49.0, -28.0, 4.0, p.theme.accent)
+            p.dot(0.0, 6.0, 10.0, p.theme.accent)
+            p.restore()
+            if a > 1.5 && a < 2.6 { p.tx(s.done, f.cx, f.cy, 30.0, pulse.fade(p.theme.text, pulse.sin((a - 1.5) / 1.1 * pulse.PI))) }
+        }
+        if good { .Fired } else { .Idle }
+    }
+}

@@ -1,0 +1,71 @@
+namespace pulse.chat
+
+const HELD: u64 = 4
+
+/// Launching composer: type, send, and watch it become a bubble. When it answers `Fired`, the message is in `last`.
+pub struct Compose {
+    pub hint: str = "Say something"
+    pub text: pulse.Edit = pulse.Edit {}
+    pub last: str = ""
+    /// What it says when it shows itself off.
+    pub lines: [str; 3] = ["Did you feel that?", "Like it has weight", "One more time"]
+    /// The last few sent, each in its own place until it scrolls away.
+    said: [str; 4] = ["", "", "", ""]
+    age: [f32; 4] = [99.0; 4]
+    y: [pulse.Spring; 4] = [pulse.Spring {}; 4]
+    sent: u64 = 0
+}
+
+impl pulse.Piece for Compose {
+    fn frame(mut s: Compose, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let _ = s.text.feed(mut p, f)
+        let w = pulse.min(520.0, f.w * 0.88)
+        let x = f.cx - w * 0.5
+        let y = f.cy + 60.0
+        let bx = x + w - 30.0
+        let over = f.key == .None && f.over && pulse.hypot(f.x - bx, f.y - y) < 26.0
+        let send = ((f.click && over) || f.key == .Enter) && s.text.len() > 0
+        let show = f.cue && f.beat % 2 == 0
+        if send || show {
+            let i = s.sent % HELD
+            if send {
+                s.last = "${s.text.text()}"
+                s.text.set("")
+                s.said[i] = s.last.clone()
+            } else { s.said[i] = s.lines[f.beat / 2 % 3].clone() }
+            s.age[i] = 0.0
+            s.y[i] = pulse.Spring.at(y)
+            s.sent += 1
+        }
+        p.panel(x, y - 30.0, w, 60.0, 30.0, p.theme.raised, 2.0, if f.focus { p.theme.accent } else { p.theme.raised })
+        let _ = s.text.paint(mut p, f, pulse.Line { x: x + 24.0, y, w: w - 100.0, color: p.theme.text, hint: p.theme.muted }, s.hint)
+        p.dot(bx, y, 23.0, if over { p.theme.bright } else { p.theme.accent })
+        p.start()
+        p.move_to(bx - 6.0, y + 3.0)
+        p.line_to(bx, y - 3.5)
+        p.line_to(bx + 6.0, y + 3.0)
+        p.stroke_with(2.4, p.theme.text)
+        let n = if s.sent < HELD { s.sent } else { HELD }
+        for k in 0..n {
+            let back = n - 1 - k
+            let i = (s.sent - 1 - back) % HELD
+            s.age[i] += f.dt
+            let q = back.to_f32()
+            let u: f32 = if f.still { 1.0 } else { pulse.ease(s.age[i] / 0.55) }
+            let at = s.y[i].go(f, f.cy - 8.0 - q * 46.0, 90.0, 10.0)
+            let seen = pulse.unit(1.0 - (q - 1.0) * 0.6)
+            if at < -30.0 || seen < 0.02 { continue }
+            let long = pulse.min(w, p.width(s.said[i], 17.0, .Regular) + 38.0)
+            let tall: f32 = if f.still { 1.0 } else { 1.0 + pulse.sin(pulse.unit(s.age[i] / 0.5) * pulse.PI) * 0.28 }
+            p.save()
+            p.shift(f.cx + pulse.lerp(-200.0, pulse.min(260.0, f.w * 0.44) - long * 0.5, u), at)
+            p.zoom(1.0 / tall, tall)
+            p.dim(seen)
+            p.box(long * -0.5, -20.0, long, 40.0, 20.0, p.theme.accent)
+            p.clip_box(long * -0.5 + 10.0, -20.0, long - 20.0, 40.0, 0.0)
+            p.say(s.said[i], long * -0.5 + 19.0, 0.0, 17.0, .Left, p.theme.text)
+            p.restore()
+        }
+        if send { .Fired } else { .Idle }
+    }
+}

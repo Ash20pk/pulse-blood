@@ -1,0 +1,188 @@
+/// The Pulse gallery: every signature piece, live. `./blood run pulse.gallery.main`
+namespace pulse.gallery
+
+const GAP: f32 = 16.0
+const SIDE: f32 = 212.0
+const CELL_H: f32 = 260.0
+
+/// One card in the grid.
+pub struct Cell { name: str, hint: str, wide: bool = false }
+pub fn cell(name: str, hint: str) -> pulse.gallery.Cell { Cell { name: name.clone(), hint: hint.clone() } }
+pub fn wide(name: str, hint: str) -> pulse.gallery.Cell { Cell { name: name.clone(), hint: hint.clone(), wide: true } }
+
+pub enum Msg {
+    Open { page: u64 }
+    Touch { ix: u64, e: pulse.Touch }
+    Quit
+}
+
+@derive(Copy)
+struct Spot { x: f32, y: f32, w: f32 }
+
+struct App {
+    pen: pulse.Pen
+    page: u64
+    pages: pulse.gallery.Pages = pulse.gallery.Pages {}
+    cells: Vec<pulse.gallery.Cell> = []
+    slots: Vec<pulse.Slot> = []
+    spots: Vec<pulse.gallery.Spot> = []
+    rows: u64 = 0
+    /// What the grid was laid out for.
+    width: f32 = 0.0
+    /// A picture has no sidebar and no scrolling.
+    bare: bool = false
+    /// The speed test can run one card and leave the rest empty.
+    only: Option<u64> = .None
+    /// Or everything but that card.
+    without: bool = false
+}
+
+priv fn visit(mut s: App, page: u64) {
+    s.page = page
+    s.cells = cells_of(page)
+    s.slots = []
+    for _ in s.cells { s.slots.push(pulse.Slot.new(300.0, CELL_H, 13.0)) }
+    s.width = 0.0
+}
+
+/// Packs cards into columns, wide ones across two, filling holes as it goes.
+priv fn arrange(mut s: App, width: f32) {
+    if width == s.width { return }
+    s.width = width
+    let cols: u64 = pulse.clamp(pulse.floor((width + GAP) / (290.0 + GAP)), 1.0, 6.0).to_u64()
+    let w = (width - GAP * (cols - 1).to_f32()) / cols.to_f32()
+    let used: Vec<bool> = []
+    s.spots.clear()
+    s.rows = 0
+    for i in 0..s.cells.len() {
+        let span: u64 = if s.cells[i].wide && cols > 1 { 2 } else { 1 }
+        let at: u64 = 0
+        loop {
+            while used.len() < at + span + cols { used.push(false) }
+            if at % cols + span <= cols && !used[at] && !used[at + span - 1] { break }
+            at += 1
+        }
+        for k in 0..span { used[at + k] = true }
+        let row = at / cols
+        if row + 1 > s.rows { s.rows = row + 1 }
+        let cw = w * span.to_f32() + GAP * (span - 1).to_f32()
+        s.spots.push(Spot { x: (at % cols).to_f32() * (w + GAP), y: row.to_f32() * (CELL_H + GAP), w: cw })
+        s.slots[i].w = cw
+    }
+}
+
+priv fn tall(s: App) -> f32 { s.rows.to_f32() * (CELL_H + GAP) }
+
+priv fn step(mut s: App, mut t: pulse.Tick) {
+    std.mem.swap(mut s.pen.board, mut t.board)
+    arrange(mut s, if s.bare { t.w - 80.0 } else { t.w - SIDE - 56.0 })
+    let top: f32 = if s.bare { 0.0 } else { t.scroll }
+    for i in 0..s.cells.len() {
+        let y = s.spots[i].y + 110.0 - top
+        if y > t.h || y + CELL_H < 0.0 { continue }
+        if s.only is .Some(k) && (k != i) != s.without { continue }
+        s.pen.begin()
+        let f = s.slots[i].take(t)
+        let _ = paint_of(mut s.pages, s.page, i, mut s.pen, f)
+        s.slots[i].keep(mut s.pen)
+    }
+    std.mem.swap(mut s.pen.board, mut t.board)
+}
+
+priv fn draw(s: App, mut v: ui.View<pulse.gallery.Msg>) {
+    let th = s.pen.theme
+    let page = v.style(ui.Style { bg: .Some(th.page) })
+    v.row("app", ui.Box { h: .Fill, style: page }) { mut v =>
+        if !s.bare { side(s, mut v) }
+        v.scroll("body", ui.Box { h: .Fill, style: v.style(ui.Style { pad: ui.Insets { left: if s.bare { 40.0 } else { 28.0 }, top: 34.0, right: if s.bare { 40.0 } else { 28.0 }, bottom: 40.0, specified: true } }) }) { mut v =>
+            v.text("title", title_of(s.page), v.style(ui.Style { font: ui.Font { size_pt: 44.0 }, color: .Some(th.text) }))
+            v.spacer("under", .Fill, .Fixed { pt: 22.0 })
+            v.stack("grid", ui.Box { h: .Fixed { pt: tall(s) } }) { mut v =>
+                for i in 0..s.spots.len() { card(s, mut v, i) }
+            }
+        }
+    }
+    v.key(ui.KeyIn.Char { ch: 'q' }, ui.Mods { cmd: true }, .Quit)
+    v.key(ui.KeyIn.Char { ch: 'w' }, ui.Mods { cmd: true }, .Quit)
+}
+
+priv fn side(s: App, mut v: ui.View<pulse.gallery.Msg>) {
+    let th = s.pen.theme
+    v.col("side", ui.Box { w: .Fixed { pt: SIDE }, h: .Fill, gap: 2.0, style: v.style(ui.Style { pad: ui.Insets { left: 14.0, top: 40.0, right: 10.0, bottom: 14.0, specified: true }, bg: .Some(pulse.hex(0x0b090d)) }) }) { mut v =>
+        for i in 0..PAGE_COUNT {
+            let on = i == s.page
+            let st = v.style(ui.Style {
+                pad: ui.Insets.xy(12.0, 7.0)
+                radius: 10.0
+                bg: .Some(if on { th.raised } else { pulse.hexa(0x000000, 0.0) })
+                hover_bg: .Some(th.raised)
+                color: .Some(if on { th.text } else { th.muted })
+                text_align: .Some(.Left)
+            })
+            v.row_ix(i, ui.Box { style: st }) { mut v =>
+                v.on_click(pulse.gallery.Msg.Open { page: i })
+                v.label_styled(title_of(i), v.style(ui.Style { color: .Some(if on { th.text } else { th.muted }) }))
+            }
+        }
+    }
+}
+
+priv fn card(s: App, mut v: ui.View<pulse.gallery.Msg>, i: u64) {
+    let th = s.pen.theme
+    let at = s.spots[i]
+    let c = s.cells[i].name.clone()
+    let place = v.style(ui.Style { pad: ui.Insets { left: at.x, top: at.y, right: 0.0, bottom: 0.0, specified: true } })
+    v.stack_ix(i, ui.Box { style: place }) { mut v =>
+        let face = v.style(ui.Style { bg: .Some(th.card), radius: 26.0, border_w: 1.0, border: .Some(th.line), clip_children: true })
+        s.slots[i].show(mut v, "piece", c, .Button, face) { e => pulse.gallery.Msg.Touch { ix: i, e } }
+    }
+}
+
+priv fn on(mut s: App, move msg: pulse.gallery.Msg, move cmds: ui.Cmds<pulse.gallery.Msg>) -> ui.Cmds<pulse.gallery.Msg> {
+    match msg {
+        .Open { page } => visit(mut s, page)
+        .Touch { ix, e } => if ix < s.slots.len() { s.slots[ix].feel(e) }
+        .Quit => cmds.quit()
+    }
+    move cmds
+}
+
+/// `gallery [PAGE]` opens the window. `gallery shot PAGE SECONDS [still] [IX,X,Y[,d]] --headless-render OUT.png` takes a picture,
+/// with the pointer over card IX when given (`d` presses).
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost } {
+        let a = std.os.args()
+        if a.len() > 0 && a[0] == "pieces" {
+            bench_pieces()
+            return 0u8
+        }
+        let bench = a.len() > 2 && a[0] == "bench"
+        let shot = a.len() > 2 && a[0] == "shot"
+        let page: u64 = 0
+        let want: str = if shot || bench { a[1].clone() } else if a.len() > 0 { a[0].clone() } else { "" }
+        for i in 0..PAGE_COUNT { if slug_of(i) == want { page = i } }
+        let s = App { pen: pulse.Pen.new(), page, bare: shot }
+        visit(mut s, page)
+        if bench && a.len() > 4 {
+            s.only = .Some(std.num.parse_u64(a[4]) ?? 0)
+            s.without = a.len() > 5
+        }
+        if bench { return bench_page(move s, std.num.parse_f64(a[2]) ?? 5.0, if a.len() > 3 { std.num.parse_u64(a[3]) ?? 4 } else { 4 }) }
+        if !shot { return pulse.run("Pulse", 1440.0, 900.0, ui.key("app").child("body"), pulse.wants_still(), move s, step, draw, on) }
+        arrange(mut s, 1360.0)
+        let still = false
+        for x in a[3..] {
+            if x == "still" { still = true }
+            let q = x.split(",")
+            if q.len() < 3 { continue }
+            let ix = std.num.parse_u64(q[0]) ?? 0
+            let px = (std.num.parse_f64(q[1]) ?? 0.0).to_f32()
+            let py = (std.num.parse_f64(q[2]) ?? 0.0).to_f32()
+            s.slots[ix].feel(pulse.Touch.Move { x: px, y: py })
+            if q.len() > 3 { s.slots[ix].feel(pulse.Touch.Down { x: px, y: py }) }
+        }
+        let secs = (std.num.parse_f64(a[2]) ?? 3.0).to_f32()
+        let high = 110.0 + tall(s) + 30.0
+        pulse.shoot(1440.0, high, move s, secs, still, step, draw)
+    }
+}

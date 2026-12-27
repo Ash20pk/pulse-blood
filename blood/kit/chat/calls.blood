@@ -1,0 +1,47 @@
+namespace pulse.chat
+
+const ROOMS: [u32; 4] = [0xa3441a, 0x4b1d86, 0x1d3f80, 0x0f5333]
+
+/// Living call: whoever speaks gets the room.
+pub struct Calls {
+    pub letters: [str; 4] = ["M", "K", "J", "S"]
+    pub at: u64 = 0
+    x: pulse.Spring = pulse.Spring {}
+    y: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Calls {
+    fn frame(mut s: Calls, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.at
+        if f.key == .Left || f.key == .Right { s.at = if s.at % 2 == 0 { s.at + 1 } else { s.at - 1 } }
+        if f.key == .Up || f.key == .Down { s.at = (s.at + 2) % 4 }
+        if f.cue && f.beat % 2 == 1 { s.at = (s.at + 1) % 4 }
+        let a = 290.0 * s.x.go(f, if s.at % 2 == 1 { 0.34 } else { 0.66 }, 90.0, 11.0)
+        let b = 196.0 * s.y.go(f, if s.at < 2 { 0.64 } else { 0.36 }, 90.0, 11.0)
+        let left = f.cx - 145.0
+        let top = f.cy - 98.0
+        if f.click {
+            if f.key != .None { s.at = (s.at + 1) % 4 } else if f.hit(290.0, 196.0) { s.at = (if f.x > left + a { 1u64 } else { 0u64 }) + (if f.y > top + b { 2u64 } else { 0u64 }) }
+        }
+        for i in 0..4u64 {
+            let x = left + (if i % 2 == 1 { a } else { 0.0 }) + 3.0
+            let y = top + (if i > 1 { b } else { 0.0 }) + 3.0
+            let w = (if i % 2 == 1 { 290.0 - a } else { a }) - 6.0
+            let h = (if i > 1 { 196.0 - b } else { b }) - 6.0
+            let r = pulse.min(w, h) * 0.31
+            let mx = x + w * 0.5
+            let my = y + h * 0.5
+            p.box(x, y, w, h, 18.0, pulse.hex(ROOMS[i]))
+            if i == s.at {
+                p.stroke_with(4.0, p.theme.bright)
+                for j in 0..3u64 {
+                    let q = pulse.wrap(f.t * 0.8 + j.to_f32() / 3.0, 1.0)
+                    p.ring(mx, my, r + q * 22.0 + pulse.sin(f.t * 13.0) * 2.0, 2.2, pulse.hexa(0xffffff, (1.0 - q) * 0.8))
+                }
+            }
+            p.dot(mx, my, r, pulse.hex(0xf4eef0))
+            p.tx(s.letters[i], mx, my, r * 0.95, pulse.hex(0x100e12))
+        }
+        if s.at != was && !f.demo() { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

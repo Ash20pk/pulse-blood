@@ -1,0 +1,48 @@
+namespace hello
+
+enum Msg {
+    Save { e: pulse.Touch }
+    Wifi { e: pulse.Touch }
+}
+
+struct App {
+    pen: pulse.Pen
+    save: pulse.Live<pulse.buttons.Volt>
+    wifi: pulse.Live<pulse.toggles.Tog>
+}
+
+/// Once per screen refresh: move the pieces on, and hear what happened.
+priv fn step(mut s: App, mut t: pulse.Tick) {
+    if s.save.step(mut s.pen, mut t) == pulse.Out.Fired { s.save.piece.label = "Saved" }
+    if s.wifi.step(mut s.pen, mut t) is pulse.Out.On { on } { s.save.piece.label = if on { "Save" } else { "Offline" } }
+}
+
+/// Lay them out like any other view.
+priv fn draw(s: App, mut v: ui.View<hello.Msg>) {
+    let plain = v.style(ui.Style {})
+    v.row("app", ui.Box { h: .Fill, gap: 24.0, style: v.style(ui.Style { bg: .Some(s.pen.theme.page) }) }) { mut v =>
+        s.save.slot.show(mut v, "save", "Save", .Button, plain) { e => hello.Msg.Save { e } }
+        s.wifi.slot.show(mut v, "wifi", "Wi-Fi", .Button, plain) { e => hello.Msg.Wifi { e } }
+    }
+}
+
+priv fn on(mut s: App, move msg: hello.Msg, move cmds: ui.Cmds<hello.Msg>) -> ui.Cmds<hello.Msg> {
+    match msg {
+        .Save { e } => s.save.slot.feel(e)
+        .Wifi { e } => s.wifi.slot.feel(e)
+    }
+    move cmds
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost } {
+        let app = App {
+            pen: pulse.Pen.new()
+            save: pulse.Live.new(pulse.buttons.Volt { label: "Save" }, 320.0, 200.0)
+            wifi: pulse.Live.new(pulse.toggles.Tog { on: true }, 320.0, 200.0)
+        }
+        let a = std.os.args()
+        if a.len() > 0 && a[0] == "shot" { return pulse.shoot(664.0, 200.0, move app, 1.0, false, step, draw) }
+        pulse.run("Hello", 664.0, 200.0, ui.key("app"), pulse.wants_still(), move app, step, draw, on)
+    }
+}

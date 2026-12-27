@@ -1,0 +1,18 @@
+* { box-sizing: border-box }
+html, body { margin: 0 }
+main { min-height: 100vh; padding: 56px 24px 80px; font: 16px/1.5 system-ui, sans-serif; transition: background-color .3s, color .3s }
+main[data-theme=dark] { background-color: #070608; color: #fff; --card: #100e12; --line: #25212a; --muted: #aaa3ae }
+main[data-theme=light] { background-color: #f4f1ee; color: #17131a; --card: #fff; --line: #ddd6d2; --muted: #655d69 }
+header, section { max-width: 1080px; margin: 0 auto }
+h1 { font-size: 40px; line-height: 1.1; letter-spacing: -.02em; margin: 0 0 8px }
+header p { margin: 0 0 32px; color: var(--muted) }
+h2 { font-size: 20px; letter-spacing: -.01em; margin: 40px 0 14px }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px }
+figure { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; padding: 20px; border: 1px solid var(--line); border-radius: 20px; background-color: var(--card); overflow: hidden }
+figure > :first-child { margin: auto }
+.wide { grid-column: span 2 }
+figcaption { align-self: stretch; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 14px }
+figcaption span { color: var(--muted) }
+.plain:focus-visible { outline: 2px solid #ff4253; outline-offset: 2px; border-radius: 16px }
+@media (max-width: 700px) { .wide { grid-column: auto } figure { padding: 14px } }
+.plain { font: inherit; color: inherit; background: none; border: 0; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }

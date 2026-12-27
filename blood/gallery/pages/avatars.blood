@@ -1,0 +1,46 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Avatars {
+    story_: pulse.avatars.Story = pulse.avatars.Story {}
+    crowd_: pulse.avatars.Crowd = pulse.avatars.Crowd {}
+    verif_: pulse.avatars.Verif = pulse.avatars.Verif {}
+    level_: pulse.avatars.Level = pulse.avatars.Level {}
+    tags_: pulse.avatars.Tags = pulse.avatars.Tags {}
+    pres_: pulse.avatars.Pres = pulse.avatars.Pres {}
+    cluster_: pulse.avatars.Cluster = pulse.avatars.Cluster {}
+    blob_: pulse.avatars.Blob = pulse.avatars.Blob {}
+    flame_: pulse.avatars.Flame = pulse.avatars.Flame {}
+    swing_: pulse.avatars.Swing = pulse.avatars.Swing {}
+}
+
+pub fn Avatars.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        cell("Story rings", "Tap one and it spins open")
+        cell("Elastic crowd", "It fans out for you")
+        cell("Verified seal", "Tap to stamp it")
+        cell("Level crest", "Tap for experience")
+        wide("Tag pile", "Real weight. Click to pour them again")
+        wide("Live presence", "Everyone in the room, moving")
+        cell("Magnetic avatars", "Push the crowd around")
+        cell("Living avatar", "It never holds the same shape")
+        cell("Streak flame", "Tap to keep it alive")
+        cell("Swinging price tag", "Flick it")
+    ]
+}
+
+pub fn Avatars.paint(mut s: pulse.gallery.Avatars, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.story_.frame(mut p, f)
+        1 => s.crowd_.frame(mut p, f)
+        2 => s.verif_.frame(mut p, f)
+        3 => s.level_.frame(mut p, f)
+        4 => s.tags_.frame(mut p, f)
+        5 => s.pres_.frame(mut p, f)
+        6 => s.cluster_.frame(mut p, f)
+        7 => s.blob_.frame(mut p, f)
+        8 => s.flame_.frame(mut p, f)
+        9 => s.swing_.frame(mut p, f)
+        _ => .Idle
+    }
+}

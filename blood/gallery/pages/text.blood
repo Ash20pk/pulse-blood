@@ -1,0 +1,55 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Text {
+    fillt_: pulse.text.Fillt = pulse.text.Fillt {}
+    flap_: pulse.text.Flap = pulse.text.Flap {}
+    tall_: pulse.text.Tall = pulse.text.Tall {}
+    mark_: pulse.text.Mark = pulse.text.Mark {}
+    tickr_: pulse.text.Tickr = pulse.text.Tickr {}
+    stackt_: pulse.text.Stackt = pulse.text.Stackt {}
+    marq_: pulse.text.Marq = pulse.text.Marq {}
+    blurw_: pulse.text.Blurw = pulse.text.Blurw {}
+    hammer_: pulse.text.Hammer = pulse.text.Hammer {}
+    code_: pulse.text.Code = pulse.text.Code {}
+    ringt_: pulse.text.Ringt = pulse.text.Ringt {}
+    chrome_: pulse.text.Chrome = pulse.text.Chrome {}
+    neon_: pulse.text.Neon = pulse.text.Neon {}
+}
+
+pub fn Text.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        wide("Filling headline", "Words with a tide inside")
+        wide("Split-flap", "Every letter clatters into place")
+        wide("Tall letters", "They stretch up to meet you")
+        cell("Highlighter", "It underlines what matters")
+        cell("Live total", "Every digit has weight")
+        wide("Echo headline", "Layers that follow with a delay")
+        wide("Speed marquee", "Push it and it leans into the wind")
+        cell("Word by word", "Each word comes into focus")
+        cell("Typewriter", "Each key hits the page")
+        wide("Decoding text and light borders", "For headlines and key actions")
+        cell("Spinning seal text", "Faster up close")
+        cell("Liquid chrome", "Metal that will not sit still")
+        wide("Neon sign", "Click to flick the switch")
+    ]
+}
+
+pub fn Text.paint(mut s: pulse.gallery.Text, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.fillt_.frame(mut p, f)
+        1 => s.flap_.frame(mut p, f)
+        2 => s.tall_.frame(mut p, f)
+        3 => s.mark_.frame(mut p, f)
+        4 => s.tickr_.frame(mut p, f)
+        5 => s.stackt_.frame(mut p, f)
+        6 => s.marq_.frame(mut p, f)
+        7 => s.blurw_.frame(mut p, f)
+        8 => s.hammer_.frame(mut p, f)
+        9 => s.code_.frame(mut p, f)
+        10 => s.ringt_.frame(mut p, f)
+        11 => s.chrome_.frame(mut p, f)
+        12 => s.neon_.frame(mut p, f)
+        _ => .Idle
+    }
+}

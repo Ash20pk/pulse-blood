@@ -1,0 +1,51 @@
+namespace pulse.inputs
+
+/// Password strength: it fills as the password gets safer, and sloshes on every key.
+pub struct Pass {
+    pub hint: str = "New password"
+    pub text: pulse.Edit = pulse.Edit { secret: true }
+    show: u64 = 0
+    level: pulse.Spring = pulse.Spring {}
+    slosh: pulse.Spring = pulse.Spring.at(0.0)
+}
+
+/// 0 for nothing, then 1 (weak) to 4 (strong): length counts most, then variety.
+pub fn strength(s: str) -> u64 {
+    if s.len == 0 { return 0 }
+    let upper = false
+    let digit = false
+    let other = false
+    for i in 0..s.len {
+        let c = s.byte(i)
+        if c >= 'A' && c <= 'Z' { upper = true }
+        else if c >= '0' && c <= '9' { digit = true }
+        else if c < 'a' || c > 'z' { other = true }
+    }
+    let n: u64 = 1
+    if s.len >= 8 { n += 1 }
+    if s.len >= 14 { n += 1 }
+    if (upper && digit) || other { n += 1 }
+    if s.len < 8 && n > 2 { 2 } else { n }
+}
+
+impl pulse.Piece for Pass {
+    fn frame(mut s: Pass, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = strength(s.text.text())
+        if s.text.feed(mut p, f) { s.slosh.kick(70.0) }
+        if f.cue {
+            s.show = f.beat % 5
+            s.slosh.kick(70.0)
+        }
+        let n = if f.mine { strength(s.text.text()) } else { s.show }
+        let u = s.level.go(f, n.to_f32() / 4.0, 60.0, 8.0)
+        let a = s.slosh.go(f, 0.0, 30.0, 2.4)
+        let x = f.cx - 135.0
+        let y = f.cy - 47.0
+        p.box(x, y, 270.0, 62.0, 20.0, p.theme.raised)
+        p.liquid(f, x, y, 270.0, 62.0, 20.0, u * 1.12, if n == 0 { 0.0 } else { 2.0 + pulse.min(9.0, pulse.abs(a)) }, a * 0.8, if n > 3 { pulse.hex(0x16794a) } else if n > 1 { pulse.hex(0xa3441a) } else { pulse.hex(0x9c1826) })
+        p.box_line(x, y, 270.0, 62.0, 20.0, 1.5, if f.focus { p.theme.bright } else { pulse.hex(0x5a4f5e) })
+        let _ = s.text.paint(mut p, f, pulse.Line { x: x + 20.0, y: y + 31.0, w: 230.0, size: 18.0, color: p.theme.text, hint: pulse.hex(0xc9c1cc) }, s.hint)
+        p.say(if n == 0 { "Type to test it" } else if n == 1 { "Weak" } else if n == 2 { "Getting there" } else if n == 3 { "Good" } else { "Strong" }, f.cx, y + 86.0, 14.0, .Center, p.theme.text)
+        if n != was && f.mine { pulse.Out.Value { v: n.to_f32() / 4.0 } } else { .Idle }
+    }
+}

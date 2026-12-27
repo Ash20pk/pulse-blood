@@ -1,0 +1,52 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Inputs {
+    askf_: pulse.inputs.Ask = pulse.inputs.Ask {}
+    float_: pulse.inputs.Float = pulse.inputs.Float {}
+    mailf_: pulse.inputs.Mail = pulse.inputs.Mail {}
+    area_: pulse.inputs.Area = pulse.inputs.Area {}
+    pass_: pulse.inputs.Pass = pulse.inputs.Pass {}
+    spark_: pulse.inputs.Spark = pulse.inputs.Spark {}
+    chips_: pulse.inputs.Chips = pulse.inputs.Chips {}
+    seek_: pulse.inputs.Seek = pulse.inputs.Seek {}
+    mic_: pulse.inputs.Mic = pulse.inputs.Mic {}
+    echo_: pulse.inputs.Echo = pulse.inputs.Echo {}
+    otp_: pulse.inputs.Otp = pulse.inputs.Otp {}
+    drop_: pulse.inputs.Drop = pulse.inputs.Drop {}
+}
+
+pub fn Inputs.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        wide("Aurora prompt", "It wakes up when you do")
+        cell("Leaping label", "Letters jump aside")
+        cell("Living email", "The border reads along")
+        cell("Rising note", "It fills as you write")
+        cell("Password strength", "Fills as it gets safer")
+        wide("Spark field", "Type and it throws sparks")
+        wide("Popping chips", "Type a word and press Enter. Click a chip to pop it")
+        cell("Sonar search", "Click the icon")
+        cell("Voice field", "Tap to talk")
+        cell("Echo field", "Your words leave a trail")
+        wide("Code entry", "Each digit lands with a thud")
+        cell("Upload vortex", "Click to feed it")
+    ]
+}
+
+pub fn Inputs.paint(mut s: pulse.gallery.Inputs, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.askf_.frame(mut p, f)
+        1 => s.float_.frame(mut p, f)
+        2 => s.mailf_.frame(mut p, f)
+        3 => s.area_.frame(mut p, f)
+        4 => s.pass_.frame(mut p, f)
+        5 => s.spark_.frame(mut p, f)
+        6 => s.chips_.frame(mut p, f)
+        7 => s.seek_.frame(mut p, f)
+        8 => s.mic_.frame(mut p, f)
+        9 => s.echo_.frame(mut p, f)
+        10 => s.otp_.frame(mut p, f)
+        11 => s.drop_.frame(mut p, f)
+        _ => .Idle
+    }
+}

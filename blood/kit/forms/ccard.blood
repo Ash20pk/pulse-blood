@@ -1,0 +1,70 @@
+namespace pulse.forms
+
+/// Card that fills itself in: type and it writes, and the code field flips it over.
+/// Down and Enter move on, Up goes back. Answers `Fired` when all three are complete and you press Enter.
+pub struct Ccard {
+    pub number: pulse.Edit = pulse.Edit { digits: true, max: 16 }
+    pub name: pulse.Edit = pulse.Edit { max: 18 }
+    pub code: pulse.Edit = pulse.Edit { digits: true, max: 3 }
+    pub expires: str = "09/31"
+    /// The field in use: 0, 1 or 2.
+    pub at: u64 = 0
+    ghost: bool = false
+    turn: pulse.Spring = pulse.Spring {}
+    lean: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Ccard {
+    fn frame(mut s: Ccard, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if s.ghost && f.mine {
+            s.ghost = false
+            s.number.set("")
+            s.name.set("")
+            s.code.set("")
+            s.at = 0
+        }
+        if f.cue {
+            s.ghost = true
+            let k = f.beat % 8
+            s.number.set(if k == 0 { "" } else if k == 1 { "42424242" } else { "4242424242424242" })
+            s.name.set(if k < 3 { "" } else { "Mira Kahn" })
+            s.code.set(if k < 5 { "" } else { "123" })
+            s.at = if k < 3 { 0 } else if k < 4 { 1 } else if k < 7 { 2 } else { 0 }
+        }
+        let x = f.cx + 33.0
+        for i in 0..3u64 { if f.press && f.key == .None && f.within(x, f.cy - 82.0 + i.to_f32() * 58.0, 230.0, 48.0) { s.at = i } }
+        let _ = field(mut s.number, mut p, f, x, f.cy - 58.0, 230.0, "Card number", s.at == 0)
+        let _ = field(mut s.name, mut p, f, x, f.cy, 230.0, "Name on card", s.at == 1)
+        let _ = field(mut s.code, mut p, f, x, f.cy + 58.0, 230.0, "Security code", s.at == 2)
+        let done = f.key == .Enter && s.number.len() == 16 && s.name.len() > 0 && s.code.len() == 3
+        if (f.key == .Down || (f.key == .Enter && !done)) && s.at < 2 { s.at += 1 }
+        if f.key == .Up && s.at > 0 { s.at -= 1 }
+        let back = s.at == 2 && (f.focus || s.ghost)
+        let q = s.turn.go(f, if back { pulse.PI } else { 0.0 }, 70.0, 9.0) + s.lean.go(f, if f.over && f.key == .None { (f.x - f.cx) / f.w * 0.24 } else { pulse.sin(f.t) * 0.09 }, 60.0, 9.0)
+        let front = pulse.cos(q) > 0.0
+        p.save()
+        p.shift(f.cx - 128.0, f.cy)
+        p.tilt(0.0, 0.0, pulse.sin(f.t * 0.8) * 0.05, if front { q } else { q - pulse.PI }, 800.0, 0.0)
+        let a = if front { p.theme.accent } else { pulse.hex(0x5b0f2e) }
+        let b = if front { pulse.hex(0x5b0f2e) } else { p.theme.accent }
+        p.box_paint(-135.0, -84.0, 270.0, 168.0, 20.0, pulse.linear(-110.0, -92.0, 110.0, 92.0, pulse.ramp2(a, b)))
+        if front {
+            let sun = pulse.hex(0xff8a5c)
+            p.box_paint(-135.0, -84.0, 270.0, 168.0, 20.0, pulse.radial(94.0, -67.0, 137.0, pulse.ramp2(sun, pulse.fade(sun, 0.0))))
+            p.box(-115.0, -64.0, 40.0, 28.0, 7.0, pulse.hex(0xffd9a0))
+            let n = s.number.len()
+            for i in 0..16u64 {
+                let at = -109.0 + i.to_f32() * 10.8 + (i / 4).to_f32() * 10.8
+                if i < n { p.letter(s.number.text().byte(i).to_u32(), at, 10.4, 18.0, .Mono, p.theme.text) } else { p.dot(at, 4.0, 2.0, p.theme.text) }
+            }
+            if s.name.len() == 0 { p.bold("Your name", -115.0, 54.0, 15.0, .Left, p.theme.text) } else { p.bold(s.name.text(), -115.0, 54.0, 15.0, .Left, p.theme.text) }
+            p.bold(s.expires, 115.0, 54.0, 15.0, .Right, p.theme.text)
+        } else {
+            p.box(-135.0, -60.0, 270.0, 36.0, 0.0, pulse.hex(0x14090d))
+            p.box(-115.0, -2.0, 230.0, 36.0, 8.0, pulse.hex(0xf4eef0))
+            if s.code.len() == 0 { for i in 0..3u64 { p.dot(80.0 + i.to_f32() * 10.0, 16.0, 2.2, pulse.hex(0x100e12)) } } else { p.code(s.code.text(), 101.0, 16.0, 17.0, .Right, pulse.hex(0x100e12)) }
+        }
+        p.restore()
+        if done { .Fired } else { .Idle }
+    }
+}

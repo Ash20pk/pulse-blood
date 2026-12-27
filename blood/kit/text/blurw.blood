@@ -1,0 +1,40 @@
+namespace pulse.text
+
+/// Word by word: each word comes into focus. Click to play it again.
+pub struct Blurw {
+    pub words: Vec<str> = ["Good", "motion", "is", "just", "honesty", "about", "where", "things", "go."]
+    /// The word to colour.
+    pub best: u64 = 4
+    age: f32 = 0.0
+}
+
+impl pulse.Piece for Blurw {
+    fn frame(mut s: Blurw, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let hit = f.click
+        if hit || (f.cue && f.beat % 3 == 0) { s.age = 0.0 }
+        let x = f.cx - 135.0
+        let y = f.cy - 62.0
+        let space = p.width("a a", 29.0, .Semibold) - p.width("aa", 29.0, .Semibold)
+        for i in 0..s.words.len() {
+            let w = p.width(s.words[i], 29.0, .Semibold)
+            if x + w > f.cx + 142.0 && x > f.cx - 134.0 {
+                x = f.cx - 135.0
+                y += 40.0
+            }
+            let u: f32 = if f.still { 1.0 } else { pulse.ease((s.age - i.to_f32() * 0.11) / 0.5) }
+            let c = if i == s.best { pulse.hex(0xff6b79) } else { p.theme.text }
+            let at = y + (1.0 - u) * 16.0
+            if u >= 0.98 { p.bold(s.words[i], x, at, 29.0, .Left, c) } else if u > 0.01 {
+                // Out of focus: the word spread thinly over eight places on a shrinking ring.
+                let r = (1.0 - u) * 7.0
+                for k in 0..8u64 {
+                    let a = k.to_f32() / 8.0 * pulse.TAU
+                    p.bold(s.words[i], x + pulse.cos(a) * r, at + pulse.sin(a) * r, 29.0, .Left, pulse.fade(c, u * (0.12 + u * 0.3)))
+                }
+            }
+            x += w + space
+        }
+        if hit { .Fired } else { .Idle }
+    }
+}

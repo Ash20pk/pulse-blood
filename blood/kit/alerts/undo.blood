@@ -1,0 +1,56 @@
+namespace pulse.alerts
+
+/// Burning undo: the fuse round the edge is your time left.
+pub struct Undo {
+    pub text: str = "File deleted"
+    pub done: str = "Brought it back"
+    pub label: str = "Undo"
+    pub seconds: f32 = 6.0
+    /// Lights itself again when it burns out. An app that deletes for real wants this off.
+    pub again: bool = true
+    /// Seconds burnt, and seconds since it was undone.
+    burnt: f32 = 0.0
+    age: f32 = 9.0
+    dice: pulse.Dice = pulse.Dice.new(4)
+}
+
+impl pulse.Piece for Undo {
+    fn frame(mut s: Undo, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let long = pulse.max(0.1, s.seconds)
+        let live = s.burnt < long
+        s.burnt += f.dt
+        let out = live && s.burnt >= long
+        if out && s.again { s.burnt = 0.0 }
+        let w = p.width(s.label, 15.0, .Semibold) + 40.0
+        let x = f.cx - 145.0
+        let bx = x + 272.0 - w
+        let hit = f.click && live && (f.key != .None || f.within(bx, f.cy - 24.0, w, 48.0))
+        if hit || (f.cue && f.beat % 6 == 4) {
+            s.age = 0.0
+            s.burnt = 0.0
+        }
+        let u: f32 = pulse.unit(s.burnt / long)
+        let j: f32 = if s.age < 0.8 && !f.still { pulse.thud(s.age, 7.0, 30.0) * 9.0 } else { 0.0 }
+        x += j
+        bx += j
+        let y = f.cy - 36.0
+        p.box(x, y, 290.0, 72.0, 24.0, p.theme.raised)
+        p.rim_line(u, 1.0, x, y, 290.0, 72.0, 24.0, 3.5, p.theme.bright)
+        if u < 1.0 {
+            let q = pulse.rim(u, x, y, 290.0, 72.0, 24.0)
+            p.glow(q.x, q.y, 26.0, pulse.hexa(0xff8a3c, 0.8))
+            p.dot(q.x, q.y, 4.0, pulse.hex(0xffffff))
+            if !f.still {
+                for _ in 0..4u64 {
+                    let a = s.dice.roll() * pulse.TAU
+                    p.seg(q.x, q.y, q.x + pulse.cos(a) * 13.0, q.y + pulse.sin(a) * 13.0, 1.3, pulse.hex(0xffd9a0))
+                }
+            }
+        }
+        p.bold(if s.age < 1.4 { s.done } else { s.text }, x + 24.0, f.cy, 17.0, .Left, p.theme.text)
+        p.box(bx, f.cy - 20.0, w, 40.0, 14.0, if f.key == .None && f.within(bx, f.cy - 24.0, w, 48.0) { pulse.hex(0xeadfe2) } else { pulse.hex(0xffffff) })
+        p.tx(s.label, bx + w * 0.5, f.cy, 15.0, pulse.hex(0x100e12))
+        if hit { pulse.Out.On { on: true } } else if out && !s.again { pulse.Out.On { on: false } } else { .Idle }
+    }
+}

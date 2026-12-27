@@ -1,0 +1,66 @@
+namespace pulse.buttons
+
+const BOLTS: u64 = 8
+const KINKS: u64 = 17
+
+/// High voltage: current crawls round the edge and jumps to your finger.
+pub struct Volt {
+    pub label: str = "Power up"
+    pts: Vec<pulse.Pt> = []
+    live: u64 = 0
+    next: f32 = 0.0
+    dice: pulse.Dice = pulse.Dice.new(3)
+}
+
+/// Lightning by halving: each pass bends the middle of every stretch half as far.
+priv fn strike(mut s: pulse.buttons.Volt, a: pulse.Pt, b: pulse.Pt, wild: f32) {
+    let at = s.live * KINKS
+    s.live += 1
+    s.pts[at] = a
+    s.pts[at + KINKS - 1] = b
+    let gap = KINKS - 1
+    let z = wild
+    while gap > 1 {
+        let i: u64 = 0
+        while i + gap < KINKS {
+            let l = s.pts[at + i]
+            let r = s.pts[at + i + gap]
+            s.pts[at + i + gap / 2] = pulse.pt((l.x + r.x) * 0.5 + s.dice.span(-0.5, 0.5) * z, (l.y + r.y) * 0.5 + s.dice.span(-0.5, 0.5) * z)
+            i += gap
+        }
+        gap = gap / 2
+        z = z / 1.9
+    }
+}
+priv fn edge(f: pulse.Frame, a: f32) -> pulse.Pt {
+    let c = pulse.cos(a)
+    let q = pulse.sin(a)
+    pulse.pt(f.cx + 103.0 * pulse.sign(c) * pulse.pow(pulse.abs(c), 0.45), f.cy + 34.0 * pulse.sign(q) * pulse.pow(pulse.abs(q), 0.45))
+}
+
+impl pulse.Piece for Volt {
+    fn frame(mut s: Volt, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        while s.pts.len() < BOLTS * KINKS { s.pts.push(pulse.pt(0.0, 0.0)) }
+        if s.live == 0 || (f.t > s.next && !f.still) {
+            s.next = f.t + 0.11
+            s.live = 0
+            for i in 0..4u64 {
+                let a = f.t * 1.7 + i.to_f32() * 1.6
+                let b = a + s.dice.span(0.5, 1.0)
+                strike(mut s, edge(f, a), edge(f, b), 22.0)
+            }
+            if f.over || (f.demo() && pulse.sin(f.t * 0.8) > -0.3) {
+                let e = f.eye()
+                for i in 0..4u64 { strike(mut s, e, edge(f, pulse.atan2(e.y - f.cy, e.x - f.cx) + (i.to_f32() - 1.5) * 0.3), 34.0) }
+            }
+        }
+        p.box(f.cx - 100.0, f.cy - 32.0, 200.0, 64.0, 22.0, pulse.hex(0x1c1326))
+        p.stroke_with(1.5, pulse.hex(0x5d2b46))
+        p.tx(s.label, f.cx, f.cy, 16.0, p.theme.text)
+        for k in 0..3u64 {
+            let (w, c): (f32, ui.Color) = if k == 0 { (9.0, pulse.hexa(0xff3250, 0.12)) } else if k == 1 { (3.0, pulse.hex(0xff5a78)) } else { (1.2, pulse.hex(0xffffff)) }
+            for i in 0..s.live { p.poly_line(s.pts[i * KINKS..(i + 1) * KINKS], w, c) }
+        }
+        if f.click && f.hit(200.0, 64.0) { .Fired } else { .Idle }
+    }
+}

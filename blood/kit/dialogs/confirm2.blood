@@ -1,0 +1,45 @@
+namespace pulse.dialogs
+
+/// Tug of war: yes and no pull on each other. Left and Right lean, Enter decides.
+pub struct Confirm2 {
+    pub ask: str = "Delete this file?"
+    pub no: str = "Keep it"
+    pub yes: str = "Delete"
+    /// Which way it leans: -1 no, 0 neither, 1 yes.
+    lean: f32 = 0.0
+    u: pulse.Spring = pulse.Spring {}
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Confirm2 {
+    fn frame(mut s: Confirm2, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let y = f.cy + 14.0
+        let over = f.key == .None && f.within(f.cx - 135.0, y - 46.0, 270.0, 92.0)
+        if over { s.lean = if f.x < f.cx { -1.0 } else { 1.0 } } else if f.over && f.key == .None && f.mine { s.lean = 0.0 }
+        if f.key == .Left { s.lean = -1.0 }
+        if f.key == .Right { s.lean = 1.0 }
+        if f.cue { s.lean = (f.beat % 3).to_f32() - 1.0 }
+        // An Enter with nothing chosen yet does nothing: a question like this needs an answer, not a default.
+        let hit = f.click && (over || (f.key != .None && s.lean != 0.0))
+        if hit { s.sparks.boom(f, f.cx + s.lean * 70.0, y, 34, 280.0, 0.0) }
+        let u = s.u.go(f, s.lean, 150.0, 9.0)
+        let w1 = 130.0 - u * 34.0
+        let w2 = 130.0 + u * 34.0
+        let x = f.cx - 135.0
+        let knot = x + w1 + 5.0
+        p.tx(s.ask, f.cx, f.cy - 78.0, 18.0, p.theme.text)
+        p.box(x, y - 32.0 + u * 6.0, w1, 64.0 - u * 12.0, 22.0, pulse.hex(0x2a2130))
+        p.box(knot + 5.0, y - 32.0 - u * 6.0, w2, 64.0 + u * 12.0, 22.0, p.theme.accent)
+        for i in 0..5u64 {
+            let q = y - 20.0 + i.to_f32() * 10.0
+            p.start()
+            p.move_to(knot - 9.0, q)
+            p.quad_to(knot, q + pulse.sin(f.t * 9.0 + i.to_f32()) * 3.0, knot + 9.0, q)
+            p.stroke_with(2.0, pulse.hex(0xffb3ba))
+        }
+        p.tx(s.no, x + w1 * 0.5, y, 16.0 - u * 2.0, p.theme.text)
+        p.tx(s.yes, knot + 5.0 + w2 * 0.5, y, 16.0 + u * 2.0, p.theme.text)
+        s.sparks.paint(mut p, f, 300.0, p.theme.glow)
+        if hit { pulse.Out.Pick { ix: if s.lean > 0.0 { 1 } else { 0 } } } else { .Idle }
+    }
+}

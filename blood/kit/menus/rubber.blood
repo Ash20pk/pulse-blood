@@ -1,0 +1,42 @@
+namespace pulse.menus
+
+/// Rubber list: items bulge under your pointer. Up to eight.
+pub struct Rubber {
+    pub items: Vec<str> = ["New file", "Open recent", "Share", "Duplicate", "Export", "Archive"]
+    pub at: u64 = 2
+    y: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Rubber {
+    fn frame(mut s: Rubber, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = if s.items.len() > 8 { 8 } else { s.items.len() }
+        if n == 0 { return .Idle }
+        let long = n.to_f32() * 34.0
+        let top = f.cy - long * 0.5
+        if f.key == .Down { s.at = (s.at + 1) % n }
+        if f.key == .Up { s.at = (s.at + n - 1) % n }
+        let hit = f.click && (f.key != .None || f.within(f.cx - 122.0, top, 244.0, long))
+        if hit && f.key == .None { s.at = pulse.min((f.y - top) / 34.0, n.to_f32() - 0.01).to_u64() }
+        if f.cue { s.at = (f.beat * 2) % n }
+        let follow = f.over && !f.focus || f.over && f.down
+        let y = s.y.go(f, if follow { pulse.clamp(f.y, top, top + long) } else { top + s.at.to_f32() * 34.0 + 17.0 }, 130.0, 14.0)
+        p.start()
+        p.line_to(f.cx - 122.0, top)
+        for i in 0..41u64 {
+            let q = top + i.to_f32() / 40.0 * long
+            p.line_to(f.cx - 98.0 + pulse.exp((q - y) * (q - y) / -1100.0) * 32.0, q)
+        }
+        p.line_to(f.cx - 122.0, top + long)
+        p.close()
+        p.fill_with(p.theme.accent)
+        for i in 0..n {
+            let c = top + i.to_f32() * 34.0 + 17.0
+            let e = pulse.exp((c - y) * (c - y) / -900.0)
+            let ink = pulse.mix(pulse.hex(0xb7afbb), p.theme.text, e)
+            let x = f.cx - 80.0 + e * 32.0
+            let at = c + (c - y) * e * 0.12
+            if e > 0.5 { p.bold(s.items[i], x, at, 15.0 + e * 8.0, .Left, ink) } else { p.say(s.items[i], x, at, 15.0 + e * 8.0, .Left, ink) }
+        }
+        if hit { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

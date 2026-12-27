@@ -1,0 +1,64 @@
+namespace pulse.inputs
+
+const CELLS: u64 = 6
+
+/// Code entry: each digit lands with a thud, and a full code takes a bow.
+pub struct Otp {
+    pub text: pulse.Edit = pulse.Edit { digits: true, max: 6 }
+    drop: [pulse.Spring; 6] = [pulse.Spring.at(1.0); 6]
+    /// How many digits were showing last frame.
+    seen: u64 = 0
+    /// Seconds since the last digit landed.
+    age: f32 = 99.0
+    dice: pulse.Dice = pulse.Dice.new(4)
+}
+
+impl pulse.Piece for Otp {
+    fn frame(mut s: Otp, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let was = s.seen
+        let _ = s.text.feed(mut p, f)
+        if f.demo() && s.age > (if was == CELLS { 2.2 } else { 0.42 }) {
+            if was == CELLS { s.text.set("") } else {
+                let n = (s.dice.roll() * 9.99).to_u64()
+                s.text.set("${s.text.text()}${n}")
+            }
+            s.age = 0.0
+        }
+        let n = s.text.len()
+        if n > was {
+            for i in was..n { s.drop[i] = pulse.Spring.at(2.6) }
+            s.age = 0.0
+        }
+        s.seen = n
+        let full = n == CELLS
+        let hit: f32 = if f.still { 0.0 } else { pulse.max(0.0, 1.0 - s.age * 4.0) }
+        p.save()
+        p.about(f.cx, f.cy, 0.0, pulse.min(1.0, (f.w - 36.0) / 408.0))
+        for i in 0..CELLS {
+            let q = i.to_f32()
+            let last = i + 1 == n
+            let wave: f32 = if full && !f.still { pulse.max(0.0, pulse.sin(pulse.clamp((s.age - 0.25 - q * 0.07) * 7.0, 0.0, pulse.PI))) } else { 0.0 }
+            let x = f.cx - 174.0 + q * 69.6
+            let y = f.cy - wave * 24.0 + (if last { hit * 5.0 } else { 0.0 })
+            p.box(x - 29.0, y - 36.0, 58.0, 72.0, 18.0, if full { pulse.hex(0x16794a) } else if i < n { p.theme.accent } else { p.theme.raised })
+            if i == n {
+                p.stroke_with(2.5, p.theme.bright)
+                if f.still || pulse.sin(f.t * 6.0) > 0.0 { p.box(x - 1.5, y - 14.0, 3.0, 28.0, 1.5, pulse.hex(0xffffff)) }
+            }
+            if i < n {
+                let z = s.drop[i].go(f, 1.0, 420.0, 20.0)
+                p.save()
+                p.about(x, y, 0.0, z)
+                p.tx(s.text.text()[i..i + 1], x, y, 34.0, pulse.fade(p.theme.text, 2.9 - z))
+                p.restore()
+            }
+            if last && hit > 0.0 {
+                let g = (1.0 - hit) * 26.0
+                p.box_line(x - 29.0 - g, y - 36.0 - g, 58.0 + g * 2.0, 72.0 + g * 2.0, 18.0 + g, 2.0, pulse.hexa(0xffd9dc, hit))
+            }
+        }
+        p.restore()
+        if full && was < CELLS && f.mine { .Fired } else { .Idle }
+    }
+}

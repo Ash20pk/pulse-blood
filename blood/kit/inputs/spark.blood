@@ -1,0 +1,49 @@
+namespace pulse.inputs
+
+/// Spark field: every letter lands hot.
+pub struct Spark {
+    pub text: pulse.Edit = pulse.Edit { max: 60 }
+    /// What it types to itself until someone else does.
+    pub sample: str = "Make it unforgettable"
+    typed: f32 = 0.0
+    shown: u64 = 0
+    ghost: bool = false
+    heat: pulse.Spring = pulse.Spring {}
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Spark {
+    fn frame(mut s: Spark, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hot = false
+        if s.ghost && f.mine {
+            s.ghost = false
+            s.text.set("")
+        }
+        if !f.mine {
+            let n = s.sample.len
+            s.ghost = true
+            s.typed = if f.still { n.to_f32() } else { pulse.wrap(s.typed + f.dt * 9.0, n.to_f32() + 16.0) }
+            let c = pulse.min(s.typed, n.to_f32()).to_u64()
+            if c != s.shown {
+                s.shown = c
+                s.text.set(s.sample[0..c])
+                hot = c > 0
+            }
+        }
+        let changed = s.text.feed(mut p, f)
+        let w = pulse.min(440.0, f.w - 40.0)
+        let x = f.cx - w * 0.5
+        let y = f.cy - 34.0
+        let e = s.heat.go(f, pulse.min(1.0, s.sparks.live.len().to_f32() / 40.0), 60.0, 14.0)
+        p.box(x, y, w, 68.0, 20.0, p.theme.card)
+        let at = s.text.paint(mut p, f, pulse.Line { x: x + 24.0, y: f.cy, w: w - 48.0, size: 24.0, color: p.theme.text, hint: p.theme.muted }, "")
+        if (changed || hot) && s.text.len() > 0 { s.sparks.boom(f, at, f.cy, 7, 190.0, 80.0) }
+        p.start()
+        p.box_path(x, y, w, 68.0, 20.0)
+        p.stroke(2.0 + e * 2.0, pulse.radial(at, f.cy, 190.0, pulse.ramp3(pulse.hex(0xff6a78), 0.5, p.theme.accent, pulse.hex(0x3a3240))))
+        if !f.focus { p.box(at + 1.0, f.cy - 16.0, 3.0, 32.0, 1.5, p.theme.bright) }
+        p.glow(at + 1.5, f.cy, 26.0 + e * 14.0, pulse.hexa(0xff3d4f, 0.5))
+        s.sparks.paint(mut p, f, 520.0, pulse.hex(0xff8a5c))
+        if f.key == .Enter { .Fired } else { .Idle }
+    }
+}

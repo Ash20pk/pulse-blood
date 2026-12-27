@@ -1,0 +1,46 @@
+namespace pulse.buttons
+
+/// Zipper: run along it and the cloth parts.
+pub struct Zip {
+    pub label: str = "Come on in"
+    open: bool = false
+    at: pulse.Spring = pulse.Spring {}
+}
+
+/// How far the cloth has parted at `a`, with the slider at `z`.
+priv fn part(a: f32, z: f32) -> f32 { if a < z { pulse.pow((z - a) / 240.0, 0.75) * 46.0 } else { 0.0 } }
+
+impl pulse.Piece for Zip {
+    fn frame(mut s: Zip, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let x = f.cx - 120.0
+        let y = f.cy - 35.0
+        let hit = f.click && f.hit(240.0, 70.0)
+        if hit { s.open = !s.open }
+        let to: f32 = if f.hit(240.0, 90.0) { pulse.unit((f.x - x) / 240.0) } else if f.demo() { 0.5 - 0.48 * pulse.cos(f.t * 1.1) } else if s.open { 1.0 } else { 0.05 }
+        let z = x + pulse.clamp(s.at.go(f, to, 120.0, 15.0), 0.04, 0.96) * 240.0
+        p.box(x, y, 240.0, 70.0, 22.0, p.theme.accent)
+        p.tx(s.label, f.cx, f.cy, 18.0, p.theme.text)
+        p.save()
+        p.clip_box(x, y, 240.0, 70.0, 22.0)
+        for k in 0..2u64 {
+            let side: f32 = if k == 0 { -1.0 } else { 1.0 }
+            p.start()
+            p.line_to(x, f.cy + side * 50.0)
+            for i in 0..41u64 {
+                let a = x + i.to_f32() * 6.0
+                p.line_to(a, f.cy + side * part(a, z))
+            }
+            p.line_to(x + 240.0, f.cy + side * 50.0)
+            p.close()
+            p.fill_with(pulse.hex(0x2a2130))
+            for i in 0..27u64 {
+                let a = x + 4.0 + i.to_f32() * 9.0
+                p.box(a + (if k == 1 { 4.0 } else { 0.0 }), f.cy + side * (part(a, z) + (if k == 1 { -2.0 } else { 2.0 })) - 2.5, 5.0, 5.0, 1.2, pulse.hex(0xd9ccd2))
+            }
+        }
+        p.restore()
+        p.box(z - 7.0, f.cy - 9.0, 20.0, 18.0, 6.0, pulse.hex(0xffffff))
+        p.box(z + 10.0, f.cy - 4.0, 24.0, 8.0, 4.0, pulse.hex(0xffffff))
+        if hit { pulse.Out.On { on: s.open } } else { .Idle }
+    }
+}

@@ -1,0 +1,64 @@
+namespace pulse.loaders
+
+const BITS: u64 = 330
+/// How many of them make the tick; the rest make the ring.
+const MARK: u64 = 130
+
+@derive(Copy)
+struct Bit { x: f32, y: f32, from_x: f32, from_y: f32, wait: f32 }
+
+/// Particle success: a tick made of sparks. Click to see it again.
+pub struct Done {
+    age: f32 = 0.0
+    bits: Vec<pulse.loaders.Bit> = []
+    dice: pulse.Dice = pulse.Dice.new(77)
+}
+
+impl pulse.Piece for Done {
+    fn frame(mut s: Done, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        while s.bits.len() < BITS {
+            let i = s.bits.len()
+            let x: f32 = 0.0
+            let y: f32 = 0.0
+            if i < MARK {
+                let u = i.to_f32() / 129.0 * 74.0
+                x = (if u < 26.0 { -32.0 + u * 0.72 } else { -13.3 + (u - 26.0) * 0.93 }) + s.dice.span(-3.5, 3.5)
+                y = (if u < 26.0 { 2.0 + u * 0.8 } else { 22.8 - (u - 26.0) * 1.02 }) + s.dice.span(-3.5, 3.5)
+            } else {
+                let a = i.to_f32() / 200.0 * pulse.TAU
+                x = pulse.cos(a) * 68.0 + s.dice.span(-1.5, 1.5)
+                y = pulse.sin(a) * 68.0 + s.dice.span(-1.5, 1.5)
+            }
+            let a = s.dice.roll() * pulse.TAU
+            let r = s.dice.span(110.0, 240.0)
+            s.bits.push(pulse.loaders.Bit { x, y, from_x: pulse.cos(a) * r, from_y: pulse.sin(a) * r, wait: s.dice.roll() * 0.4 })
+        }
+        s.age += f.dt
+        let hit = f.click && f.hit(180.0, 180.0)
+        if hit || (f.cue && f.beat % 3 == 0) { s.age = 0.0 }
+        let t: f32 = if f.still { 9.0 } else { s.age }
+        for i in 0..BITS {
+            let b = s.bits[i]
+            let u = pulse.unit((t - b.wait) / 0.75)
+            let left = (1.0 - u) * (1.0 - u)
+            let e = 1.0 - left * left
+            let x = pulse.lerp(b.from_x, b.x, e)
+            let y = pulse.lerp(b.from_y, b.y, e)
+            if u < 1.0 {
+                let c = pulse.cos((1.0 - e) * 2.6)
+                let k = pulse.sin((1.0 - e) * 2.6)
+                let turned = x * c - y * k
+                y = x * k + y * c
+                x = turned
+            }
+            if !f.still { x += pulse.sin(f.t * 4.0 + i.to_f32()) * 1.1 }
+            let c = if i < MARK { pulse.hex(0xffffff) } else if i % 3 == 0 { pulse.hex(0x26b874) } else { p.theme.good }
+            p.dot(f.cx + x, f.cy + y, if i < MARK { 2.5 } else { 1.7 }, pulse.fade(c, 0.15 + u))
+        }
+        if t > 1.1 && t < 1.9 {
+            let u = (t - 1.1) / 0.8
+            p.ring(f.cx, f.cy, 70.0 + u * 80.0, 5.0 * (1.0 - u), pulse.fade(p.theme.good, 1.0 - u))
+        }
+        if hit { .Fired } else { .Idle }
+    }
+}

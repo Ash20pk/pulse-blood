@@ -1,0 +1,22 @@
+/// The kit's colours. Change them here, or per `Pen`, and every piece follows.
+namespace pulse
+
+@derive(Copy)
+pub struct Theme {
+    pub page: ui.Color = ui.Color.from_rgb(0x070608, 1.0)
+    /// The card a piece sits on, and its edge.
+    pub card: ui.Color = ui.Color.from_rgb(0x100e12, 1.0)
+    pub line: ui.Color = ui.Color.from_rgb(0x25212a, 1.0)
+    /// Raised and pressed surfaces.
+    pub raised: ui.Color = ui.Color.from_rgb(0x231c27, 1.0)
+    pub quiet: ui.Color = ui.Color.from_rgb(0x4d434f, 1.0)
+    pub text: ui.Color = ui.Color.from_rgb(0xffffff, 1.0)
+    /// Smaller words next to `text`.
+    pub soft: ui.Color = ui.Color.from_rgb(0xd5ccd8, 1.0)
+    pub muted: ui.Color = ui.Color.from_rgb(0xaaa3ae, 1.0)
+    /// The brand colour, then its lighter steps.
+    pub accent: ui.Color = ui.Color.from_rgb(0xcf1b2b, 1.0)
+    pub bright: ui.Color = ui.Color.from_rgb(0xff4253, 1.0)
+    pub glow: ui.Color = ui.Color.from_rgb(0xff8b94, 1.0)
+    pub good: ui.Color = ui.Color.from_rgb(0x5ce6a1, 1.0)
+}

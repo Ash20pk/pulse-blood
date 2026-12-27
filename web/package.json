@@ -1,0 +1,19 @@
+{
+  "name": "pulse-web",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "react",
+    "demo",
+    "site"
+  ],
+  "scripts": {
+    "build": "./build.sh && npm run site",
+    "site": "npm run build -w react && ./site/tools/film.sh && python3 site/tools/gather.py && npm run check -w demo && npm run build -w demo && npm run check -w site && npm run build -w site",
+    "demo": "npm run start -w demo -- --port 4317",
+    "start": "npm run start -w site -- --port 4318"
+  }
+}

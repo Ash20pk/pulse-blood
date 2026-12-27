@@ -1,0 +1,30 @@
+namespace pulse.heroes
+
+/// Silk ribbons: they part around your pointer.
+pub struct Silk { pub threads: u64 = 26, u: pulse.Spring = pulse.Spring {} }
+
+impl pulse.Piece for Silk {
+    fn frame(mut s: Silk, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let eye = f.eye()
+        let a = s.u.go(f, if f.over { 1.0 } else { 0.55 }, 40.0, 10.0) * 44.0
+        let last = pulse.max(1.0, s.threads.to_f32() - 1.0)
+        let n = (f.w / 14.0).to_u64() + 3
+        for i in 0..s.threads {
+            let u = i.to_f32() / last
+            p.start()
+            for j in 0..n {
+                let x = j.to_f32() * 14.0 - 10.0
+                let y = f.h * 0.42 + pulse.sin(x * 0.0075 + f.t * 0.7 + u * 2.4) * 56.0 + pulse.sin(x * 0.016 - f.t * 0.9 + u * 4.0) * 22.0 + (u - 0.5) * 92.0
+                let dx = x - eye.x
+                let dy = y - eye.y
+                let near = pulse.exp((dx * dx + dy * dy) / -9000.0)
+                // Above the pointer goes up, below goes down, and the change between is smooth.
+                let side = dy / (26.0 + pulse.abs(dy))
+                p.line_to(x, y + side * near * a * 1.35)
+            }
+            let c = if u < 0.5 { pulse.mix(pulse.hex(0x5b0f2e), p.theme.accent, u * 2.0) } else { pulse.mix(p.theme.accent, pulse.hex(0xff9a6b), u * 2.0 - 1.0) }
+            p.stroke_with(2.4, pulse.fade(c, 0.35 + 0.4 * pulse.sin(u * pulse.PI)))
+        }
+        if f.click { .Fired } else { .Idle }
+    }
+}

@@ -1,0 +1,45 @@
+namespace pulse.toggles
+
+/// Watchful eye: show or hide, and it looks back.
+pub struct Eye { pub open: bool = true, lid: pulse.Spring = pulse.Spring {}, x: pulse.Spring = pulse.Spring {}, y: pulse.Spring = pulse.Spring {} }
+
+priv fn almond(mut p: pulse.Pen, f: pulse.Frame, o: f32) {
+    p.start()
+    p.move_to(f.cx - 84.0, f.cy)
+    p.quad_to(f.cx, f.cy - o * 1.9, f.cx + 84.0, f.cy)
+    p.quad_to(f.cx, f.cy + o * 1.9, f.cx - 84.0, f.cy)
+    p.close()
+}
+
+impl pulse.Piece for Eye {
+    fn frame(mut s: Eye, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(190.0, 120.0)
+        if hit || (f.cue && f.beat % 3 == 0) { s.open = !s.open }
+        let blink = !f.still && pulse.wrap(f.t, 4.3) < 0.14
+        let o = 46.0 * pulse.clamp(s.lid.go(f, if s.open && !blink { 1.0 } else { 0.0 }, 260.0, 20.0), 0.02, 1.2)
+        let e = f.eye()
+        let x = f.cx + s.x.go(f, pulse.clamp((e.x - f.cx) * 0.2, -26.0, 26.0), 120.0, 14.0)
+        let y = f.cy + s.y.go(f, pulse.clamp((e.y - f.cy) * 0.2, -14.0, 14.0), 120.0, 14.0)
+        almond(mut p, f, o)
+        p.fill_with(pulse.hex(0xf4eef0))
+        p.save()
+        p.clip()
+        p.dot(x, y, 33.0, p.theme.accent)
+        for i in 0..24u64 {
+            let a = i.to_f32() / 24.0 * pulse.TAU
+            p.seg(x + pulse.cos(a) * 17.0, y + pulse.sin(a) * 17.0, x + pulse.cos(a) * 31.0, y + pulse.sin(a) * 31.0, 1.6, pulse.hex(0x8e1322))
+        }
+        p.dot(x, y, 15.0 + pulse.sin(f.t * 2.0) * 2.0, pulse.hex(0x100e12))
+        p.dot(x - 8.0, y - 9.0, 5.0, pulse.hex(0xffffff))
+        p.restore()
+        almond(mut p, f, o)
+        p.stroke_with(4.0, p.theme.bright)
+        if !s.open {
+            for i in 0..7u64 {
+                let n = i.to_f32() - 3.0
+                p.seg(f.cx + n * 21.6, f.cy + 2.0, f.cx + n * 26.4, f.cy + 18.0 - pulse.abs(n) * 2.5, 3.5, p.theme.bright)
+            }
+        }
+        if hit { pulse.Out.On { on: s.open } } else { .Idle }
+    }
+}

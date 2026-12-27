@@ -1,0 +1,42 @@
+namespace pulse.content
+
+/// Dissolving read more: the rest forms from dust.
+pub struct More {
+    pub items: [str; 5] = ["Interfaces used to click.", "Then they learned to slide.", "Now they stretch, spill,", "spark and settle, and you", "can feel where they are."]
+    pub label: str = "Read more"
+    pub less: str = "Less"
+    pub open: bool = false
+    age: f32 = 9.0
+    y: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for More {
+    fn frame(mut s: More, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let hit = f.click && f.hit(280.0, 200.0)
+        if hit || (f.cue && f.beat % 2 == 1) {
+            s.open = !s.open
+            s.age = 0.0
+        }
+        let x = f.cx - 134.0
+        for i in 0..5u64 {
+            let y = f.cy - 70.0 + i.to_f32() * 28.0
+            let n = i.to_f32() - 2.0
+            let u: f32 = if i < 2 { 1.0 } else if f.still { if s.open { 1.0 } else { 0.0 } } else if s.open { pulse.ease((s.age - n * 0.16) / 0.7) } else { 1.0 - pulse.ease((s.age - (2.0 - n) * 0.1) / 0.45) }
+            if u <= 0.02 { continue }
+            let seen: f32 = if u > 0.98 { 1.0 } else { pulse.unit(u * 2.0 - 1.0) }
+            if seen > 0.02 { p.say(s.items[i], x, y, 18.0, .Left, pulse.fade(p.theme.text, seen)) }
+            if u > 0.98 { continue }
+            let wide = p.width(s.items[i], 18.0, .Regular)
+            let left = 1.0 - u
+            for k in 0..90u64 {
+                let q = k.to_f32()
+                let gx = x + pulse.hash(q + i.to_f32() * 100.0) * wide + left * (pulse.hash(q + 7.0) - 0.3) * 90.0
+                let gy = y - 8.0 + pulse.hash(q + i.to_f32() * 170.0) * 16.0 + left * (pulse.hash(q + 3.0) - 0.2) * 70.0
+                p.speck(gx, gy, 2.2, pulse.fade(if k % 4 == 0 { p.theme.bright } else { p.theme.text }, pulse.unit(1.0 - pulse.abs(u - 0.5) * 1.6)))
+            }
+        }
+        p.bold(if s.open { s.less } else { s.label }, x, s.y.go(f, if s.open { f.cy + 82.0 } else { f.cy + 6.0 }, 120.0, 13.0), 16.0, .Left, pulse.hex(0xff7a83))
+        if hit { pulse.Out.On { on: s.open } } else { .Idle }
+    }
+}

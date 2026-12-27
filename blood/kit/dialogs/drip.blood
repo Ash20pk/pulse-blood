@@ -1,0 +1,26 @@
+namespace pulse.dialogs
+
+/// Dripping tooltip: a drop breaks free of the button and carries the hint up.
+pub struct Drip {
+    pub label: str = "Hover me"
+    pub hint: str = "Still warm"
+    u: pulse.Spring = pulse.Spring {}
+    seen: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Drip {
+    fn frame(mut s: Drip, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let y = f.cy + 41.0
+        let over = f.key == .None && f.within(f.cx - 75.0, y - 28.0, 150.0, 56.0)
+        let on = over || f.focus || (f.demo() && f.beat % 4 < 2)
+        let u = s.u.go(f, if on { 1.0 } else { 0.0 }, 75.0, 10.0)
+        let seen = s.seen.go(f, if on && u > 0.6 { 1.0 } else { 0.0 }, 140.0, 20.0)
+        let up = y - 90.0 * u
+        let k = pulse.unit((u - 0.35) / 0.65)
+        let wide = pulse.lerp(44.0, p.width(s.hint, 15.0, .Semibold) + 50.0, k)
+        p.goo([pulse.slab(f.cx - 75.0, y - 28.0, 150.0, 56.0, 22.0), pulse.slab(f.cx - wide * 0.5, up - 21.0, wide, 42.0, 21.0)], 26.0, .Solid(p.theme.accent))
+        p.tx(s.label, f.cx, y, 16.0, p.theme.text)
+        if seen > 0.02 { p.tx(s.hint, f.cx, up, 15.0, pulse.fade(p.theme.text, seen)) }
+        if f.click && (over || f.key != .None) { .Fired } else { .Idle }
+    }
+}

@@ -1,0 +1,59 @@
+namespace pulse.text
+
+const NOISE: str = "X#%/<>*+=01A7KZ"
+
+/// Decoding text over two buttons with a light running round them.
+pub struct Code {
+    pub text: str = "ACCESS GRANTED"
+    pub items: [str; 2] = ["Light border", "Decode again"]
+    on: u64 = 0
+    age: f32 = 0.0
+    over: bool = false
+}
+
+impl pulse.Piece for Code {
+    fn frame(mut s: Code, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        if f.key == .Left || f.key == .Right { s.on = 1 - s.on }
+        let near = f.key == .None && f.within(f.cx - 200.0, f.cy - 70.0, 400.0, 60.0)
+        if (near && !s.over) || (f.cue && f.beat % 3 == 0) { s.age = 0.0 }
+        s.over = near
+        let size = pulse.clamp(f.w * 0.058, 22.0, 38.0)
+        let step = size * 0.57
+        let n: f32 = 0.0
+        for _ in s.text.chars() { n += 1.0 }
+        let x = f.cx - (n - 1.0) * step * 0.5
+        // Letters settle left to right, sixteen a second; the rest flicker.
+        let done = s.age * 15.6
+        let tick = pulse.floor(s.age * 22.0)
+        let i: f32 = 0.0
+        for c in s.text.chars() {
+            let show: u32 = c
+            if i >= done && c != 32 && !f.still {
+                let k = pulse.min(NOISE.len.to_f32() - 1.0, pulse.hash(tick * 3.0 + i * 17.0) * NOISE.len.to_f32()).to_u64()
+                show = NOISE.byte(k).to_u32()
+            }
+            if c != 32 { p.letter(show, x + i * step, f.cy - 38.0 + size * 0.355, size, .Mono, p.theme.text) }
+            i += 1.0
+        }
+        let a = p.width(s.items[0], 15.0, .Semibold) + 52.0
+        let b = p.width(s.items[1], 15.0, .Semibold) + 52.0
+        let bx = f.cx - (a + b + 14.0) * 0.5
+        let hit: u64 = 2
+        for k in 0..2u64 {
+            let w = if k == 0 { a } else { b }
+            let r: f32 = if k == 0 { 18.0 } else { 25.0 }
+            let over = f.key == .None && f.within(bx, f.cy + 14.0, w, 50.0)
+            p.box(bx, f.cy + 14.0, w, 50.0, r, if over { pulse.hex(0x231c27) } else { p.theme.card })
+            p.beam(bx, f.cy + 14.0, w, 50.0, r, pulse.wrap(f.t * 0.36 + k.to_f32() * 0.1, 1.0), 2.0)
+            if f.focus && s.on == k { p.box_line(bx - 4.0, f.cy + 10.0, w + 8.0, 58.0, r + 4.0, 2.0, p.theme.glow) }
+            p.tx(s.items[k], bx + w * 0.5, f.cy + 39.0, 15.0, p.theme.text)
+            if f.click && (over || (f.key != .None && s.on == k)) { hit = k }
+            bx += w + 14.0
+        }
+        if hit < 2 {
+            s.age = 0.0
+            pulse.Out.Pick { ix: hit }
+        } else { .Idle }
+    }
+}

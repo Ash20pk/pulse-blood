@@ -1,0 +1,65 @@
+namespace pulse.lists
+
+pub struct Entry { pub name: str, pub value: i64 }
+
+/// Fisheye rows: the row under your pointer grows. Up to sixteen.
+pub struct Lensr {
+    pub items: Vec<pulse.lists.Entry> = [
+        pulse.lists.Entry { name: "Aurora", value: 134 }
+        pulse.lists.Entry { name: "Basalt", value: 948 }
+        pulse.lists.Entry { name: "Cinder", value: 281 }
+        pulse.lists.Entry { name: "Dune", value: 490 }
+        pulse.lists.Entry { name: "Ember", value: 831 }
+        pulse.lists.Entry { name: "Fjord", value: 949 }
+        pulse.lists.Entry { name: "Grove", value: 339 }
+        pulse.lists.Entry { name: "Harbor", value: 856 }
+        pulse.lists.Entry { name: "Iris", value: 716 }
+        pulse.lists.Entry { name: "Jade", value: 688 }
+    ]
+    /// The row the arrows are on.
+    pub at: u64 = 0
+    keys: bool = false
+    y: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Lensr {
+    fn frame(mut s: Lensr, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = if s.items.len() > 16 { 16 } else { s.items.len() }
+        if n == 0 { return .Idle }
+        if f.key == .Down { s.at = (s.at + 1) % n }
+        if f.key == .Up { s.at = (s.at + n - 1) % n }
+        if f.key == .Down || f.key == .Up { s.keys = true } else if f.press && f.key == .None { s.keys = false }
+        let room = f.h - 56.0
+        let step = room / n.to_f32()
+        let eye = s.y.go(f, if s.keys && f.focus { 10.0 + (s.at.to_f32() + 0.5) * step } else { f.eye().y }, 90.0, 13.0)
+        let tall: [f32; 16] = [0.0; 16]
+        let sum: f32 = 0.0
+        let most: i64 = 1
+        for i in 0..n {
+            let d = 10.0 + (i.to_f32() + 0.5) * step - eye
+            tall[i] = 12.0 + 38.0 * pulse.exp(d * d / -900.0)
+            sum += tall[i]
+            if s.items[i].value > most { most = s.items[i].value }
+        }
+        let y: f32 = 10.0
+        let hit = n
+        for i in 0..n {
+            let h = tall[i] * room / sum
+            let u = pulse.unit((h - 12.0) / 30.0)
+            let mid = y + h * 0.5
+            p.box(18.0, y + 1.0, f.w - 36.0, h - 2.0, pulse.min(12.0, h / 3.0), pulse.mix(pulse.hex(0x1a151e), p.theme.accent, u))
+            let size = 11.0 + u * 12.0
+            let ink = pulse.fade(p.theme.text, 0.65 + u * 0.35)
+            p.bold(s.items[i].name, 36.0, mid, size, .Left, ink)
+            p.box(170.0, mid - 2.0 - u * 6.0, pulse.max(4.0, (f.w - 260.0) * pulse.unit(s.items[i].value.to_f32() / most.to_f32()) * 0.95), 4.0 + u * 12.0, 6.0, if u > 0.4 { ink } else { pulse.hex(0x6b5f72) })
+            p.bold("${s.items[i].value}", f.w - 36.0, mid, size, .Right, ink)
+            if f.click && f.key == .None && f.y >= y && f.y < y + h { hit = i }
+            y += h
+        }
+        if f.click && f.key != .None { hit = s.at }
+        if hit < n {
+            s.at = hit
+            pulse.Out.Pick { ix: hit }
+        } else { .Idle }
+    }
+}

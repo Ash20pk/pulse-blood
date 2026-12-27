@@ -1,0 +1,40 @@
+namespace pulse.avatars
+
+/// Living avatar: it never holds the same shape. Click to say hello.
+pub struct Blob { age: f32 = 9.0, x: pulse.Spring = pulse.Spring {}, y: pulse.Spring = pulse.Spring {} }
+
+impl pulse.Piece for Blob {
+    fn frame(mut s: Blob, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let hit = f.click && f.hit(170.0, 170.0)
+        if hit || (f.cue && f.beat % 4 == 2) { s.age = 0.0 }
+        let glad = s.age < 1.4
+        let e: f32 = 1.0 + (if glad && !f.still { pulse.exp(s.age * -3.0) * 2.0 } else { 0.0 })
+        let eye = f.eye()
+        let dx = s.x.go(f, pulse.clamp((eye.x - f.cx) * 0.09, -13.0, 13.0), 90.0, 12.0)
+        let dy = s.y.go(f, pulse.clamp((eye.y - f.cy) * 0.09, -10.0, 10.0), 90.0, 12.0)
+        let dark = pulse.hex(0x2b0b14)
+        p.start()
+        for i in 0..80u64 {
+            let a = i.to_f32() / 80.0 * pulse.TAU
+            let r = 74.0 + (pulse.sin(a * 3.0 + f.t * 1.4) * 6.0 + pulse.sin(a * 2.0 - f.t * 1.1) * 5.0 + pulse.sin(a * 5.0 + f.t * 2.0) * 2.0) * e
+            p.line_to(f.cx + pulse.cos(a) * r, f.cy + pulse.sin(a) * r)
+        }
+        p.close()
+        p.save()
+        p.fill(pulse.linear(f.cx - 80.0, f.cy - 80.0, f.cx + 80.0, f.cy + 80.0, pulse.ramp2(pulse.hex(0xff8a5c), pulse.hex(0x8e1322))))
+        p.clip()
+        p.oval(f.cx, f.cy + 96.0, 66.0, 52.0, 0.0, dark)
+        p.dot(f.cx, f.cy + 4.0, 44.0, pulse.hex(0xffd0b5))
+        p.start()
+        p.arc_to(f.cx, f.cy - 2.0, 47.0, 3.0, 6.42)
+        p.close()
+        p.fill_with(dark)
+        let open: f32 = if pulse.wrap(f.t, 3.6) < 0.12 && !f.still { 0.15 } else { 1.0 }
+        p.oval(f.cx - 15.0 + dx, f.cy + 9.0 + dy * 0.6, 5.0, 6.5 * open, 0.0, dark)
+        p.oval(f.cx + 15.0 + dx, f.cy + 9.0 + dy * 0.6, 5.0, 6.5 * open, 0.0, dark)
+        p.arc(f.cx + dx * 0.7, f.cy + 21.0 + dy * 0.5, if glad { 11.0 } else { 7.0 }, 0.3, 2.84, 3.4, pulse.hex(0xb81424))
+        p.restore()
+        if hit { .Fired } else { .Idle }
+    }
+}

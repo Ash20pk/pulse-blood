@@ -1,0 +1,73 @@
+name: release
+
+# Push a tag like v0.2.0 (or v0.2.0-beta.1) and this publishes that version. See RELEASING.md.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      npm_tag: ${{ steps.v.outputs.npm_tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: v
+        name: Tag, package.json and CHANGELOG agree
+        run: |
+          tag="${GITHUB_REF_NAME#v}"; pkg="$(node -p "require('./web/react/package.json').version")"
+          [ "$tag" = "$pkg" ] || { echo "::error::tag v$tag does not match package.json version $pkg"; exit 1; }
+          grep -qxF "## $pkg" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## $pkg' section"; exit 1; }
+          echo "version=$pkg" >> "$GITHUB_OUTPUT"
+          case "$pkg" in *-*) t=next ;; *) t=latest ;; esac
+          echo "npm_tag=$t" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: [version, checks]
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/pulse-blood/v/${{ needs.version.outputs.version }}
+    permissions:
+      contents: write # create the GitHub release
+      id-token: write # npm provenance
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      NPM_TAG: ${{ needs.version.outputs.npm_tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v5
+        with:
+          name: package
+          path: package
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          [ -n "$NODE_AUTH_TOKEN" ] || { echo "::error::the NPM_TOKEN secret is not set, see RELEASING.md"; exit 1; }
+          if [ "$(npm view "pulse-blood@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then echo "already on npm"; exit 0; fi
+          npm publish "./package/pulse-blood-$VERSION.tgz" --access public --tag "$NPM_TAG" --provenance
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v h="## $VERSION" '$0 == h { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > notes.md
+          gh release view "v$VERSION" > /dev/null 2>&1 && exit 0
+          flag=--latest; [ "$NPM_TAG" = next ] && flag=--prerelease
+          gh release create "v$VERSION" "package/pulse-blood-$VERSION.tgz" --title "v$VERSION" --notes-file notes.md --verify-tag $flag

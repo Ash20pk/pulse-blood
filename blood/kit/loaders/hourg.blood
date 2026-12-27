@@ -1,0 +1,60 @@
+namespace pulse.loaders
+
+/// Falling time: the sand runs through, then the glass turns itself over.
+pub struct Hourg { pub seconds: f32 = 3.6 }
+
+priv fn glass(mut p: pulse.Pen) {
+    p.start()
+    p.move_to(-46.0, -78.0)
+    p.cubic_to(-46.0, -30.0, -8.0, -14.0, -5.0, 0.0)
+    p.cubic_to(-8.0, 14.0, -46.0, 30.0, -46.0, 78.0)
+    p.line_to(46.0, 78.0)
+    p.cubic_to(46.0, 30.0, 8.0, 14.0, 5.0, 0.0)
+    p.cubic_to(8.0, -14.0, 46.0, -30.0, 46.0, -78.0)
+    p.close()
+}
+
+impl pulse.Piece for Hourg {
+    fn frame(mut s: Hourg, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let long = pulse.max(0.2, s.seconds)
+        let t: f32 = if f.still { long * 0.4 } else { pulse.wrap(f.t, long + 0.8) }
+        let u = pulse.unit(t / long)
+        p.save()
+        p.shift(f.cx, f.cy)
+        p.spin(pulse.ease((t - long) / 0.8) * pulse.PI)
+        glass(mut p)
+        p.fill_with(pulse.hex(0x1d1822))
+        p.save()
+        glass(mut p)
+        p.clip()
+        let sand = p.theme.accent
+        if u < 1.0 {
+            let top = -66.0 + u * 62.0
+            p.start()
+            p.move_to(-50.0, top)
+            p.quad_to(0.0, top + 14.0 * (1.0 - u), 50.0, top)
+            p.line_to(50.0, 0.0)
+            p.line_to(-50.0, 0.0)
+            p.close()
+            p.fill_with(sand)
+        }
+        if u > 0.01 {
+            p.start()
+            p.move_to(-60.0, 80.0)
+            p.quad_to(0.0, 80.0 - u * 118.0, 60.0, 80.0)
+            p.close()
+            p.fill_with(sand)
+        }
+        if u < 1.0 {
+            p.box(-1.6, -4.0, 3.2, 82.0, 0.0, sand)
+            for i in 0..6u64 { p.dot(pulse.sin(f.t * 30.0 + i.to_f32() * 2.0) * 3.0, pulse.wrap(f.t * 190.0 + i.to_f32() * 14.0, 76.0), 2.0, p.theme.glow) }
+        }
+        p.restore()
+        glass(mut p)
+        p.stroke_with(3.0, pulse.hex(0xd9ccd2))
+        p.box(-54.0, -87.0, 108.0, 10.0, 5.0, pulse.hex(0xffffff))
+        p.box(-54.0, 77.0, 108.0, 10.0, 5.0, pulse.hex(0xffffff))
+        p.restore()
+        .Idle
+    }
+}

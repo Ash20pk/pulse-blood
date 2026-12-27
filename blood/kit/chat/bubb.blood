@@ -1,0 +1,51 @@
+namespace pulse.chat
+
+const KEPT: u64 = 6
+
+/// Bouncing messages: new ones push the old ones up. Odd lines are yours.
+pub struct Bubb {
+    pub items: Vec<str> = ["You up?", "Always.", "Ship it now?", "One more spring", "Done. Look.", "Oh, that is good", "Told you"]
+    /// How many have been said.
+    pub said: u64 = 3
+    y: [pulse.Spring; 6] = [pulse.Spring {}; 6]
+    k: [pulse.Spring; 6] = [pulse.Spring {}; 6]
+}
+
+impl pulse.Piece for Bubb {
+    fn frame(mut s: Bubb, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if s.items.len() == 0 { return .Idle }
+        let hit = f.click
+        if hit || f.cue {
+            // The newest takes the place of the one that has just scrolled away.
+            s.y[s.said % KEPT] = pulse.Spring.at(f.cy + 150.0)
+            s.k[s.said % KEPT] = pulse.Spring.at(0.3)
+            s.said += 1
+        }
+        p.save()
+        p.clip_box(0.0, 0.0, f.w, f.h - 44.0, 0.0)
+        let shown = if s.said < KEPT { s.said } else { KEPT }
+        for q in 0..shown {
+            let back = shown - 1 - q
+            let id = s.said - 1 - back
+            let i = id % KEPT
+            let n = back.to_f32()
+            let y = s.y[i].go(f, f.cy + 78.0 - n * 48.0, 130.0 - n * 12.0, 11.0)
+            let k = s.k[i].go(f, 1.0, 190.0, 11.0)
+            let seen = pulse.unit(1.0 - (n - 3.0) * 0.6)
+            if seen < 0.02 { continue }
+            let text = s.items[id % s.items.len()]
+            let mine = id % 2 == 1
+            let w = p.width(text, 16.0, .Regular) + 34.0
+            let flat = pulse.clamp(s.y[i].v * 0.0006, -0.16, 0.16)
+            p.save()
+            p.shift(if mine { f.cx + 140.0 - w * 0.5 } else { f.cx - 140.0 + w * 0.5 }, y)
+            p.zoom(k * (1.0 + flat), k * (1.0 - flat))
+            p.dim(seen)
+            p.box(w * -0.5, -20.0, w, 40.0, 20.0, if mine { p.theme.accent } else { pulse.hex(0x2f2737) })
+            p.say(text, 0.0, 0.0, 16.0, .Center, p.theme.text)
+            p.restore()
+        }
+        p.restore()
+        if hit { .Fired } else { .Idle }
+    }
+}

@@ -1,0 +1,44 @@
+namespace pulse.text
+
+/// Neon sign: click to flick the switch.
+pub struct Neon {
+    pub text: str = "Open late"
+    pub about: str = "come on in"
+    pub on: bool = true
+    age: f32 = 9.0
+}
+
+/// One line of tube, `v` lit.
+priv fn tube(mut p: pulse.Pen, text: str, x: f32, y: f32, size: f32, c: ui.Color, v: f32) {
+    if v > 0.05 { p.haze(x, y, p.width(text, size, .Semibold) * 0.5 + size * 0.7, size * 1.1, pulse.fade(c, 0.3 * v)) }
+    p.text_path(text, x, y + size * 0.355, size, .Semibold, .Center)
+    let thin = pulse.min(1.0, size / 60.0)
+    if v < 0.95 { p.stroke_with(4.0 * thin, pulse.hexa(0x4d434f, 1.0 - v)) }
+    if v > 0.05 {
+        p.stroke_with(12.0 * thin, pulse.fade(c, 0.14 * v))
+        p.stroke_with(5.5 * thin, pulse.fade(c, v))
+        p.stroke_with(1.8 * thin, pulse.hexa(0xffffff, v))
+    }
+}
+
+impl pulse.Piece for Neon {
+    fn frame(mut s: Neon, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let hit = f.click
+        if hit || (f.cue && f.beat % 4 == 3) {
+            s.on = !s.on
+            s.age = 0.0
+        }
+        let v: f32 = if s.on { 1.0 } else { 0.0 }
+        if !f.still {
+            // It stutters as it catches, and once in a while for no reason at all.
+            if s.on && s.age < 0.8 && pulse.hash(pulse.floor(s.age * 22.0)) <= 0.45 { v = 0.1 }
+            if !s.on && s.age < 0.12 { v = 0.5 }
+            if pulse.hash(pulse.floor(f.t * 9.0)) > 0.985 { v *= 0.5 }
+        }
+        if v > 0.3 { p.glow(f.cx, f.cy, 250.0, pulse.fade(p.theme.accent, 0.2 * v)) }
+        tube(mut p, s.text, f.cx, f.cy - 14.0, pulse.min(82.0, f.w * 0.13), p.theme.bright, v)
+        tube(mut p, s.about, f.cx, f.cy + 56.0, 25.0, pulse.hex(0xffb36b), v * 0.9)
+        if hit { pulse.Out.On { on: s.on } } else { .Idle }
+    }
+}

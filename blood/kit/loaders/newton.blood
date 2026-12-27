@@ -1,0 +1,22 @@
+namespace pulse.loaders
+
+/// Newton loader: energy in, energy out.
+pub struct Newton { pub speed: f32 = 4.2 }
+
+impl pulse.Piece for Newton {
+    fn frame(mut s: Newton, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let a = pulse.sin(f.t * s.speed) * 0.72
+        p.box(f.cx - 90.0, f.cy - 80.0, 180.0, 7.0, 4.0, pulse.hex(0x8a7d90))
+        for i in 0..5u64 {
+            let q: f32 = if i == 0 { pulse.min(0.0, a) } else if i == 4 { pulse.max(0.0, a) } else { 0.0 }
+            let x = f.cx - 60.0 + i.to_f32() * 30.0
+            let y = f.cy - 76.0
+            let bx = x + pulse.sin(q) * 122.0
+            let by = y + pulse.cos(q) * 122.0
+            p.seg(x, y, bx, by, 1.6, pulse.hex(0x6b5f72))
+            p.dot_paint(bx, by, 15.0, pulse.radial(bx - 5.0, by - 6.0, 21.0, pulse.ramp3(pulse.hex(0xffffff), 0.28, if pulse.abs(q) > 0.02 { p.theme.bright } else { p.theme.accent }, pulse.hex(0x6d0c18))))
+        }
+        if pulse.abs(a) < 0.12 { p.glow(f.cx + (if pulse.cos(f.t * s.speed) > 0.0 { 45.0 } else { -45.0 }), f.cy + 46.0, 40.0, pulse.hexa(0xffc8b4, 0.6)) }
+        .Idle
+    }
+}

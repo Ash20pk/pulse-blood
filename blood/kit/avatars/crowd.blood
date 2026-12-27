@@ -1,0 +1,39 @@
+namespace pulse.avatars
+
+/// Elastic crowd: it fans out for you.
+pub struct Crowd {
+    pub names: [str; 5] = ["Mira", "Kofi", "Jun", "Sana", "Ari"]
+    pub letters: [str; 5] = ["M", "K", "J", "S", "A"]
+    /// How many more there are.
+    pub more: u64 = 9
+    on: u64 = 0
+    gap: [pulse.Spring; 6] = [pulse.Spring {}; 6]
+    y: [pulse.Spring; 6] = [pulse.Spring {}; 6]
+}
+
+impl pulse.Piece for Crowd {
+    fn frame(mut s: Crowd, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let wide = f.over || f.focus || (f.demo() && pulse.sin(f.t * 0.9) > 0.0)
+        if f.key == .Right { s.on = (s.on + 1) % 6 }
+        if f.key == .Left { s.on = (s.on + 5) % 6 }
+        let hit: u64 = 6
+        for k in 0..6u64 {
+            // The first person is on top, so the last is drawn first.
+            let i = 5 - k
+            let x = f.cx + (i.to_f32() - 2.5) * s.gap[i].go(f, if wide { 47.0 } else { 27.0 }, 130.0 - i.to_f32() * 11.0, 10.0)
+            let near: f32 = if f.over && f.key == .None { pulse.exp((f.x - x) * (f.x - x) / -900.0) } else if f.focus && s.on == i { 1.0 } else { 0.0 }
+            let y = f.cy + s.y[i].go(f, near * -24.0, 190.0, 11.0)
+            let r = 27.0 + near * 4.0
+            p.dot(x, y, r + 3.5, p.theme.card)
+            if i == 5 {
+                p.dot(x, y, r, pulse.hex(0x37303e))
+                p.tx("+${s.more}", x, y, 17.0, p.theme.text)
+            } else {
+                p.face(x, y, r, i, s.letters[i])
+                if near > 0.4 { p.tx(s.names[i], x, y - 46.0, 15.0, pulse.fade(p.theme.text, pulse.unit((near - 0.4) * 2.4))) }
+            }
+            if f.click && (if f.key == .None { pulse.hypot(f.x - x, f.y - y) < r } else { s.on == i }) { hit = i }
+        }
+        if hit < 6 { pulse.Out.Pick { ix: hit } } else { .Idle }
+    }
+}

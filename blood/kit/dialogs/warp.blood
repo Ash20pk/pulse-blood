@@ -1,0 +1,75 @@
+namespace pulse.dialogs
+
+const DUST: u64 = 300
+
+@derive(Copy)
+struct Mote { x: f32, y: f32, z: f32 }
+
+/// Warp transition: the jump between any two screens.
+pub struct Warp {
+    pub items: Vec<str> = ["Overview", "Reports", "People", "Settings"]
+    pub label: str = "Jump"
+    pub at: u64 = 0
+    /// Seconds into the jump, or below 0.
+    go: f32 = -1.0
+    flash: f32 = 0.0
+    motes: Vec<pulse.dialogs.Mote> = []
+    dice: pulse.Dice = pulse.Dice.new(5)
+    speed: pulse.Spring = pulse.Spring {}
+    x: pulse.Spring = pulse.Spring {}
+    y: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Warp {
+    fn frame(mut s: Warp, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = s.items.len()
+        if n == 0 { return .Idle }
+        while s.motes.len() < DUST { s.motes.push(pulse.dialogs.Mote { x: s.dice.span(-1.0, 1.0), y: s.dice.span(-1.0, 1.0), z: s.dice.span(0.02, 1.0) }) }
+        let w = p.width(s.label, 15.0, .Semibold) + 40.0
+        let by = f.cy + 27.0
+        let hit = f.click && s.go < 0.0 && (f.key != .None || f.within(f.cx - w * 0.5, by - 23.0, w, 46.0))
+        if hit || (f.cue && f.beat % 4 == 2 && s.go < 0.0) { s.go = 0.0 }
+        let landed = false
+        if s.go >= 0.0 {
+            s.go += f.dt
+            if s.go > 1.0 || f.still {
+                s.go = -1.0
+                s.at = (s.at + 1) % n
+                s.flash = if f.still { 0.0 } else { 1.0 }
+                landed = f.mine
+            }
+        }
+        let v = pulse.max(0.0, s.speed.go(f, if s.go >= 0.0 { 1.7 } else { 0.05 }, 16.0, 7.0))
+        let x = s.x.go(f, if f.over && f.key == .None { f.cx + (f.x - f.cx) * 0.25 } else { f.cx }, 40.0, 10.0)
+        let y = s.y.go(f, if f.over && f.key == .None { f.cy + (f.y - f.cy) * 0.25 } else { f.cy }, 40.0, 10.0)
+        p.save()
+        p.clip_box(0.0, 0.0, f.w, f.h - 46.0, 0.0)
+        p.butt = true
+        for i in 0..s.motes.len() {
+            let m = s.motes[i]
+            if !f.still {
+                m.z -= f.dt * v
+                if m.z < 0.02 { m = pulse.dialogs.Mote { x: s.dice.span(-1.0, 1.0), y: s.dice.span(-1.0, 1.0), z: 1.0 } }
+                s.motes[i] = m
+            }
+            let q = pulse.min(1.1, m.z + pulse.max(0.006, v * 0.13))
+            let ax = x + m.x / m.z * 150.0
+            let ay = y + m.y / m.z * 75.0
+            let bx = x + m.x / q * 150.0
+            let by = y + m.y / q * 75.0
+            // Off the sheet at both ends on the same side: nothing to draw.
+            if (ax < 0.0 && bx < 0.0) || (ay < 0.0 && by < 0.0) || (ax > f.w && bx > f.w) || (ay > f.h && by > f.h) { continue }
+            p.seg(ax, ay, bx, by, 0.7 + (1.0 - m.z) * 2.0, pulse.hexa(if m.z < 0.35 { 0xffffff } else if m.z < 0.7 { 0xff97a0 } else { 0xa3394a }, pulse.min(1.0, (1.0 - m.z) * 1.3)))
+        }
+        p.butt = false
+        if s.flash > 0.0 {
+            p.ring(f.cx, f.cy, (1.0 - s.flash) * 380.0 + 1.0, 10.0 * s.flash, pulse.hexa(0xff97a0, s.flash))
+            s.flash -= f.dt * 1.6
+        }
+        p.restore()
+        p.tx(s.items[s.at % n], f.cx, f.cy - 32.0, 38.0, p.theme.text)
+        p.box(f.cx - w * 0.5, by - 23.0, w, 46.0, 16.0, if f.key == .None && f.within(f.cx - w * 0.5, by - 23.0, w, 46.0) { pulse.hex(0xeadfe2) } else { pulse.hex(0xffffff) })
+        p.tx(s.label, f.cx, by, 15.0, pulse.hex(0x100e12))
+        if landed { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

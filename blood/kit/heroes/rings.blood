@@ -1,0 +1,38 @@
+namespace pulse.heroes
+
+const DEEP: u64 = 23
+
+/// Ripple tunnel: depth that follows you.
+pub struct Rings { pub speed: f32 = 0.9, x: pulse.Spring = pulse.Spring {}, y: pulse.Spring = pulse.Spring {} }
+
+impl pulse.Piece for Rings {
+    fn frame(mut s: Rings, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let eye = f.eye()
+        let x = s.x.go(f, eye.x, 50.0, 12.0)
+        let y = s.y.go(f, eye.y, 50.0, 12.0)
+        let run = f.t * s.speed
+        let gone = pulse.floor(run)
+        for k in 0..DEEP {
+            let i = (DEEP - 1 - k).to_f32()
+            // A ring keeps its own number as it comes forward, so its colour and its wave never jump.
+            let id = i + gone
+            let odd = pulse.wrap(id, 2.0) > 0.5
+            let u = (i + 1.0 - (run - gone)) / 22.0
+            let z = pulse.pow(pulse.max(0.0, u), 2.1)
+            let ax = f.cx + (x - f.cx) * (1.0 - z)
+            let ay = f.cy + (y - f.cy) * (1.0 - z)
+            let w = z * f.w * 0.72
+            let h = z * f.h * 0.95
+            p.start()
+            for j in 0..60u64 {
+                let a = j.to_f32() / 60.0 * pulse.TAU
+                let r = 1.0 + 0.07 * pulse.sin(a * 4.0 + f.t * 2.0 + id * 0.5)
+                p.line_to(ax + pulse.cos(a) * w * r, ay + pulse.sin(a) * h * r)
+            }
+            p.close()
+            p.fill_with(pulse.mix(if odd { pulse.hex(0xff7a5c) } else { pulse.hex(0x8e1322) }, if odd { pulse.hex(0x4a0d1c) } else { pulse.hex(0x160810) }, pulse.unit(u * 1.7)))
+        }
+        p.glow(x, y, 50.0, pulse.hex(0xffffff))
+        if f.click { .Fired } else { .Idle }
+    }
+}

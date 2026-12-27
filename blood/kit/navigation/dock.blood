@@ -1,0 +1,56 @@
+namespace pulse.navigation
+
+pub struct App { pub icon: str, pub color: u32 }
+
+/// Magnetic dock: icons swell toward the pointer and hop when opened. Up to eight.
+pub struct Dock {
+    pub items: Vec<pulse.navigation.App> = [
+        pulse.navigation.App { icon: pulse.icons.HOME, color: 0xcf1b2b }
+        pulse.navigation.App { icon: pulse.icons.MAIL, color: 0x2f62c4 }
+        pulse.navigation.App { icon: pulse.icons.CAMERA, color: 0x4a4252 }
+        pulse.navigation.App { icon: pulse.icons.NOTE, color: 0xa8327d }
+        pulse.navigation.App { icon: pulse.icons.HEART, color: 0xd9572b }
+    ]
+    /// The icon the keyboard is on.
+    at: u64 = 0
+    grow: [pulse.Spring; 8] = [pulse.Spring {}; 8]
+    /// Seconds since each one hopped.
+    hop: [f32; 8] = [9.0; 8]
+}
+
+impl pulse.Piece for Dock {
+    fn frame(mut s: Dock, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = if s.items.len() > 8 { 8 } else { s.items.len() }
+        if n == 0 { return .Idle }
+        let w = n.to_f32() * 53.0 + 13.0
+        let left = f.cx - w * 0.5
+        let top = f.cy - 13.0
+        if f.key == .Right { s.at = (s.at + 1) % n }
+        if f.key == .Left { s.at = (s.at + n - 1) % n }
+        let picked = n
+        if f.click && f.key != .None { picked = s.at } else if f.tapped(left, top, w, 66.0) { picked = pulse.clamp((f.x - left - 6.0) / 53.0, 0.0, n.to_f32() - 0.01).to_u64() }
+        if picked < n {
+            s.hop[picked] = 0.0
+            s.at = picked
+        }
+        if f.cue { s.hop[f.beat % n] = 0.0 }
+        let near = f.over && pulse.abs(f.y - top - 33.0) < 90.0
+        p.panel(left, top, w, 66.0, 22.0, pulse.hex(0x1c1820), 1.0, pulse.hex(0x37313d))
+        for i in 0..n {
+            s.hop[i] += f.dt
+            let x = left + 33.0 + i.to_f32() * 53.0
+            let d: f32 = if near { f.x - x } else { 0.0 }
+            let to: f32 = if near { pulse.exp(d * d / -4200.0) } else if f.focus && i == s.at { 0.4 } else { 0.0 }
+            let k = s.grow[i].go(f, to, 220.0, 18.0)
+            let a = s.hop[i]
+            let y: f32 = if a < 0.9 && !f.still { (1.0 - a / 0.9) * pulse.abs(pulse.sin(a * 9.0)) * 40.0 } else { 0.0 }
+            let push = pulse.sign(d) * k * (1.0 - k) * -40.0
+            p.save()
+            p.about(x + push, top + 55.0 - y, 0.0, 1.0 + k * 0.6)
+            p.box(x + push - 22.0, top + 11.0 - y, 44.0, 44.0, 14.0, pulse.hex(s.items[i].color))
+            p.icon(s.items[i].icon, x + push, top + 33.0 - y, 22.0, 16.0, 1.5, p.theme.text)
+            p.restore()
+        }
+        if picked < n { pulse.Out.Pick { ix: picked } } else { .Idle }
+    }
+}

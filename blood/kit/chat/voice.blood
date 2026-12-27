@@ -1,0 +1,40 @@
+namespace pulse.chat
+
+const SKIRTS: [u32; 5] = [0x8e1322, 0xcf1b2b, 0xff5a4a, 0x7a2bd0, 0xff9a6b]
+
+/// Voice orb: tap to wake it.
+pub struct Voice {
+    pub idle: str = "Tap"
+    pub awake: str = "Listening"
+    pub on: bool = false
+    /// How loud the room is, 0..1. Feed it from the microphone.
+    pub level: f32 = 1.0
+    amp: f32 = 0.22
+}
+
+impl pulse.Piece for Voice {
+    fn frame(mut s: Voice, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(170.0, 170.0)
+        if hit || (f.cue && f.beat % 3 == 0) { s.on = !s.on }
+        let to: f32 = if s.on { pulse.max(0.22, pulse.unit(s.level)) } else { 0.22 }
+        s.amp += (to - s.amp) * (if f.still { 1.0 } else { 1.0 - pulse.exp(f.dt * -5.0) })
+        p.glow(f.cx, f.cy, 130.0, pulse.fade(p.theme.accent, 0.4))
+        for i in 0..5u64 {
+            let n = i.to_f32()
+            let c = pulse.hex(SKIRTS[i])
+            let loud = 0.35 + s.amp * (1.2 + 0.5 * pulse.sin(f.t * 6.0 + n))
+            p.start()
+            for k in 0..72u64 {
+                let a = k.to_f32() / 72.0 * pulse.TAU
+                let r = 68.0 - n * 5.0 + (pulse.sin(a * 3.0 + f.t * (1.1 + n * 0.3) + n) * 7.0 + pulse.sin(a * 5.0 - f.t * (1.7 + n * 0.2) + n * 2.0) * 5.0 + pulse.sin(a * 2.0 + f.t * 2.6) * 5.0) * loud
+                p.line_to(f.cx + pulse.cos(a) * r, f.cy + pulse.sin(a) * r)
+            }
+            p.close()
+            p.fill_with(pulse.fade(c, 0.3))
+            p.stroke_with(1.5, pulse.fade(c, 0.9))
+        }
+        p.dot(f.cx, f.cy, 38.0, pulse.hexa(0x100509, 0.55))
+        p.tx(if s.on { s.awake } else { s.idle }, f.cx, f.cy, if s.on { 14.0 } else { 16.0 }, p.theme.text)
+        if hit { pulse.Out.On { on: s.on } } else { .Idle }
+    }
+}

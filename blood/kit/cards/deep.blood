@@ -1,0 +1,51 @@
+namespace pulse.cards
+
+/// Depth card: a small world behind glass that shifts as you look around.
+pub struct Deep { pub title: str = "Dune camp", a: pulse.Spring = pulse.Spring {}, b: pulse.Spring = pulse.Spring {} }
+
+/// A row of dunes: colour, how much it slides, where it sits and how tall it is.
+struct Ridge { c: u32, slide: f32, y: f32, tall: f32 }
+const RIDGES: [pulse.cards.Ridge; 3] = [
+    pulse.cards.Ridge { c: 0x8e1322, slide: 40.0, y: 128.0, tall: 30.0 }
+    pulse.cards.Ridge { c: 0x5b0f2e, slide: 80.0, y: 150.0, tall: 26.0 }
+    pulse.cards.Ridge { c: 0x26091a, slide: 130.0, y: 176.0, tall: 18.0 }
+]
+
+impl pulse.Piece for Deep {
+    fn frame(mut s: Deep, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let eye = f.eye()
+        let a = s.a.go(f, (eye.x - f.cx) / f.w, 70.0, 12.0)
+        let b = s.b.go(f, (eye.y - f.cy) / f.h, 70.0, 12.0)
+        let x = f.cx - 88.0
+        let y = f.cy - 104.0
+        p.save()
+        p.shift(f.cx, f.cy)
+        p.skew(b * 0.1, a * 0.12)
+        p.shift(0.0 - f.cx, 0.0 - f.cy)
+        p.box_paint(x, y, 176.0, 208.0, 26.0, pulse.linear(0.0, y, 0.0, y + 208.0, pulse.ramp3(pulse.hex(0x1b0f3a), 0.6, p.theme.accent, pulse.hex(0xffb38a))))
+        p.save()
+        p.clip_box(x, y, 176.0, 208.0, 26.0)
+        for i in 0..22u64 {
+            let n = i.to_f32()
+            p.dot(x + pulse.hash(n) * 190.0 + a * 10.0, y + pulse.hash(n + 30.0) * 90.0, 1.1, pulse.hex(0xffffff))
+        }
+        p.dot(f.cx + 28.0 + a * 26.0, y + 76.0 + b * 26.0, 27.0, pulse.hex(0xffe3c4))
+        for j in 0..3u64 {
+            let r = RIDGES[j]
+            p.start()
+            p.line_to(x - 80.0, y + 230.0)
+            for i in 0..31u64 {
+                let q = i.to_f32()
+                p.line_to(x - 80.0 + q * 12.0 + a * r.slide, y + r.y - pulse.abs(pulse.sin(q * 0.7 + j.to_f32() * 1.9)) * r.tall + b * r.slide * 0.4)
+            }
+            p.line_to(x + 280.0, y + 230.0)
+            p.close()
+            p.fill_with(pulse.hex(r.c))
+        }
+        p.restore()
+        p.box_line(x, y, 176.0, 208.0, 26.0, 1.5, pulse.hexa(0xffffff, 0.22))
+        p.tx(s.title, f.cx + a * 40.0, y + 186.0, 18.0, p.theme.text)
+        p.restore()
+        if f.click && f.hit(176.0, 208.0) { .Fired } else { .Idle }
+    }
+}

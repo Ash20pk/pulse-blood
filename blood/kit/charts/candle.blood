@@ -1,0 +1,81 @@
+namespace pulse.charts
+
+/// One period: where it opened, closed, and its highest and lowest.
+@derive(Copy)
+pub struct Bar { pub open: f32, pub close: f32, pub high: f32, pub low: f32 }
+
+const SHOWN: u64 = 34
+
+/// Live candles: prices arrive while you watch.
+pub struct Candle {
+    /// Oldest first. Left empty, it makes up a market to show itself off.
+    pub bars: Vec<pulse.charts.Bar> = []
+    invented: bool = false
+    age: f32 = 0.0
+    low: pulse.Spring = pulse.Spring {}
+    high: pulse.Spring = pulse.Spring {}
+    dice: pulse.Dice = pulse.Dice.new(100)
+}
+
+/// Adds a finished period on the right and lets the oldest go.
+pub fn Candle.push(mut s: pulse.charts.Candle, b: pulse.charts.Bar) {
+    s.bars.push(b)
+    if s.bars.len() > SHOWN {
+        for i in 1..s.bars.len() { s.bars[i - 1] = s.bars[i] }
+        s.bars.truncate(s.bars.len() - 1)
+    }
+    s.age = 0.0
+}
+
+impl pulse.Piece for Candle {
+    fn frame(mut s: Candle, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if s.bars.len() == 0 {
+            s.invented = true
+            let v: f32 = 100.0
+            for i in 0..SHOWN {
+                let n = i.to_f32()
+                let c = v + (pulse.hash(n * 3.0) - 0.47) * 17.0
+                s.bars.push(pulse.charts.Bar { open: v, close: c, high: pulse.max(v, c) + pulse.hash(n + 50.0) * 6.0, low: pulse.min(v, c) - pulse.hash(n + 90.0) * 6.0 })
+                v = c
+            }
+        }
+        if !f.still { s.age += f.dt }
+        if s.invented && !f.still {
+            let k = s.bars.len() - 1
+            let z = s.bars[k]
+            z.close += (s.dice.span(-0.5, 0.5) + (100.0 - z.close) * 0.004) * f.dt * 60.0
+            z.high = pulse.max(z.high, z.close)
+            z.low = pulse.min(z.low, z.close)
+            s.bars[k] = z
+            if s.age > 1.1 { s.push(pulse.charts.Bar { open: z.close, close: z.close, high: z.close, low: z.close }) }
+        }
+        let lo = s.bars[0].low
+        let hi = s.bars[0].high
+        for i in 1..s.bars.len() {
+            lo = pulse.min(lo, s.bars[i].low)
+            hi = pulse.max(hi, s.bars[i].high)
+        }
+        lo = s.low.go(f, lo, 20.0, 8.0)
+        hi = s.high.go(f, hi, 20.0, 8.0)
+        let k = (f.h - 92.0) / (hi - lo + 0.01)
+        let w = (f.w - 100.0) / 32.0
+        let slip = pulse.unit(s.age / 1.1)
+        for i in 0..s.bars.len() {
+            let b = s.bars[i]
+            let x = 14.0 + (i.to_f32() - slip + 0.6) * w
+            let near = f.over && pulse.abs(f.x - x) < w * 0.5
+            let c = if b.close >= b.open { pulse.hex(0x2fbf7a) } else { p.theme.bright }
+            let y0 = 26.0 + (hi - pulse.max(b.open, b.close)) * k
+            p.seg(x, 26.0 + (hi - b.high) * k, x, 26.0 + (hi - b.low) * k, 1.8, c)
+            p.box(x - w * 0.34, y0, w * 0.68, pulse.max(3.0, pulse.abs(b.open - b.close) * k), 3.0, if near { pulse.hex(0xffffff) } else { c })
+        }
+        let z = s.bars[s.bars.len() - 1]
+        let y = 26.0 + (hi - z.close) * k
+        p.dash(4.0, 5.0, 0.0)
+        p.seg(0.0, y, f.w - 72.0, y, 1.3, pulse.hex(0x8a7d90))
+        p.dash(0.0, 0.0, 0.0)
+        p.box(f.w - 74.0, y - 15.0, 62.0, 30.0, 11.0, if z.close >= z.open { pulse.hex(0x16794a) } else { p.theme.accent })
+        p.tx(pulse.cents(z.close), f.w - 43.0, y, 14.0, p.theme.text)
+        .Idle
+    }
+}

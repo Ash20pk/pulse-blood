@@ -1,0 +1,49 @@
+namespace pulse.menus
+
+pub struct Command { pub label: str, pub key: str }
+
+/// Spotlight commands: the light follows you down the list. Up to six.
+pub struct Cmd {
+    pub items: Vec<pulse.menus.Command> = [
+        pulse.menus.Command { label: "New project", key: "N" }
+        pulse.menus.Command { label: "Invite people", key: "I" }
+        pulse.menus.Command { label: "Switch theme", key: "T" }
+        pulse.menus.Command { label: "Deploy", key: "D" }
+    ]
+    pub at: u64 = 0
+    x: pulse.Spring = pulse.Spring {}
+    y: pulse.Spring = pulse.Spring {}
+    /// Where the pointer was, so a still mouse does not fight the arrows.
+    last: pulse.Pt = pulse.pt(0.0, 0.0)
+}
+
+impl pulse.Piece for Cmd {
+    fn frame(mut s: Cmd, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = if s.items.len() > 6 { 6 } else { s.items.len() }
+        if n == 0 { return .Idle }
+        let long = n.to_f32() * 44.0
+        let x = f.cx - 135.0
+        let top = f.cy - long * 0.5
+        if f.key == .Down { s.at = (s.at + 1) % n }
+        if f.key == .Up { s.at = (s.at + n - 1) % n }
+        let moved = f.x != s.last.x || f.y != s.last.y
+        s.last = pulse.pt(f.x, f.y)
+        if f.key == .None && moved && f.within(x, top, 270.0, long) { s.at = pulse.min((f.y - top) / 44.0, n.to_f32() - 0.01).to_u64() }
+        let hit = f.click && (f.key != .None || f.within(x, top, 270.0, long))
+        if f.cue { s.at = (s.at + 1) % n }
+        let y = s.y.go(f, top + 22.0 + s.at.to_f32() * 44.0, 260.0, 20.0)
+        let lx = s.x.go(f, if f.over && f.key == .None { f.x } else { f.cx + pulse.sin(f.t) * 100.0 }, 160.0, 20.0)
+        p.save()
+        p.clip_box(0.0, 0.0, f.w, f.h, 0.0)
+        p.glow(lx, y, 190.0, pulse.fade(p.theme.bright, 0.35))
+        p.restore()
+        p.box_paint(x, y - 22.0, 270.0, 44.0, 14.0, pulse.radial(lx, y, 170.0, pulse.ramp2(p.theme.accent, pulse.hex(0x451019))))
+        p.stroke(1.6, pulse.radial(lx, y - 22.0, 130.0, pulse.ramp2(pulse.hex(0xffffff), pulse.hexa(0xffffff, 0.0))))
+        for i in 0..n {
+            let at = top + 22.0 + i.to_f32() * 44.0
+            p.say(s.items[i].label, x + 16.0, at, 15.0, .Left, p.theme.text)
+            p.code(s.items[i].key, x + 254.0, at, 15.0, .Right, pulse.hex(0xd6ced9))
+        }
+        if hit { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

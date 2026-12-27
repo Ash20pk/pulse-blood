@@ -1,0 +1,57 @@
+namespace pulse.buttons
+
+@derive(Copy)
+struct Orb { c: u32, r: f32, speed: f32, from: f32 }
+const ORBS: [pulse.buttons.Orb; 5] = [
+    Orb { c: 0xcf1b2b, r: 74.0, speed: 0.7, from: 0.0 }
+    Orb { c: 0xff8a5c, r: 52.0, speed: 1.1, from: 2.0 }
+    Orb { c: 0x7a2bd0, r: 62.0, speed: 0.9, from: 4.0 }
+    Orb { c: 0xffd9a0, r: 26.0, speed: 1.5, from: 1.0 }
+    Orb { c: 0x2f62ff, r: 40.0, speed: 1.2, from: 5.0 }
+]
+
+/// Living glass: coloured lights drift behind a pane that bends them and tilts to you.
+pub struct Glass { pub label: str = "Look through" }
+
+priv fn lights(mut p: pulse.Pen, f: pulse.Frame, soft: bool) {
+    let e = f.eye()
+    for i in 0..5u64 {
+        let o = ORBS[i]
+        let a = f.t * o.speed + o.from
+        let x = if i == 0 { e.x } else { f.cx + pulse.cos(a) * f.w * 0.32 }
+        let y = if i == 0 { pulse.min(e.y, f.cy + 20.0) } else { f.cy - 12.0 + pulse.sin(f.t * o.speed * 1.3 + o.from) * 34.0 }
+        let c = pulse.hex(o.c)
+        if soft {
+            // Behind frosted glass a light has no edge: it only glows.
+            p.dot_paint(x, y, o.r * 1.35, pulse.radial(x, y, o.r * 1.35, pulse.ramp4(pulse.mix(c, pulse.hex(0xffffff), 0.35), 0.35, pulse.fade(c, 0.95), 0.7, pulse.fade(c, 0.5), pulse.fade(c, 0.0))))
+        } else {
+            p.dot_paint(x, y, o.r, pulse.radial(x - o.r * 0.3, y - o.r * 0.4, o.r, pulse.ramp3(pulse.hex(0xffffff), 0.25, c, c)))
+        }
+    }
+}
+
+impl pulse.Piece for Glass {
+    fn frame(mut s: Glass, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let e = f.eye()
+        let x = f.cx - 105.0
+        let y = f.cy - 36.0
+        lights(mut p, f, false)
+        p.save()
+        p.tilt(f.cx, f.cy, (f.cy - e.y) * 0.00244, (e.x - f.cx) * 0.00157, 500.0, 0.0)
+        p.shadow(x, y + 20.0, 210.0, 72.0, 36.0, 30.0, pulse.hexa(0x000000, 0.45))
+        p.save()
+        p.clip_box(x, y, 210.0, 72.0, 36.0)
+        p.box(x, y, 210.0, 72.0, 36.0, p.theme.card)
+        // The pane magnifies what is behind it a little.
+        p.about(f.cx, f.cy, 0.0, 1.08)
+        lights(mut p, f, true)
+        p.restore()
+        p.box(x, y, 210.0, 72.0, 36.0, pulse.hexa(0x10080e, 0.38))
+        p.start()
+        p.box_path(x + 0.75, y + 0.75, 208.5, 70.5, 35.25)
+        p.stroke(1.5, pulse.linear(0.0, y, 0.0, y + 72.0, pulse.ramp4(pulse.hexa(0xffffff, 0.75), 0.4, pulse.hexa(0xffffff, 0.06), 0.7, pulse.hexa(0xffffff, 0.03), pulse.hexa(0xffffff, 0.28))))
+        p.tx(s.label, f.cx, f.cy, 16.0, p.theme.text)
+        p.restore()
+        if f.click && f.hit(210.0, 72.0) { .Fired } else { .Idle }
+    }
+}

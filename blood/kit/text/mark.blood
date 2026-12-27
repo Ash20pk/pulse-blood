@@ -1,0 +1,49 @@
+namespace pulse.text
+
+/// Highlighter: it marks what matters. Click to do it again.
+pub struct Mark {
+    pub items: [str; 3] = ["People remember", "how it felt,", "not how it looked."]
+    /// Which line gets the pen.
+    pub at: u64 = 1
+    age: f32 = 9.0
+}
+
+impl pulse.Piece for Mark {
+    fn frame(mut s: Mark, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let hit = f.click && f.hit(280.0, 180.0)
+        if hit || (f.cue && f.beat % 2 == 1) { s.age = 0.0 }
+        let u: f32 = if f.still { 1.0 } else { pulse.ease(s.age / 0.7) }
+        let x = f.cx - 143.0
+        for i in 0..3u64 {
+            let y = f.cy + (i.to_f32() - 1.0) * 42.0
+            if i == s.at && u > 0.0 {
+                let w = p.width(s.items[i], 28.0, .Semibold) + 18.0
+                p.start()
+                for k in 0..25u64 {
+                    let q = k.to_f32() / 24.0
+                    p.line_to(x + pulse.min(q, u) * w, y - 17.0 + pulse.sin(k.to_f32() * 1.3) * 1.6)
+                    if q >= u { break }
+                }
+                for j in 0..25u64 {
+                    let k = 24 - j
+                    let q = k.to_f32() / 24.0
+                    if q > u { continue }
+                    p.line_to(x + q * w + 4.0, y + 17.0 + pulse.sin(k.to_f32() * 1.7) * 2.0)
+                }
+                p.close()
+                p.fill_with(p.theme.accent)
+                if u < 1.0 {
+                    p.save()
+                    p.shift(x + u * w, y)
+                    p.spin(0.5)
+                    p.box(-5.0, -40.0, 14.0, 42.0, 4.0, pulse.hex(0xffb3ba))
+                    p.box(-3.0, 0.0, 10.0, 12.0, 2.0, p.theme.accent)
+                    p.restore()
+                }
+            }
+            p.bold(s.items[i], f.cx - 135.0, y, 28.0, .Left, p.theme.text)
+        }
+        if hit { .Fired } else { .Idle }
+    }
+}

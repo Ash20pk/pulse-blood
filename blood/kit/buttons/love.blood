@@ -1,0 +1,51 @@
+namespace pulse.buttons
+
+@derive(Copy)
+struct Beat { x: f32, y: f32, vx: f32, vy: f32, life: f32, size: f32, turn: f32 }
+
+/// Heartburst: every tap throws a handful of hearts.
+pub struct Love {
+    pub likes: u64 = 128
+    hearts: Vec<pulse.buttons.Beat> = []
+    pump: pulse.Spring = pulse.Spring.at(1.0)
+    dice: pulse.Dice = pulse.Dice.new(5)
+}
+
+impl pulse.Piece for Love {
+    fn frame(mut s: Love, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let tap = f.click && f.hit(150.0, 64.0)
+        if tap || (f.cue && f.beat % 3 == 1) {
+            s.likes += 1
+            s.pump.kick(14.0)
+            if !f.still {
+                for _ in 0..14u64 {
+                    s.hearts.push(Beat { x: f.cx - 30.0, y: f.cy - 7.0, vx: s.dice.span(-130.0, 130.0), vy: s.dice.span(-320.0, -90.0), life: 1.0, size: s.dice.span(0.8, 2.7), turn: s.dice.span(-1.0, 1.0) })
+                }
+            }
+        }
+        let z = s.pump.go(f, 1.0, 260.0, 7.0)
+        let text = "${s.likes}"
+        let w = 94.0 + p.width(text, 20.0, .Semibold)
+        p.box(f.cx - w * 0.5, f.cy - 32.0, w, 64.0, 22.0, p.theme.raised)
+        p.icon_fill(pulse.icons.HEART, f.cx - w * 0.5 + 41.0, f.cy, 30.0 * z, 16.0, pulse.hex(0xff3d4f))
+        p.bold(text, f.cx - w * 0.5 + 68.0, f.cy, 20.0, .Left, p.theme.text)
+        let keep: u64 = 0
+        for i in 0..s.hearts.len() {
+            let q = s.hearts[i]
+            q.x += (q.vx + pulse.sin(f.t * 6.0 + q.size * 9.0) * 40.0) * f.dt
+            q.y += q.vy * f.dt
+            q.vy *= 1.0 - f.dt * 0.9
+            q.vx *= 1.0 - f.dt * 1.5
+            q.life -= f.dt * 0.75
+            if q.life <= 0.0 { continue }
+            p.save()
+            p.about(q.x, q.y, q.turn * (1.0 - q.life), 1.0)
+            p.icon_fill(pulse.icons.HEART, q.x, q.y, q.size * 16.0, 16.0, pulse.fade(if q.size > 2.0 { pulse.hex(0xff97a0) } else { pulse.hex(0xff3d4f) }, q.life * 2.0))
+            p.restore()
+            s.hearts[keep] = q
+            keep += 1
+        }
+        s.hearts.truncate(keep)
+        if tap { .Fired } else { .Idle }
+    }
+}

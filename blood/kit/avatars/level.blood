@@ -1,0 +1,61 @@
+namespace pulse.avatars
+
+/// Level crest: tap for experience. Fill it and the level goes up.
+pub struct Level {
+    pub level: u64 = 7
+    pub label: str = "Level"
+    /// 0..1 toward the next level.
+    pub xp: f32 = 0.4
+    /// What one tap is worth.
+    pub step: f32 = 0.16
+    k: pulse.Spring = pulse.Spring.at(1.0)
+    u: pulse.Spring = pulse.Spring {}
+    bits: pulse.Burst = pulse.Burst {}
+}
+
+priv fn crest(mut p: pulse.Pen) {
+    p.start()
+    p.move_to(0.0, -76.0)
+    p.line_to(62.0, -50.0)
+    p.line_to(62.0, 10.0)
+    p.quad_to(56.0, 58.0, 0.0, 84.0)
+    p.quad_to(-56.0, 58.0, -62.0, 10.0)
+    p.line_to(-62.0, -50.0)
+    p.close()
+}
+
+impl pulse.Piece for Level {
+    fn frame(mut s: Level, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(150.0, 180.0)
+        let up = false
+        if hit || (f.cue && f.beat % 2 == 0) {
+            s.xp += s.step
+            if s.xp >= 1.0 {
+                up = true
+                s.xp = 0.06
+                s.level += 1
+                s.k = pulse.Spring.at(1.35)
+                s.bits.boom(f, f.cx, f.cy, 70, 330.0, 60.0)
+            }
+        }
+        let k = s.k.go(f, 1.0, 170.0, 8.0)
+        let u = s.u.go(f, s.xp, 60.0, 8.0)
+        p.save()
+        p.shift(f.cx, f.cy - 2.0)
+        p.zoom(k, k)
+        crest(mut p)
+        p.fill_with(p.theme.raised)
+        p.save()
+        crest(mut p)
+        p.clip()
+        p.liquid(f, -66.0, -78.0, 132.0, 164.0, 0.0, u, 5.0, 0.0, p.theme.accent)
+        p.restore()
+        crest(mut p)
+        p.stroke_with(4.0, pulse.hex(0xffb3ba))
+        p.tx("${s.level}", 0.0, 2.0, 58.0, p.theme.text)
+        p.tx(s.label, 0.0, -44.0, 15.0, p.theme.text)
+        p.restore()
+        s.bits.paint(mut p, f, 400.0, pulse.hex(0xffb36b))
+        if up { .Fired } else if hit { pulse.Out.Value { v: s.xp } } else { .Idle }
+    }
+}

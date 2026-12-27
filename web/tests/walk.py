@@ -1,0 +1,75 @@
+"""Uses every piece on the demo page the way a person would.  walk.py URL OUT [chrome|firefox|webkit]"""
+import os, sys, tempfile
+from playwright.sync_api import sync_playwright
+url, out, kind = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else 'chrome')
+os.makedirs(out, exist_ok=True); bad = 0
+def check(name, good, extra=''):
+    global bad
+    if not good: bad += 1
+    if not good or '-v' in sys.argv: print('ok  ' if good else 'FAIL', name, extra)
+# Firefox wants a home folder it may write to, so it gets its own.
+HOME = {**os.environ, 'CFFIXED_USER_HOME': tempfile.mkdtemp()}
+os.makedirs(HOME['CFFIXED_USER_HOME'] + '/Library/Application Support')
+with sync_playwright() as p:
+    b = p.chromium.launch(channel='chrome', args=['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] if sys.platform == 'darwin' else ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']) if kind == 'chrome' else getattr(p, kind).launch(env=HOME)
+    pg = b.new_page(viewport={'width': 1180, 'height': 1000}, device_scale_factor=2)
+    errs = []
+    # Firefox says this about any page that uses its built-in unzip, even an empty one.
+    own = lambda t: kind == 'firefox' and 'execution of microtasks on this page was reordered' in t
+    pg.on('console', lambda m: errs.append(m.text[:300]) if m.type in ('error', 'warning') and not own(m.text) else None); pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
+    pg.goto(url)
+    pg.wait_for_function("(()=>{const c=[...document.querySelectorAll('canvas')];return c.length==27&&c.every(x=>getComputedStyle(x).opacity=='1')})()", timeout=25000)
+    if kind == 'chrome':
+        tr = pg.evaluate("performance.getEntriesByType('resource').map(r=>r.transferSize)"); print('whole page downloaded, KB', round(sum(tr) / 1024))
+    card = lambda n: pg.locator(f'[data-piece={n}]')
+    note = lambda n: card(n).locator('figcaption span').inner_text()
+    def at(n, dx=0, dy=0):
+        c = card(n).locator('canvas'); c.scroll_into_view_if_needed(); pg.wait_for_timeout(120); r = c.bounding_box()
+        # A narrow card shrinks the piece, so distances shrink with it.
+        k = c.evaluate('c => c.getBoundingClientRect().width / parseFloat(c.parentElement.style.width)')
+        return r['x'] + r['width'] / 2 + dx * k, r['y'] + r['height'] / 2 + dy * k
+    def click(n, dx=0, dy=0, hold=60):
+        x, y = at(n, dx, dy); pg.mouse.move(x, y); pg.wait_for_timeout(60); pg.mouse.down(); pg.wait_for_timeout(hold); pg.mouse.up(); pg.wait_for_timeout(160)
+    def drag(n, a, b_, dy=0, steps=12):
+        x, y = at(n, a, dy); x2, _ = at(n, b_, dy); pg.mouse.move(x, y); pg.mouse.down(); pg.wait_for_timeout(50)
+        for i in range(steps): pg.mouse.move(x + (x2 - x) * (i + 1) / steps, y); pg.wait_for_timeout(18)
+        pg.wait_for_timeout(350); pg.mouse.up(); pg.wait_for_timeout(150)
+    # buttons, by pointer then by keyboard
+    for n, h in (('FloodButton', 60), ('MagnetButton', 60), ('VoltButton', 60), ('BlackHoleButton', 500), ('HoldButton', 1400)):
+        click(n, hold=h); check(n + ' by pointer', 'Used 1 ' in note(n), note(n))
+    drag('SlideButton', -93, 110); check('SlideButton by pointer', 'Used 1 ' in note('SlideButton'), note('SlideButton'))
+    click('MorphButton'); check('MorphButton waits for the work', 'Used 0' in note('MorphButton')); pg.wait_for_timeout(1000); check('MorphButton finishes', 'Used 1 ' in note('MorphButton'))
+    pg.wait_for_timeout(1700)
+    for n in ('FloodButton', 'MagnetButton', 'VoltButton', 'BlackHoleButton', 'HoldButton', 'SlideButton', 'MorphButton'):
+        card(n).locator('button').first.focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(1500 if n in ('HoldButton', 'MorphButton', 'SlideButton') else 200); check(n + ' by keyboard', 'Used 2 ' in note(n), note(n))
+    # switches
+    for n, to in (('DayNightSwitch', 'Night'), ('InkCheckbox', 'Not ticked'), ('VoiceOrb', 'Awake')):
+        was = note(n); click(n); check(n + ' by pointer', note(n) == to, note(n)); card(n).locator('button').focus(); pg.keyboard.press('Space'); pg.wait_for_timeout(200); check(n + ' by keyboard', note(n) == was, note(n))
+    click('OrbitRadio', 92, -14); check('OrbitRadio by pointer', note('OrbitRadio') == 'Large', note('OrbitRadio')); card('OrbitRadio').locator('input').nth(2).focus(); pg.keyboard.press('ArrowLeft'); pg.wait_for_timeout(150); check('OrbitRadio by keyboard', note('OrbitRadio') == 'Medium', note('OrbitRadio'))
+    click('StretchTabs', 108); check('StretchTabs by pointer', note('StretchTabs') == 'Year', note('StretchTabs')); card('StretchTabs').locator('input').nth(3).focus(); pg.keyboard.press('ArrowLeft'); pg.wait_for_timeout(150); check('StretchTabs by keyboard', note('StretchTabs') == 'Month', note('StretchTabs'))
+    # numbers
+    drag('ElasticSlider', 0, 78, 14); check('ElasticSlider by pointer', note('ElasticSlider') in ('79', '80', '81'), note('ElasticSlider')); v = int(note('ElasticSlider')); card('ElasticSlider').locator('input').focus(); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(100); check('ElasticSlider by keyboard', int(note('ElasticSlider')) == v + 1, note('ElasticSlider'))
+    drag('Dial', 0, -45); check('Dial by pointer', note('Dial') in ('24', '25', '26'), note('Dial'))
+    drag('RangeSlider', 52, 104, 6); check('RangeSlider high end', note('RangeSlider') in [f'$125 to ${k}' for k in range(445, 456)], note('RangeSlider')); card('RangeSlider').locator('input').first.focus(); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(100); check('RangeSlider low end by keyboard', note('RangeSlider').startswith('$126 '), note('RangeSlider'))
+    click('Stepper', 100); check('Stepper up', note('Stepper') == '129', note('Stepper')); click('Stepper', -100); click('Stepper', -100); check('Stepper down', note('Stepper') == '127', note('Stepper'))
+    click('CodeInput'); pg.keyboard.type('48a2 917', delay=60); pg.wait_for_timeout(300); check('CodeInput keeps only digits', card('CodeInput').locator('input').input_value() == '482917' and note('CodeInput') == 'Complete', note('CodeInput'))
+    # charts and words
+    x, y = at('Donut', -45, 45); pg.mouse.move(x, y); pg.wait_for_timeout(300); check('Donut by pointer', note('Donut') == 'Search', note('Donut')); card('Donut').locator('input').focus(); pg.mouse.move(3, 3); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(150); check('Donut by keyboard', note('Donut') == 'Social', note('Donut'))
+    drag('SignalGlobe', -60, 60); card('LiveTotal').locator('.plain').click(); card('SplitFlap').locator('.plain').click(); pg.wait_for_timeout(1500)
+    check('LiveTotal reads out', '48,431' in card('LiveTotal').locator('[role=img]').get_attribute('aria-label')); check('gauge follows', int(card('LiquidGauge').locator('[role=meter]').get_attribute('aria-valuenow')) == int(note('ElasticSlider')))
+    def shots(tag):
+        for i, n in enumerate(('FloodButton', 'OrbitRadio', 'CodeInput', 'LiquidBars', 'SplitFlap')):
+            at(n); pg.mouse.move(2, 2); pg.wait_for_timeout(350); pg.screenshot(path=f'{out}/{tag}{i}.png')
+    shots('dark')
+    click('LiquidSwitch'); check('LiquidSwitch by pointer', note('LiquidSwitch') == 'Light page'); pg.wait_for_timeout(500); shots('light')
+    card('LiquidSwitch').locator('button').focus(); pg.keyboard.press('Space'); pg.wait_for_timeout(200); check('LiquidSwitch by keyboard', note('LiquidSwitch') == 'Dark page')
+    at('LiquidBars'); twice = pg.evaluate("()=>new Promise(d=>{const o=CanvasRenderingContext2D.prototype.drawImage,m=new Map();let f=0;CanvasRenderingContext2D.prototype.drawImage=function(...a){m.set(this,(m.get(this)||0)+1);return o.apply(this,a)};const t=()=>{++f<30?requestAnimationFrame(t):(CanvasRenderingContext2D.prototype.drawImage=o,d(Math.max(0,...m.values())/30))};requestAnimationFrame(t)})")
+    check('each piece is drawn at most once a frame', 0.2 < twice <= 1.1, twice)
+    check('no console errors', not errs, errs[:4])
+    q = b.new_page(viewport={'width': 1180, 'height': 1000}); q.emulate_media(reduced_motion='reduce'); q.goto(url); q.wait_for_timeout(1800)
+    n = q.evaluate("()=>new Promise(d=>{let n=0;const o=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(...a){n++;return o.apply(this,a)};setTimeout(()=>d(n),1000)})"); check('reduced motion holds still', n == 0, n)
+    m = b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2); m.goto(url); m.wait_for_timeout(1000)
+    check('phone has no sideways scroll', m.evaluate('document.documentElement.scrollWidth') <= 390)
+    m.locator('[data-piece=CodeInput] canvas').scroll_into_view_if_needed(); m.wait_for_timeout(600); m.screenshot(path=out + '/phone.png')
+    b.close()
+print(kind, 'all good' if not bad else f'{bad} failed'); sys.exit(bad > 0)

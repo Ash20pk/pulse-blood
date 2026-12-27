@@ -1,0 +1,17 @@
+/// Helpers for the pieces on this page.
+namespace pulse.forms
+
+/// A field in a form: a box with an `Edit` in it. `on` is whether it is the one in use.
+fn field(mut e: pulse.Edit, mut p: pulse.Pen, f: pulse.Frame, x: f32, y: f32, w: f32, hint: str, on: bool) -> bool {
+    let live = on && f.focus
+    p.panel(x, y - 24.0, w, 48.0, 15.0, p.theme.raised, 2.0, if live { p.theme.accent } else { p.theme.raised })
+    let line = pulse.Line { x: x + 16.0, y, w: w - 32.0, size: 16.0, color: p.theme.text, hint: p.theme.muted }
+    if on {
+        let changed = e.feed(mut p, f)
+        let _ = e.paint(mut p, f, line, hint)
+        changed
+    } else {
+        let _ = e.paint(mut p, f.hush(), line, hint)
+        false
+    }
+}

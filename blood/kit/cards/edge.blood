@@ -1,0 +1,40 @@
+namespace pulse.cards
+
+/// Edge light: borders glow near your pointer, and the nearest tile leans in.
+pub struct Edge {
+    pub items: Vec<str> = ["Speed", "Depth", "Light", "Mass", "Heat", "Sound", "Time", "Space", "Pulse", "Flow"]
+    pub columns: u64 = 5
+    x: pulse.Spring = pulse.Spring {}
+    y: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Edge {
+    fn frame(mut s: Edge, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = s.items.len()
+        if n == 0 { return .Idle }
+        let cols = if s.columns == 0 { 1 } else { s.columns }
+        let rows = (n + cols - 1) / cols
+        let eye = f.eye()
+        let x = s.x.go(f, eye.x, 130.0, 20.0)
+        let y = s.y.go(f, eye.y, 130.0, 20.0)
+        let gap = 10.0
+        let w = (f.w - 40.0 - gap * (cols - 1).to_f32()) / cols.to_f32()
+        let h = (f.h - 62.0 - gap * rows.to_f32()) / rows.to_f32()
+        let edge = pulse.radial(x, y, 190.0, pulse.ramp3(pulse.hex(0xffffff), 0.25, p.theme.bright, pulse.hex(0x2d2632)))
+        let wash = pulse.radial(x, y, 170.0, pulse.ramp2(pulse.fade(p.theme.accent, 0.36), pulse.fade(p.theme.accent, 0.0)))
+        let picked = n
+        for i in 0..n {
+            let a = 20.0 + (i % cols).to_f32() * (w + gap)
+            let b = 20.0 + (i / cols).to_f32() * (h + gap)
+            let dx = a + w * 0.5 - x
+            let dy = b + h * 0.5 - y
+            let near = pulse.exp((dx * dx + dy * dy) / -9000.0) * 5.0
+            p.box(a - near, b - near, w + near * 2.0, h + near * 2.0, 17.0, pulse.hex(0x19151d))
+            p.fill(wash)
+            p.stroke(1.8, edge)
+            p.tx(s.items[i], a + w * 0.5, b + h * 0.5, pulse.min(16.0, w * 0.2), p.theme.text)
+            if f.key == .None && f.tapped(a, b, w, h) { picked = i }
+        }
+        if picked < n { pulse.Out.Pick { ix: picked } } else { .Idle }
+    }
+}

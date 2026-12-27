@@ -1,0 +1,51 @@
+namespace pulse.navigation
+
+/// Liquid tab bar: the bar dips to catch the drop as it lands.
+pub struct Tab {
+    /// Icon paths in a 16 by 16 box.
+    pub icons: [str; 4] = [pulse.icons.HOME, pulse.icons.SEARCH, pulse.icons.BELL, pulse.icons.USER]
+    pub at: u64 = 1
+    x: pulse.Spring = pulse.Spring {}
+    lift: [pulse.Spring; 4] = [pulse.Spring {}; 4]
+}
+
+impl pulse.Piece for Tab {
+    fn frame(mut s: Tab, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.at
+        s.at = f.choose(s.at, 4, 70.0, 100.0)
+        let picked = s.at != was
+        if f.cue { s.at = (f.beat * 3) % 4 }
+        let x = s.x.go(f, f.cx - 105.0 + s.at.to_f32() * 70.0, 170.0, 15.0)
+        let v = pulse.abs(s.x.v)
+        let l = f.cx - 145.0
+        let r = f.cx + 145.0
+        let t = f.cy - 33.0
+        let b = f.cy + 33.0
+        let from = pulse.max(l + 20.0, x - 50.0)
+        let to = pulse.min(r - 20.0, x + 50.0)
+        let deep = 38.0 - pulse.min(20.0, v * 0.03)
+        p.start()
+        p.move_to(l + 20.0, t)
+        p.line_to(from, t)
+        p.cubic_to(x - 30.0, t, x - 32.0, t + deep, x, t + deep)
+        p.cubic_to(x + 32.0, t + deep, x + 30.0, t, to, t)
+        p.line_to(r - 20.0, t)
+        p.quad_to(r, t, r, t + 22.0)
+        p.line_to(r, b - 24.0)
+        p.quad_to(r, b, r - 24.0, b)
+        p.line_to(l + 24.0, b)
+        p.quad_to(l, b, l, b - 24.0)
+        p.line_to(l, t + 22.0)
+        p.quad_to(l, t, l + 20.0, t)
+        p.close()
+        p.fill_with(pulse.hex(0x2a2430))
+        let y = t + pulse.min(26.0, v * 0.05)
+        p.glow(x, y, 48.0, pulse.fade(p.theme.accent, 0.8))
+        p.oval(x, y, 26.0 + pulse.min(12.0, v * 0.02), 26.0 - pulse.min(8.0, v * 0.014), 0.0, p.theme.accent)
+        for i in 0..4u64 {
+            let u = s.lift[i].go(f, if i == s.at { 1.0 } else { 0.0 }, 200.0, 13.0)
+            p.icon(s.icons[i], f.cx - 105.0 + i.to_f32() * 70.0, f.cy - 33.0 * u, 24.0 * (1.0 + u * 0.08), 16.0, 1.5, p.theme.text)
+        }
+        if picked { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

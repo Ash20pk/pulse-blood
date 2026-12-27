@@ -1,0 +1,47 @@
+namespace pulse.pickers
+
+const BANDS: u64 = 12
+const CELLS: u64 = 15
+
+/// Shape the sound: paint across the bars. Left and Right choose one, Up and Down move it.
+pub struct Eq {
+    pub bands: [f32; 12] = [0.4, 0.7, 0.55, 0.85, 0.5, 0.35, 0.62, 0.9, 0.7, 0.45, 0.3, 0.55]
+    at: u64 = 0
+    held: bool = false
+    lift: [pulse.Spring; 12] = [pulse.Spring {}; 12]
+    peak: [f32; 12] = [0.0; 12]
+}
+
+impl pulse.Piece for Eq {
+    fn frame(mut s: Eq, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let moved = false
+        let w = (f.w - 48.0) / 12.0
+        let base = f.h - 58.0
+        if f.key == .None && f.press && f.over { s.held = true }
+        if s.held && f.x > 24.0 && f.x < f.w - 24.0 {
+            s.at = pulse.min((f.x - 24.0) / w, 11.0).to_u64()
+            s.bands[s.at] = pulse.clamp(1.0 - (f.y - 22.0) / 180.0, 0.04, 1.0)
+            moved = true
+        }
+        if !f.down { s.held = false }
+        if f.key == .Right { s.at = (s.at + 1) % BANDS }
+        if f.key == .Left { s.at = (s.at + BANDS - 1) % BANDS }
+        if f.key == .Up || f.key == .Down {
+            s.bands[s.at] = pulse.clamp(s.bands[s.at] + (if f.key == .Up { 0.07 } else { -0.07 }), 0.04, 1.0)
+            moved = true
+        }
+        if f.cue { for i in 0..BANDS { s.bands[i] = 0.25 + 0.6 * pulse.abs(pulse.sin(i.to_f32() * 0.6 + f.beat.to_f32())) } }
+        for i in 0..BANDS {
+            let q = i.to_f32()
+            let v = s.lift[i].go(f, s.bands[i], 160.0, 9.0) * (1.0 + 0.04 * pulse.sin(f.t * 9.0 + q * 1.7))
+            let x = 24.0 + q * w
+            for j in 0..CELLS {
+                let n = j.to_f32()
+                p.box(x + 4.0, base - n * 12.4 - 9.0, w - 8.0, 9.0, 3.0, if n / 15.0 < v { pulse.mix(pulse.hex(0x8e1322), pulse.hex(0xffb38a), n / 14.0) } else { pulse.hex(0x1f1a24) })
+            }
+            s.peak[i] = pulse.max(pulse.max(6.0, v * 180.0), s.peak[i] - f.dt * 50.0)
+            p.box(x + 4.0, base - s.peak[i] - 8.0, w - 8.0, 3.0, 1.5, if f.focus && i == s.at { p.theme.bright } else { pulse.hex(0xffffff) })
+        }
+        if moved { pulse.Out.Value { v: s.bands[s.at] } } else { .Idle }
+    }
+}

@@ -1,0 +1,19 @@
+namespace pulse.toggles
+
+/// Liquid switch: the knob stretches across, then snaps together.
+pub struct Tog { pub on: bool = false, a: pulse.Spring = pulse.Spring {}, b: pulse.Spring = pulse.Spring {} }
+
+impl pulse.Piece for Tog {
+    fn frame(mut s: Tog, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(136.0, 72.0)
+        if hit || f.cue { s.on = !s.on }
+        let to: f32 = if s.on { 32.0 } else { -32.0 }
+        let a = s.a.go(f, to, 330.0, 21.0)
+        let b = s.b.go(f, to, 90.0, 13.0)
+        let u = pulse.unit((a + 32.0) / 64.0)
+        if u > 0.02 { p.shadow(f.cx - 66.0, f.cy - 34.0, 132.0, 68.0, 34.0, 36.0 * u, pulse.fade(p.theme.accent, 0.75)) }
+        p.box(f.cx - 66.0, f.cy - 34.0, 132.0, 68.0, 34.0, pulse.mix(pulse.hex(0x2a2430), p.theme.accent, u))
+        p.link(pulse.pt(f.cx + a, f.cy), pulse.pt(f.cx + b, f.cy), 26.0, pulse.hex(0xffffff))
+        if hit { pulse.Out.On { on: s.on } } else { .Idle }
+    }
+}

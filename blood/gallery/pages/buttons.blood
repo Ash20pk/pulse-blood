@@ -1,0 +1,88 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Buttons {
+    flood_: pulse.buttons.Flood = pulse.buttons.Flood {}
+    magnet_: pulse.buttons.Magnet = pulse.buttons.Magnet {}
+    shatter_: pulse.buttons.Shatter = pulse.buttons.Shatter {}
+    plane_: pulse.buttons.Plane = pulse.buttons.Plane {}
+    hole_: pulse.buttons.Hole = pulse.buttons.Hole {}
+    slide_: pulse.buttons.Slide = pulse.buttons.Slide {}
+    jelly_: pulse.buttons.Jelly = pulse.buttons.Jelly {}
+    load_: pulse.buttons.Load = pulse.buttons.Load {}
+    volt_: pulse.buttons.Volt = pulse.buttons.Volt {}
+    fuse_: pulse.buttons.Fuse = pulse.buttons.Fuse {}
+    playb_: pulse.buttons.Playb = pulse.buttons.Playb {}
+    scan_: pulse.buttons.Scan = pulse.buttons.Scan {}
+    split_: pulse.buttons.Split = pulse.buttons.Split {}
+    pay_: pulse.buttons.Pay = pulse.buttons.Pay {}
+    love_: pulse.buttons.Love = pulse.buttons.Love {}
+    burst_: pulse.buttons.Hold = pulse.buttons.Hold {}
+    zip_: pulse.buttons.Zip = pulse.buttons.Zip {}
+    domino_: pulse.buttons.Domino = pulse.buttons.Domino {}
+    comet_: pulse.buttons.Comet = pulse.buttons.Comet {}
+    ink_: pulse.buttons.Ink = pulse.buttons.Ink {}
+    key_: pulse.buttons.Key = pulse.buttons.Key {}
+    roll_: pulse.buttons.Roll = pulse.buttons.Roll {}
+    glass_: pulse.buttons.Glass = pulse.buttons.Glass {}
+    glitch_: pulse.buttons.Glitch = pulse.buttons.Glitch {}
+}
+
+pub fn Buttons.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        cell("Flood", "Liquid enters where you do")
+        cell("Magnet", "It leans toward you")
+        cell("Shatter", "Click to break it")
+        cell("Paper plane", "Click to send it")
+        cell("Black hole", "Hold, then let go")
+        cell("Slide to pay", "Drag it across")
+        cell("Jelly", "Poke it")
+        cell("Gravity download", "The arrow has weight")
+        cell("High voltage", "Touch it to draw the current")
+        cell("Lit fuse", "Click to light it")
+        cell("Play and pause", "The shape never breaks")
+        cell("Touch to verify", "Press and hold")
+        cell("Cell division", "One button becomes two")
+        cell("Shape shifter", "Button, loader, done")
+        cell("Heartburst", "Tap it a lot")
+        cell("Hold to launch", "Fills with liquid, then bursts")
+        cell("Zipper", "Run along it to open")
+        cell("Domino", "The label tumbles over")
+        cell("Comet border", "It speeds up near you")
+        cell("Ink drop", "Recolours the room")
+        cell("Real key", "It has weight")
+        cell("Letter roll", "Every letter has its own spring")
+        cell("Living glass", "Light bends behind it")
+        cell("Glitch", "Signal lost on hover")
+    ]
+}
+
+pub fn Buttons.paint(mut s: pulse.gallery.Buttons, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.flood_.frame(mut p, f)
+        1 => s.magnet_.frame(mut p, f)
+        2 => s.shatter_.frame(mut p, f)
+        3 => s.plane_.frame(mut p, f)
+        4 => s.hole_.frame(mut p, f)
+        5 => s.slide_.frame(mut p, f)
+        6 => s.jelly_.frame(mut p, f)
+        7 => s.load_.frame(mut p, f)
+        8 => s.volt_.frame(mut p, f)
+        9 => s.fuse_.frame(mut p, f)
+        10 => s.playb_.frame(mut p, f)
+        11 => s.scan_.frame(mut p, f)
+        12 => s.split_.frame(mut p, f)
+        13 => s.pay_.frame(mut p, f)
+        14 => s.love_.frame(mut p, f)
+        15 => s.burst_.frame(mut p, f)
+        16 => s.zip_.frame(mut p, f)
+        17 => s.domino_.frame(mut p, f)
+        18 => s.comet_.frame(mut p, f)
+        19 => s.ink_.frame(mut p, f)
+        20 => s.key_.frame(mut p, f)
+        21 => s.roll_.frame(mut p, f)
+        22 => s.glass_.frame(mut p, f)
+        23 => s.glitch_.frame(mut p, f)
+        _ => .Idle
+    }
+}

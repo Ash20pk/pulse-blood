@@ -1,0 +1,24 @@
+namespace pulse.toggles
+
+/// Power core: the ring charges round, then the heart lights.
+pub struct Power { pub on: bool = true, u: pulse.Spring = pulse.Spring {} }
+
+impl pulse.Piece for Power {
+    fn frame(mut s: Power, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && pulse.hypot(f.x - f.cx, f.y - f.cy) < 80.0
+        if hit || (f.cue && f.beat % 3 == 1) { s.on = !s.on }
+        let u = pulse.unit(s.u.go(f, if s.on { 1.0 } else { 0.0 }, 26.0, 9.0))
+        if u > 0.05 { p.glow(f.cx, f.cy, 110.0, pulse.fade(p.theme.accent, u * 0.6)) }
+        for i in 0..36u64 {
+            let n = i.to_f32()
+            let a = n / 36.0 * pulse.TAU - pulse.PI * 0.5
+            let on = n / 36.0 < u
+            let l: f32 = if on { 10.0 + 7.0 * pulse.sin(f.t * 5.0 + n * 0.7) } else { 5.0 }
+            p.seg(f.cx + pulse.cos(a) * 72.0, f.cy + pulse.sin(a) * 72.0, f.cx + pulse.cos(a) * (72.0 + l), f.cy + pulse.sin(a) * (72.0 + l), 3.4, if on { pulse.mix(p.theme.accent, pulse.hex(0xffb38a), n / 36.0) } else { pulse.hex(0x4a4152) })
+        }
+        p.dot(f.cx, f.cy, 56.0, pulse.mix(pulse.hex(0x2a2130), p.theme.accent, u))
+        p.arc(f.cx, f.cy + 2.0, 20.0, -0.95, 4.09, 5.0, pulse.hex(0xffffff))
+        p.seg(f.cx, f.cy - 26.0, f.cx, f.cy - 6.0, 5.0, pulse.hex(0xffffff))
+        if hit { pulse.Out.On { on: s.on } } else { .Idle }
+    }
+}

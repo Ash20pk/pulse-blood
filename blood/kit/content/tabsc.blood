@@ -1,0 +1,53 @@
+namespace pulse.content
+
+const CHIPS: [u32; 6] = [0xcf1b2b, 0xff8a5c, 0x7a2bd0, 0x2f62c4, 0x8e1322, 0xd9ccd2]
+
+/// Sliding panels: tabs pull their content along, each column a little later than the last.
+pub struct Tabsc {
+    pub items: [str; 3] = ["Colour", "Shape", "Motion"]
+    pub at: u64 = 0
+    u: pulse.Spring = pulse.Spring {}
+    lag: [pulse.Spring; 3] = [pulse.Spring {}; 3]
+}
+
+impl pulse.Piece for Tabsc {
+    fn frame(mut s: Tabsc, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.at
+        if f.key == .Right || (f.click && f.key != .None) { s.at = (s.at + 1) % 3 }
+        if f.key == .Left { s.at = (s.at + 2) % 3 }
+        for i in 0..3u64 { if f.key == .None && f.tapped(f.cx - 138.0 + i.to_f32() * 92.0, 18.0, 92.0, 44.0) { s.at = i } }
+        let picked = s.at != was
+        if f.cue && f.beat % 2 == 0 { s.at = (s.at + 1) % 3 }
+        let to = s.at.to_f32()
+        let u = s.u.go(f, to, 90.0, 11.0)
+        let v = pulse.abs(s.u.v)
+        for i in 0..3u64 { p.tx(s.items[i], f.cx + (i.to_f32() - 1.0) * 92.0, 39.0, 16.0, if pulse.abs(u - i.to_f32()) < 0.5 { p.theme.text } else { pulse.hex(0xb7afbb) }) }
+        p.box(f.cx + (u - 1.0) * 92.0 - 26.0 - v * 2.0, 60.0, 52.0 + v * 4.0, 5.0, 2.5, p.theme.bright)
+        let x = f.cx - 140.0
+        let slip: [f32; 3] = [0.0; 3]
+        for c in 0..3u64 { slip[c] = s.lag[c].go(f, to, 95.0 - c.to_f32() * 22.0, 12.0 - c.to_f32() * 1.5) }
+        p.save()
+        p.clip_box(x, 76.0, 280.0, 126.0, 20.0)
+        p.box(x, 76.0, 280.0, 126.0, 0.0, pulse.hex(0x1d1822))
+        for panel in 0..3u64 {
+            for i in 0..6u64 {
+                let c = i % 3
+                let n = i.to_f32()
+                let px = x + 48.0 + c.to_f32() * 92.0 + (panel.to_f32() - slip[c]) * 300.0
+                let py = 108.0 + (i / 3).to_f32() * 60.0
+                if px < x - 50.0 || px > x + 330.0 { continue }
+                if panel == 0 { p.box(px - 34.0, py - 24.0, 68.0, 48.0, 14.0, pulse.hex(CHIPS[i])) } else if panel == 1 {
+                    p.start()
+                    for k in 0..i + 3 {
+                        let a = k.to_f32() / (n + 3.0) * pulse.TAU - pulse.PI * 0.5 + f.t * 0.3
+                        p.line_to(px + pulse.cos(a) * 25.0, py + pulse.sin(a) * 25.0)
+                    }
+                    p.close()
+                    p.stroke_with(4.0, p.theme.bright)
+                } else { p.dot(px + pulse.sin(f.t * (2.0 + n * 0.6)) * 25.0, py, 11.0, pulse.hex(CHIPS[i])) }
+            }
+        }
+        p.restore()
+        if picked { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

@@ -1,0 +1,61 @@
+namespace pulse.pickers
+
+/// Gravity pad: one drag sets two values, and the grid falls toward your finger.
+pub struct Pad {
+    pub x: f32 = 0.6
+    /// Up is more.
+    pub y: f32 = 0.6
+    held: bool = false
+    u: pulse.Spring = pulse.Spring {}
+    v: pulse.Spring = pulse.Spring {}
+    dice: pulse.Dice = pulse.Dice.new(8)
+}
+
+/// Where a grid point lands once it has been pulled toward `x`, `y`.
+priv fn fall(a: f32, b: f32, x: f32, y: f32) -> pulse.Pt {
+    let dx = x - a
+    let dy = y - b
+    let d = pulse.hypot(dx, dy) + 1.0
+    let k = pulse.min(900.0 / (d + 24.0) * pulse.min(1.0, d / 40.0), d * 0.8) / d
+    pulse.pt(a + dx * k, b + dy * k)
+}
+
+impl pulse.Piece for Pad {
+    fn frame(mut s: Pad, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let (x0, y0) = (s.x, s.y)
+        if f.key == .None && f.press && f.hit(210.0, 210.0) { s.held = true }
+        if s.held {
+            s.x = pulse.unit((f.x - f.cx + 92.0) / 184.0)
+            s.y = 1.0 - pulse.unit((f.y - f.cy + 92.0) / 184.0)
+        }
+        if !f.down { s.held = false }
+        if f.key == .Left { s.x = pulse.unit(s.x - 0.05) }
+        if f.key == .Right { s.x = pulse.unit(s.x + 0.05) }
+        if f.key == .Up { s.y = pulse.unit(s.y + 0.05) }
+        if f.key == .Down { s.y = pulse.unit(s.y - 0.05) }
+        let moved = s.x != x0 || s.y != y0
+        if f.cue {
+            s.x = s.dice.span(0.15, 0.85)
+            s.y = s.dice.span(0.15, 0.85)
+        }
+        let x = f.cx - 92.0 + s.u.go(f, s.x, 200.0, 13.0) * 184.0
+        let y = f.cy + 92.0 - s.v.go(f, s.y, 200.0, 13.0) * 184.0
+        for i in 0..11u64 {
+            let q = i.to_f32() * 19.0 - 95.0
+            for way in 0..2u64 {
+                p.start()
+                for j in 0..41u64 {
+                    let r = j.to_f32() * 4.75 - 95.0
+                    let z = if way == 0 { fall(f.cx + q, f.cy + r, x, y) } else { fall(f.cx + r, f.cy + q, x, y) }
+                    p.line_to(z.x, z.y)
+                }
+                p.stroke_with(1.2, pulse.hex(0x5d5067))
+            }
+        }
+        p.glow(x, y, 60.0, pulse.fade(p.theme.bright, 0.7))
+        p.dot(x, y, 15.0, pulse.hex(0xffffff))
+        p.dot(x, y, 7.0, p.theme.accent)
+        p.tx("${pulse.whole(s.x * 100.0)}, ${pulse.whole(s.y * 100.0)}", pulse.clamp(x, 40.0, f.w - 40.0), y + (if y > f.cy { -30.0 } else { 32.0 }), 14.0, p.theme.text)
+        if moved { pulse.Out.Value { v: s.x } } else { .Idle }
+    }
+}

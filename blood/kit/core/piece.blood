@@ -1,0 +1,287 @@
+/// What a signature piece is: a struct with a `frame` that reads this frame's input and paints itself.
+///
+/// A piece keeps its own springs and sparks, so a screen holds one value per control:
+///
+///     struct App { go: pulse.Live<pulse.buttons.Flood> }
+///     ...
+///     let out = app.go.step(mut pen, tick)       // once per frame, before draw
+///     app.go.slot.show(mut v, "go", "Go", .Button, style) { e => Msg.Go { e } }   // in draw
+///     app.go.slot.feel(e)                         // when Msg.Go arrives
+namespace pulse
+
+/// One frame of input, in the piece's own coordinates.
+pub struct Frame {
+    /// The piece's box, and its middle. `cy` sits a little high so a caption fits below.
+    pub w: f32 = 360.0
+    pub h: f32 = 260.0
+    pub cx: f32 = 180.0
+    pub cy: f32 = 117.0
+    /// Seconds of motion, held still when motion is reduced; seconds the app has run; seconds since the last frame.
+    pub t: f32 = 3.0
+    pub clock: f32 = 0.0
+    pub dt: f32 = 0.016
+    /// The person asked for reduced motion: land everything, throw nothing.
+    pub still: bool = false
+    /// The pointer is over the piece, at `x`, `y`.
+    pub over: bool = false
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub down: bool = false
+    /// True for the one frame it happened. Space and Enter also click, at the middle, with `key` set.
+    pub press: bool = false
+    pub release: bool = false
+    pub click: bool = false
+    /// Scroll this frame, in points.
+    pub wheel: f32 = 0.0
+    /// The piece has the keyboard.
+    pub focus: bool = false
+    pub key: pulse.Key = .None
+    /// Everything typed this frame, in order, for `Edit.feed`.
+    pub strokes: Vec<pulse.Stroke> = []
+    /// The person has used this piece, so it stops showing itself off.
+    pub mine: bool = false
+    /// True once every 1.5 seconds until then: a cue to act out a use. `beat` counts them.
+    pub cue: bool = false
+    pub beat: u64 = 0
+}
+
+@derive(Copy, Eq)
+pub enum Key { None, Enter, Space, Escape, Left, Right, Up, Down, Back, Tab }
+
+/// What a piece told the app this frame.
+@derive(Copy, Eq, Show)
+pub enum Out {
+    Idle
+    /// It was used: a button pressed, a slide finished, a hold completed.
+    Fired
+    /// A switch or tick landed.
+    On { on: bool }
+    /// A slider or dial moved; 0..1 unless the piece says otherwise.
+    Value { v: f32 }
+    /// An item was chosen.
+    Pick { ix: u64 }
+}
+
+/// Whether the pointer is inside a box `w` by `h` centred on the piece.
+pub fn Frame.hit(f: pulse.Frame, w: f32, h: f32) -> bool { f.over && pulse.abs(f.x - f.cx) < w * 0.5 && pulse.abs(f.y - f.cy) < h * 0.5 }
+/// Whether the pointer is inside the box with its top left at `x`, `y`.
+pub fn Frame.within(f: pulse.Frame, x: f32, y: f32, w: f32, h: f32) -> bool { f.over && f.x >= x && f.y >= y && f.x < x + w && f.y < y + h }
+/// Whether the box at `x`, `y` was clicked this frame.
+pub fn Frame.tapped(f: pulse.Frame, x: f32, y: f32, w: f32, h: f32) -> bool { f.click && f.x >= x && f.y >= y && f.x < x + w && f.y < y + h }
+/// The pointer, or a slow wander when nobody is there, so a piece that follows it is never dead.
+pub fn Frame.eye(f: pulse.Frame) -> pulse.Pt {
+    if f.over { pulse.pt(f.x, f.y) }
+    else if f.still { pulse.pt(f.cx, f.cy) }
+    else { pulse.pt(f.cx + pulse.cos(f.t * 0.9) * f.w * 0.3, f.cy + pulse.sin(f.t * 1.3) * f.h * 0.24) }
+}
+/// Which of `n` choices in a row, `gap` apart and `h` tall round the middle, is picked now, by click or by arrow.
+pub fn Frame.choose(f: pulse.Frame, at: u64, n: u64, gap: f32, h: f32) -> u64 {
+    if n == 0 { return 0 }
+    if f.key == .Right || f.key == .Down { return (at + 1) % n }
+    if f.key == .Left || f.key == .Up { return (at + n - 1) % n }
+    if f.key == .None && f.click && f.hit(gap * n.to_f32(), h) { return pulse.clamp((f.x - f.cx) / gap + n.to_f32() * 0.5, 0.0, n.to_f32() - 0.01).to_u64() }
+    at
+}
+/// The value, 0..1, of something dragged sideways across `w` by `h` points round the middle. Arrows move it a twentieth.
+pub fn Frame.slide(f: pulse.Frame, mut held: bool, v: f32, w: f32, h: f32) -> f32 {
+    if f.key == .None && f.press && f.hit(w + 36.0, h) { held = true }
+    let next = v
+    if held { next = pulse.unit((f.x - f.cx) / w + 0.5) }
+    if !f.down { held = false }
+    if f.key == .Right || f.key == .Up { next = pulse.unit(v + 0.05) }
+    if f.key == .Left || f.key == .Down { next = pulse.unit(v - 0.05) }
+    next
+}
+/// The same moment with nobody touching it: for the fields of a form that are not the one in use.
+pub fn Frame.hush(f: pulse.Frame) -> pulse.Frame { pulse.Frame { strokes: [], focus: false, over: false, down: false, press: false, release: false, click: false, wheel: 0.0, key: .None, ..f } }
+/// Shows itself off: nobody has used it, and motion is welcome.
+pub fn Frame.demo(f: pulse.Frame) -> bool { !f.mine && !f.still }
+
+pub trait Piece {
+    /// Paints this frame into `p` and says what happened.
+    fn frame(mut s: Self, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out
+}
+
+/// How a piece presents itself to the keyboard and to a screen reader.
+@derive(Copy, Eq)
+pub enum Role { Button, Slider, Field, Picture }
+
+/// A raw input event for one piece.
+pub enum Touch {
+    Move { x: f32, y: f32 }
+    Down { x: f32, y: f32 }
+    Up { x: f32, y: f32 }
+    Leave
+    Wheel { dy: f32 }
+    Type { stroke: pulse.Stroke }
+    Focus { on: bool }
+}
+
+/// Turns raw events into one tidy `Frame`, and holds the paint until `draw`.
+pub struct Slot {
+    pub w: f32 = 360.0
+    pub h: f32 = 260.0
+    /// How far above the middle `cy` sits.
+    pub lift: f32 = 13.0
+    now: pulse.Frame = pulse.Frame {}
+    since: f32 = 0.0
+    pub mesh: Vec<ui.engine.TriInst> = []
+}
+
+pub fn Slot.new(w: f32, h: f32, lift: f32) -> pulse.Slot { pulse.Slot { w, h, lift } }
+
+pub fn Slot.feel(mut s: pulse.Slot, e: pulse.Touch) {
+    match e {
+        .Move { x, y } => {
+            s.now.over = true
+            s.now.x = x
+            s.now.y = y
+        }
+        .Down { x, y } => {
+            s.now.over = true
+            s.now.x = x
+            s.now.y = y
+            s.now.down = true
+            s.now.press = true
+            s.now.mine = true
+        }
+        .Up { x, y } => {
+            s.now.x = x
+            s.now.y = y
+            if s.now.down {
+                s.now.release = true
+                s.now.click = x >= 0.0 && y >= 0.0 && x < s.w && y < s.h
+            }
+            s.now.down = false
+        }
+        .Leave => {
+            s.now.over = false
+            if s.now.down { s.now.release = true }
+            s.now.down = false
+        }
+        .Wheel { dy } => {
+            s.now.wheel += dy
+            s.now.mine = true
+        }
+        .Type { stroke } => {
+            s.now.mine = true
+            s.now.strokes.push(stroke.clone())
+        }
+        .Focus { on } => { s.now.focus = on }
+    }
+}
+
+/// This frame's input. Call once per frame; one-off events clear for the next.
+pub fn Slot.take(mut s: pulse.Slot, t: pulse.Tick) -> pulse.Frame {
+    let typed: Vec<pulse.Stroke> = []
+    std.mem.swap(mut typed, mut s.now.strokes)
+    let f = pulse.Frame { strokes: move typed, ..s.now }
+    f.w = s.w
+    f.h = s.h
+    f.cx = s.w * 0.5
+    f.cy = s.h * 0.5 - s.lift
+    f.t = t.t
+    f.clock = t.clock
+    f.dt = t.dt
+    f.still = t.still
+    for k in f.strokes {
+        if k is .Press { key, mods } && f.key == .None && !mods.cmd && !mods.ctrl { f.key = named(key) }
+    }
+    if f.key == .Enter || f.key == .Space {
+        f.click = true
+        f.press = true
+        f.release = true
+        f.over = true
+        f.x = f.cx
+        f.y = f.cy
+    }
+    s.since += t.dt
+    if s.since >= 1.5 {
+        s.since -= 1.5
+        s.now.beat += 1
+        f.beat = s.now.beat
+        f.cue = f.demo()
+    }
+    s.now.press = false
+    s.now.release = false
+    s.now.click = false
+    s.now.wheel = 0.0
+    f
+}
+
+priv fn named(k: ui.KeyIn) -> pulse.Key {
+    match k {
+        .Enter => .Enter
+        .Space => .Space
+        .Escape => .Escape
+        .Left => .Left
+        .Right => .Right
+        .Up => .Up
+        .Down => .Down
+        .Backspace => .Back
+        _ => .None
+    }
+}
+
+/// Takes what the pen drew. The pen gets the slot's old, emptied list back, so nothing is copied or allocated.
+pub fn Slot.keep(mut s: pulse.Slot, mut p: pulse.Pen) {
+    std.mem.swap(mut s.mesh, mut p.out)
+    p.out.clear()
+}
+
+/// Lays the slot out in a view and sends its input back as a message.
+@inline
+pub fn Slot.show<Msg>(s: pulse.Slot, mut v: ui.View<Msg>, key: str, label: str, role: pulse.Role, style: ui.StyleId, send: pulse.Touch -> Msg) {
+    v.stack(key, ui.Box { w: .Fixed { pt: s.w }, h: .Fixed { pt: s.h }, style }) { mut v =>
+        v.tris(s.mesh)
+    }
+    pulse.name_it(mut v, label, role)
+    v.on_input { move e => if pulse.touch_of(e) is .Some(t) { .Send(send(t)) } else { .Pass } }
+}
+
+pub fn name_it<Msg>(mut v: ui.View<Msg>, label: str, role: pulse.Role) {
+    match role {
+        .Picture => v.describe_image(label)
+        _ => v.describe_click_label(label)
+    }
+}
+
+/// One toolkit event as a `Touch`, or nothing when the piece has no use for it.
+pub fn touch_of(e: ui.InputEvent) -> Option<pulse.Touch> {
+    match e.kind {
+        .Move => .Some(pulse.Touch.Move { x: e.x, y: e.y })
+        .Down { button, .. } => if button == .Left { .Some(pulse.Touch.Down { x: e.x, y: e.y }) } else { .None }
+        .Up { .. } => .Some(pulse.Touch.Up { x: e.x, y: e.y })
+        .Cancel => .Some(pulse.Touch.Leave)
+        .Leave => .Some(pulse.Touch.Leave)
+        .Focus => .Some(pulse.Touch.Focus { on: true })
+        .Blur => .Some(pulse.Touch.Focus { on: false })
+        // Tab moves on, and Cmd with a letter a field does not use belongs to the app.
+        .Key { key, .. } => {
+            if key is ui.KeyIn.Tab { return .None }
+            if key is ui.KeyIn.Char { ch } && !(ch == 'a' || ch == 'c' || ch == 'v' || ch == 'x' || ch == 'z') { return .None }
+            .Some(pulse.Touch.Type { stroke: pulse.Stroke.Press { key, mods: e.mods } })
+        }
+        .Text { text } => .Some(pulse.Touch.Type { stroke: pulse.Stroke.Text { text: text.clone() } })
+        _ => .None
+    }
+}
+
+/// A piece with its slot: everything an app needs to hold for one control.
+pub struct Live<T> { pub piece: T, pub slot: pulse.Slot }
+
+pub fn Live.new<T>(move piece: T, w: f32, h: f32) -> pulse.Live<T> { pulse.Live { piece: move piece, slot: pulse.Slot.new(w, h, 0.0) } }
+
+/// Runs one frame and keeps the paint for `draw`.
+pub fn Live.step<T: pulse.Piece>(mut l: pulse.Live<T>, mut p: pulse.Pen, mut t: pulse.Tick) -> pulse.Out {
+    p.begin()
+    std.mem.swap(mut p.board, mut t.board)
+    let f = l.slot.take(t)
+    // In an app a control waits to be used; only the gallery shows off.
+    f.mine = true
+    f.cue = false
+    let out = l.piece.frame(mut p, f)
+    l.slot.keep(mut p)
+    std.mem.swap(mut p.board, mut t.board)
+    out
+}

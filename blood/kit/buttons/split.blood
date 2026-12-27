@@ -1,0 +1,29 @@
+namespace pulse.buttons
+
+/// Cell division: one button pulls apart into two answers.
+pub struct Split {
+    pub ask: str = "Delete file"
+    pub no: str = "Keep it"
+    pub yes: str = "Delete"
+    /// Whether it is showing the two answers.
+    pub apart: bool = false
+    gap: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Split {
+    fn frame(mut s: Split, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let out: pulse.Out = .Idle
+        if f.cue && f.beat % 2 == 1 { s.apart = !s.apart }
+        if f.click && f.hit(290.0, 64.0) {
+            if s.apart { out = pulse.Out.Pick { ix: if f.x < f.cx { 0 } else { 1 } } }
+            s.apart = !s.apart
+        }
+        let d = s.gap.go(f, if s.apart { 74.0 } else { 0.0 }, 90.0, 11.0)
+        p.goo([pulse.slab(f.cx - 70.0 - d, f.cy - 29.0, 140.0, 58.0, 24.0), pulse.slab(f.cx - 70.0 + d, f.cy - 29.0, 140.0, 58.0, 24.0)], 22.0, .Solid(p.theme.accent))
+        let u = pulse.unit(d / 74.0)
+        p.tx(s.ask, f.cx, f.cy, 16.0, pulse.fade(p.theme.text, 1.0 - u * 2.5))
+        p.tx(s.no, f.cx - d, f.cy, 16.0, pulse.fade(p.theme.text, u * 2.0 - 1.0))
+        p.tx(s.yes, f.cx + d, f.cy, 16.0, pulse.fade(p.theme.text, u * 2.0 - 1.0))
+        out
+    }
+}

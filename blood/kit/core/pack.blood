@@ -1,0 +1,62 @@
+/// Round things that jostle for the middle without overlapping.
+namespace pulse
+
+/// One of them. Places are measured from the middle, so a resize moves nothing.
+@derive(Copy)
+pub struct Body { pub x: f32 = 0.0, pub y: f32 = 0.0, vx: f32 = 0.0, vy: f32 = 0.0 }
+
+/// Drops each body on a spiral, `far` points out, ready to be packed.
+pub fn scatter(mut all: [pulse.Body], far: f32) {
+    for i in 0..all.len {
+        let a = i.to_f32() * 2.4
+        all[i] = pulse.Body { x: pulse.cos(a) * far, y: pulse.sin(a) * far * 0.75 }
+    }
+}
+
+/// Moves the bodies through one frame. `pull` draws them in, harder up and down than across; the pointer shoves
+/// them away. `fresh` is true the first time, when reduced motion packs them at once and then lets them rest.
+pub fn pack(mut all: [pulse.Body], sizes: [f32], f: pulse.Frame, pull: f32, gap: f32, eye: pulse.Pt, pushed: bool, fresh: bool) requires all.len == sizes.len {
+    let n = all.len
+    let steps: u64 = if !f.still { 3 } else if fresh { 240 } else { 0 }
+    let g: f32 = if f.still { 0.012 } else { pulse.min(f.dt, 0.05) / 3.0 }
+    let mx = eye.x - f.cx
+    let my = eye.y - f.cy
+    for _ in 0..steps {
+        for i in 0..n {
+            let b = all[i]
+            b.vx -= b.x * pull * g
+            b.vy -= b.y * pull * 1.45 * g
+            if pushed && !f.still {
+                let dx = b.x - mx
+                let dy = b.y - my
+                let d = pulse.max(pulse.hypot(dx, dy), 0.01)
+                if d < sizes[i] + 34.0 {
+                    b.vx += dx / d * 2600.0 * g
+                    b.vy += dy / d * 2600.0 * g
+                }
+            }
+            b.vx *= 1.0 - 2.6 * g
+            b.vy *= 1.0 - 2.6 * g
+            b.x += b.vx * g
+            b.y += b.vy * g
+            all[i] = b
+        }
+        for i in 0..n {
+            for j in i + 1..n {
+                let dx = all[j].x - all[i].x
+                let dy = all[j].y - all[i].y
+                let both = sizes[i] + sizes[j]
+                let room = both + gap
+                if dx * dx + dy * dy >= room * room { continue }
+                let d = pulse.max(pulse.hypot(dx, dy), 0.01)
+                let push = room - d
+                // The smaller one gives way.
+                let k = sizes[j] / both
+                all[i].x -= dx / d * push * k
+                all[i].y -= dy / d * push * k
+                all[j].x += dx / d * push * (1.0 - k)
+                all[j].y += dy / d * push * (1.0 - k)
+            }
+        }
+    }
+}

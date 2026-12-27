@@ -1,0 +1,55 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Navigation {
+    tab_: pulse.navigation.Tab = pulse.navigation.Tab {}
+    pill_: pulse.navigation.Pill = pulse.navigation.Pill {}
+    crumb_: pulse.navigation.Crumb = pulse.navigation.Crumb {}
+    dock_: pulse.navigation.Dock = pulse.navigation.Dock {}
+    stars_: pulse.navigation.Stars = pulse.navigation.Stars {}
+    side_: pulse.navigation.Side = pulse.navigation.Side {}
+    header_: pulse.navigation.Header = pulse.navigation.Header {}
+    drawer_: pulse.navigation.Drawer = pulse.navigation.Drawer {}
+    foota_: pulse.navigation.Foota = pulse.navigation.Foota {}
+    page_: pulse.navigation.Page = pulse.navigation.Page {}
+    peel_: pulse.navigation.Peel = pulse.navigation.Peel {}
+    river_: pulse.navigation.River = pulse.navigation.River {}
+    step_: pulse.navigation.Step = pulse.navigation.Step {}
+}
+
+pub fn Navigation.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        cell("Liquid tab bar", "The bar catches the drop")
+        cell("Stretch tabs", "The pill pulls itself across")
+        cell("Elastic breadcrumbs", "They make room")
+        cell("Magnetic dock", "Slide across the icons")
+        wide("Constellation menu", "Pages drift, links hold them together")
+        cell("Flow sidebar", "The marker pours itself down")
+        cell("Shrinking header", "Scroll the page inside")
+        cell("Elastic drawer", "The edge overshoots")
+        cell("Tide bar", "The active tab rides the wave")
+        cell("Leaping dots", "It jumps to the next page")
+        cell("Page peel", "Lift the corner, click to turn")
+        wide("Scroll river", "Reading progress that flows")
+        wide("Current stepper", "Energy races to the next step")
+    ]
+}
+
+pub fn Navigation.paint(mut s: pulse.gallery.Navigation, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.tab_.frame(mut p, f)
+        1 => s.pill_.frame(mut p, f)
+        2 => s.crumb_.frame(mut p, f)
+        3 => s.dock_.frame(mut p, f)
+        4 => s.stars_.frame(mut p, f)
+        5 => s.side_.frame(mut p, f)
+        6 => s.header_.frame(mut p, f)
+        7 => s.drawer_.frame(mut p, f)
+        8 => s.foota_.frame(mut p, f)
+        9 => s.page_.frame(mut p, f)
+        10 => s.peel_.frame(mut p, f)
+        11 => s.river_.frame(mut p, f)
+        12 => s.step_.frame(mut p, f)
+        _ => .Idle
+    }
+}

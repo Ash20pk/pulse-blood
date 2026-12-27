@@ -1,0 +1,54 @@
+namespace pulse.cards
+
+/// X-ray card: a lens that shows the build underneath.
+pub struct Xray {
+    pub title: str = "Coastal trip"
+    pub about: str = "Four days by train"
+    a: pulse.Spring = pulse.Spring {}
+    b: pulse.Spring = pulse.Spring {}
+}
+
+/// A dashed outline with a handle on each corner.
+priv fn frame_of(mut p: pulse.Pen, x: f32, y: f32, w: f32, h: f32) {
+    p.dash(5.0, 4.0, 0.0)
+    p.box_line(x, y, w, h, 6.0, 1.4, pulse.hex(0x59c8ff))
+    p.dash(0.0, 0.0, 0.0)
+    for k in 0..4u64 {
+        p.box(x + (if k % 2 == 1 { w } else { 0.0 }) - 2.5, y + (if k > 1 { h } else { 0.0 }) - 2.5, 5.0, 5.0, 0.0, pulse.hex(0xffffff))
+    }
+}
+
+impl pulse.Piece for Xray {
+    fn frame(mut s: Xray, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let eye = f.eye()
+        let a = s.a.go(f, eye.x, 110.0, 14.0)
+        let b = s.b.go(f, eye.y, 110.0, 14.0)
+        let x = f.cx - 115.0
+        let y = f.cy - 88.0
+        p.box(x, y, 230.0, 176.0, 24.0, pulse.hex(0xf4eef0))
+        p.save()
+        p.clip_box(x, y, 230.0, 176.0, 24.0)
+        p.scene(x, y, 230.0, 104.0, pulse.hex(0x2a0f2e), p.theme.accent, pulse.hex(0xffb38a), pulse.hex(0x120911))
+        p.restore()
+        p.bold(s.title, x + 18.0, y + 128.0, 18.0, .Left, pulse.hex(0x100e12))
+        p.say(s.about, x + 18.0, y + 152.0, 14.0, .Left, pulse.hex(0x5c5160))
+        p.dot(a, b, 58.0, pulse.hex(0x0a1420))
+        p.save()
+        p.start()
+        p.arc_to(a, b, 58.0, 0.0, pulse.TAU)
+        p.close()
+        p.clip()
+        for i in 0..24u64 {
+            let q = x + i.to_f32() * 10.0
+            if pulse.abs(q - a) < 58.0 { p.seg(q, y, q, y + 176.0, 1.0, pulse.hexa(0x59c8ff, 0.1)) }
+        }
+        frame_of(mut p, x, y, 230.0, 176.0)
+        frame_of(mut p, x, y, 230.0, 104.0)
+        frame_of(mut p, x + 18.0, y + 116.0, 112.0, 24.0)
+        frame_of(mut p, x + 18.0, y + 142.0, 122.0, 20.0)
+        p.tx("230 x 104", f.cx, y + 52.0, 14.0, pulse.hex(0x8fdcff))
+        p.restore()
+        p.ring(a, b, 58.0, 3.0, pulse.hex(0xffffff))
+        if f.click { .Fired } else { .Idle }
+    }
+}

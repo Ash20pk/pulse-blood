@@ -1,0 +1,90 @@
+namespace pulse.forms
+
+const MOST: u64 = 900
+
+/// A stroke of ink: from, to, how wide, and when it was laid down.
+@derive(Copy)
+pub struct Ink { pub x0: f32, pub y0: f32, pub x1: f32, pub y1: f32, pub w: f32, born: f32 }
+
+/// Living signature: sign with your pointer, and the ink pools and dries.
+/// Answers `Fired` each time the pen lifts; the strokes are in `ink`.
+pub struct Sign {
+    pub label: str = "Clear"
+    pub ink: Vec<pulse.forms.Ink> = []
+    now: f32 = 0.0
+    inking: bool = false
+    x: f32 = 0.0
+    y: f32 = 0.0
+    w: f32 = 0.0
+    ghost: bool = true
+    drawn: f32 = 0.0
+}
+
+/// A made-up signature, `i` of 150 points along.
+priv fn scrawl(f: pulse.Frame, i: f32) -> pulse.Pt {
+    let q = i / 150.0
+    pulse.pt(f.cx - 185.0 + q * 370.0 + pulse.sin(q * 31.0) * 24.0, f.cy + 14.0 - pulse.sin(q * 27.0 + 1.0) * 44.0 * (1.0 - q * 0.45) - pulse.sin(q * 9.0) * 13.0)
+}
+/// Runs the pen to `x`, `y`: the faster it goes, the thinner the line.
+priv fn draw_to(mut s: pulse.forms.Sign, x: f32, y: f32, thin: f32) {
+    let w = 9.0 / (1.0 + pulse.hypot(x - s.x, y - s.y) * thin) + 1.6
+    if s.inking {
+        if s.ink.len() >= MOST {
+            for i in 100..s.ink.len() { s.ink[i - 100] = s.ink[i] }
+            s.ink.truncate(s.ink.len() - 100)
+        }
+        s.ink.push(pulse.forms.Ink { x0: s.x, y0: s.y, x1: x, y1: y, w: (w + s.w) * 0.5, born: s.now })
+    }
+    s.inking = true
+    s.x = x
+    s.y = y
+    s.w = w
+}
+
+impl pulse.Piece for Sign {
+    fn frame(mut s: Sign, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.now += f.dt
+        let bx = f.w - 96.0
+        let over = f.key == .None && f.within(bx, 18.0, 76.0, 40.0)
+        if s.ghost && f.mine {
+            s.ghost = false
+            s.inking = false
+            s.ink.clear()
+        }
+        let out: pulse.Out = .Idle
+        if s.ghost {
+            if f.cue && f.beat % 5 == 0 {
+                s.ink.clear()
+                s.inking = false
+                s.drawn = 0.0
+            }
+            let to: f32 = if f.still { 150.0 } else { pulse.min(150.0, s.drawn + f.dt * 62.0) }
+            while s.drawn < to {
+                let q = scrawl(f, s.drawn)
+                draw_to(mut s, q.x, q.y, 0.16)
+                s.drawn += 1.0
+            }
+        } else if (f.click && (over || f.key != .None)) || f.key == .Back || f.key == .Escape {
+            s.ink.clear()
+            s.inking = false
+        } else if f.down && f.key == .None && (s.inking || !over) {
+            if f.press { s.inking = false }
+            if !s.inking || pulse.hypot(f.x - s.x, f.y - s.y) > 0.6 { draw_to(mut s, f.x, f.y, 0.09) }
+        } else {
+            if s.inking { out = .Fired }
+            s.inking = false
+        }
+        p.seg(50.0, f.h - 76.0, f.w - 50.0, f.h - 76.0, 2.0, pulse.hex(0x4a4152))
+        p.tx("x", 38.0, f.h - 85.0, 17.0, pulse.hex(0xb7afbb))
+        let n = s.ink.len()
+        for i in 0..n {
+            let k = s.ink[i]
+            let wet: f32 = if f.still { 0.0 } else { pulse.exp((s.now - k.born) * -2.2) }
+            p.seg(k.x0, k.y0, k.x1, k.y1, k.w * (1.0 + wet * 0.35), pulse.mix(p.theme.bright, pulse.hex(0xffffff), wet))
+        }
+        if n > 0 && s.now - s.ink[n - 1].born < 0.3 && !f.still { p.glow(s.ink[n - 1].x1, s.ink[n - 1].y1, 28.0, pulse.hexa(0xff96a0, 0.6)) }
+        p.box(bx, 18.0, 76.0, 40.0, 14.0, if over { pulse.hex(0x40364a) } else { pulse.hex(0x2f2737) })
+        p.tx(s.label, bx + 38.0, 38.0, 15.0, p.theme.text)
+        out
+    }
+}

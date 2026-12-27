@@ -1,0 +1,49 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Dialogs {
+    portal_: pulse.dialogs.Portal = pulse.dialogs.Portal {}
+    knob_: pulse.dialogs.Knob = pulse.dialogs.Knob {}
+    balloon_: pulse.dialogs.Balloon = pulse.dialogs.Balloon {}
+    drape_: pulse.dialogs.Drape = pulse.dialogs.Drape {}
+    sheet_: pulse.dialogs.Sheet = pulse.dialogs.Sheet {}
+    drip_: pulse.dialogs.Drip = pulse.dialogs.Drip {}
+    tour_: pulse.dialogs.Tour = pulse.dialogs.Tour {}
+    cookie_: pulse.dialogs.Cookie = pulse.dialogs.Cookie {}
+    confirm2_: pulse.dialogs.Confirm2 = pulse.dialogs.Confirm2 {}
+    frost_: pulse.dialogs.Frost = pulse.dialogs.Frost {}
+    warp_: pulse.dialogs.Warp = pulse.dialogs.Warp {}
+}
+
+pub fn Dialogs.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        wide("Portal dialog", "It tears open from the button")
+        cell("Unscrew to dismiss", "Click to take it off")
+        cell("Balloon popover", "Click to pop it")
+        wide("Curtain dialog", "For the big reveal")
+        cell("Elastic sheet", "Pull it up, or tap")
+        cell("Dripping tooltip", "A drop breaks free")
+        wide("Spotlight tour", "The light walks you through")
+        cell("Honest cookie", "Every click takes a bite")
+        cell("Tug of war", "Yes and no pull on each other")
+        wide("Frosted lightbox", "Wipe the glass with your pointer")
+        wide("Warp transition", "Between any two screens")
+    ]
+}
+
+pub fn Dialogs.paint(mut s: pulse.gallery.Dialogs, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.portal_.frame(mut p, f)
+        1 => s.knob_.frame(mut p, f)
+        2 => s.balloon_.frame(mut p, f)
+        3 => s.drape_.frame(mut p, f)
+        4 => s.sheet_.frame(mut p, f)
+        5 => s.drip_.frame(mut p, f)
+        6 => s.tour_.frame(mut p, f)
+        7 => s.cookie_.frame(mut p, f)
+        8 => s.confirm2_.frame(mut p, f)
+        9 => s.frost_.frame(mut p, f)
+        10 => s.warp_.frame(mut p, f)
+        _ => .Idle
+    }
+}

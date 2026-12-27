@@ -1,0 +1,46 @@
+namespace pulse.buttons
+
+const TILES: u64 = 11
+
+/// Domino: the button turns over tile by tile.
+pub struct Domino {
+    pub label: str = "Subscribe"
+    pub done: str = "Subscribed"
+    pub on: bool = false
+    age: f32 = 99.0
+}
+
+priv fn side(s: pulse.buttons.Domino, mut p: pulse.Pen, f: pulse.Frame, on: bool) {
+    p.box(f.cx - 110.0, f.cy - 33.0, 220.0, 66.0, 20.0, if on { pulse.hex(0xf4eef0) } else { p.theme.accent })
+    p.tx(if on { s.done } else { s.label }, f.cx, f.cy, 18.0, if on { pulse.hex(0x100e12) } else { p.theme.text })
+}
+
+impl pulse.Piece for Domino {
+    fn frame(mut s: Domino, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let hit = f.click && f.hit(220.0, 66.0)
+        if hit || (f.cue && f.beat % 2 == 1) {
+            s.on = !s.on
+            s.age = 0.0
+        }
+        if f.still || s.age > 1.1 {
+            side(s, mut p, f, s.on)
+        } else {
+            for i in 0..TILES {
+                let u = pulse.ease((s.age - i.to_f32() * 0.055) / 0.42)
+                let flat = pulse.max(0.02, pulse.abs(pulse.cos(u * pulse.PI)))
+                let x = f.cx - 110.0 + i.to_f32() * 20.0
+                p.save()
+                p.shift(x, f.cy)
+                p.skew(0.0, if u > 0.0 && u < 1.0 { pulse.sin(u * pulse.TAU) * 0.3 } else { 0.0 })
+                p.zoom(1.0, flat)
+                p.shift(0.0 - x, 0.0 - f.cy)
+                p.clip_box(x, f.cy - 33.0, 20.2, 66.0, 0.0)
+                side(s, mut p, f, s.on == (u >= 0.5))
+                if flat < 0.99 { p.box(x, f.cy - 33.0, 20.2, 66.0, 0.0, pulse.hexa(0x000000, (1.0 - flat) * 0.55)) }
+                p.restore()
+            }
+        }
+        if hit { pulse.Out.On { on: s.on } } else { .Idle }
+    }
+}

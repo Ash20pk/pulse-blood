@@ -1,0 +1,67 @@
+namespace pulse.pickers
+
+/// Momentum wheel: flick it, and it settles on a choice.
+pub struct Wheel {
+    pub items: Vec<str> = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    /// How far it has been turned, in items. Never wraps, so a long flick keeps its direction.
+    to: f32 = 5.0
+    speed: f32 = 0.0
+    last: f32 = 0.0
+    held: bool = false
+    u: pulse.Spring = pulse.Spring {}
+}
+
+/// Which item is chosen.
+pub fn Wheel.at(s: pulse.pickers.Wheel) -> u64 {
+    let n = s.items.len().to_f32()
+    if n == 0.0 { 0 } else { pulse.wrap(pulse.floor(s.to + 0.5) + 0.01, n).to_u64() }
+}
+
+impl pulse.Piece for Wheel {
+    fn frame(mut s: Wheel, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = s.items.len()
+        if n == 0 { return .Idle }
+        let x = f.cx - 125.0
+        let was = s.at()
+        let mouse = f.key == .None
+        if mouse && f.press && f.within(x, f.cy - 95.0, 185.0, 190.0) {
+            s.held = true
+            s.last = f.y
+            s.speed = 0.0
+        }
+        if s.held {
+            let d = (f.y - s.last) / -30.0
+            s.to += d
+            s.speed = s.speed * 0.6 + d * 0.4
+            s.last = f.y
+            if !f.down {
+                s.held = false
+                s.to = pulse.floor(s.to + s.speed * 9.0 + 0.5)
+            }
+        }
+        if (mouse && f.tapped(f.cx + 79.0, f.cy - 51.0, 46.0, 46.0)) || f.key == .Up { s.to = pulse.floor(s.to + 0.5) - 1.0 }
+        if (mouse && f.tapped(f.cx + 79.0, f.cy + 5.0, 46.0, 46.0)) || f.key == .Down { s.to = pulse.floor(s.to + 0.5) + 1.0 }
+        let picked = s.at() != was && !s.held
+        if f.cue { s.to += if f.beat % 6 < 3 { 2.0 } else { -1.0 } }
+        let u = s.u.go(f, s.to, 130.0, 15.0)
+        p.box(x, f.cy - 23.0, 180.0, 46.0, 14.0, p.theme.accent)
+        let first = pulse.floor(u) - 3.0
+        for i in 0..8u64 {
+            let k = first + i.to_f32()
+            let a = (k - u) * 0.44
+            let c = pulse.cos(a)
+            if c < 0.1 || pulse.abs(a) > 1.5 { continue }
+            p.save()
+            p.shift(x + 90.0, f.cy + pulse.sin(a) * 92.0)
+            p.zoom(0.75 + c * 0.25, c)
+            p.tx(s.items[pulse.wrap(k + 0.01, n.to_f32()).to_u64() % n], 0.0, 0.0, 24.0, pulse.fade(p.theme.text, c * c * c))
+            p.restore()
+        }
+        for k in 0..2u64 {
+            let y = f.cy + (if k == 0 { -51.0 } else { 5.0 })
+            p.box(f.cx + 79.0, y, 46.0, 46.0, 15.0, if mouse && f.within(f.cx + 79.0, y, 46.0, 46.0) { pulse.hex(0x3a3240) } else { pulse.hex(0x2a2430) })
+            p.icon(if k == 0 { pulse.icons.UP } else { pulse.icons.DOWN }, f.cx + 102.0, y + 23.0, 18.0, 16.0, 1.5, p.theme.text)
+        }
+        if picked { pulse.Out.Pick { ix: s.at() } } else { .Idle }
+    }
+}

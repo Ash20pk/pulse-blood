@@ -1,0 +1,15 @@
+.DS_Store
+node_modules/
+.toolchain/
+.vessel/
+dist/
+build/
+*.tgz
+*.log
+.env*
+.npmrc
+__pycache__/
+web/react/wasm/
+web/react/src/data/
+web/site/public/pulse-film.mp4
+web/posts/

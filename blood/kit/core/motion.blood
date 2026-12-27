@@ -1,0 +1,82 @@
+/// Springs, chance and sparks: what makes a piece feel alive.
+namespace pulse
+
+/// A number that chases a target with weight. `k` is stiffness, `c` drag: 180 and 14 is lively, 260 and 24 is firm.
+@derive(Copy)
+pub struct Spring { pub x: f32 = 0.0, pub v: f32 = 0.0, set: bool = false }
+
+pub fn Spring.at(x: f32) -> pulse.Spring { pulse.Spring { x, v: 0.0, set: true } }
+
+/// Moves toward `to` for this frame and answers where it is. The first call lands at once, and so does every
+/// call when motion is reduced.
+pub fn Spring.go(mut s: pulse.Spring, f: pulse.Frame, to: f32, k: f32, c: f32) -> f32 {
+    if f.still || !s.set {
+        s.x = to
+        s.v = 0.0
+        s.set = true
+        return to
+    }
+    let h = f.dt * 0.25
+    for _ in 0..4u64 {
+        s.v += ((to - s.x) * k - s.v * c) * h
+        s.x += s.v * h
+    }
+    s.x
+}
+/// Throws it: adds speed.
+pub fn Spring.kick(mut s: pulse.Spring, v: f32) {
+    s.set = true
+    s.v += v
+}
+
+/// Repeatable chance, so a piece looks the same in every test.
+@derive(Copy)
+pub struct Dice { seed: u64 = 88172645463325252 }
+
+pub fn Dice.new(seed: u64) -> pulse.Dice { pulse.Dice { seed: seed.wrapping_mul(2654435761).wrapping_add(88172645463325252) } }
+/// 0..1.
+pub fn Dice.roll(mut d: pulse.Dice) -> f32 {
+    let x = d.seed
+    x = x ^ (x << 13)
+    x = x ^ (x >> 7)
+    x = x ^ (x << 17)
+    d.seed = x
+    ((x >> 20) % 16777216).to_f32() / 16777216.0
+}
+/// `lo`..`hi`.
+pub fn Dice.span(mut d: pulse.Dice, lo: f32, hi: f32) -> f32 { lo + (hi - lo) * d.roll() }
+
+@derive(Copy)
+struct Spark { x: f32, y: f32, vx: f32, vy: f32, life: f32, size: f32 }
+
+/// Sparks thrown from a point, falling and dying.
+pub struct Burst { live: Vec<pulse.Spark> = [], dice: pulse.Dice = pulse.Dice {} }
+
+/// Throws `n` sparks from `x`, `y`, up to `speed` points a second, lifted by `up`. Nothing when motion is reduced.
+pub fn Burst.boom(mut b: pulse.Burst, f: pulse.Frame, x: f32, y: f32, n: u64, speed: f32, up: f32) {
+    if f.still { return }
+    for _ in 0..n {
+        let a = b.dice.roll() * pulse.TAU
+        let v = speed * (0.25 + b.dice.roll())
+        b.live.push(pulse.Spark { x, y, vx: pulse.cos(a) * v, vy: pulse.sin(a) * v - up, life: 1.0, size: 0.7 + b.dice.roll() })
+    }
+}
+/// Moves and paints them; `gravity` is 420 for sparks that fall, 0 for ones that drift.
+pub fn Burst.paint(mut b: pulse.Burst, mut p: pulse.Pen, f: pulse.Frame, gravity: f32, c: ui.Color) {
+    let keep: u64 = 0
+    for i in 0..b.live.len() {
+        let s = b.live[i]
+        s.x += s.vx * f.dt
+        s.y += s.vy * f.dt
+        s.vy += gravity * f.dt
+        s.vx *= 1.0 - f.dt
+        s.life -= f.dt * 1.25
+        if s.life > 0.0 {
+            p.dot(s.x, s.y, s.life * 3.4 * s.size, pulse.fade(if s.life > 0.75 { pulse.hex(0xffffff) } else { c }, s.life * 1.4))
+            b.live[keep] = s
+            keep += 1
+        }
+    }
+    b.live.truncate(keep)
+}
+pub fn Burst.busy(b: pulse.Burst) -> bool { b.live.len() > 0 }

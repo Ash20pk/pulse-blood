@@ -1,0 +1,62 @@
+namespace pulse.sections
+
+/// Rising footer: the page ends in a tide.
+pub struct Foot {
+    pub items: [str; 5] = ["Docs", "Kit", "Pricing", "Blog", "Contact"]
+    pub name: str = "blood"
+    on: u64 = 0
+    age: f32 = 9.0
+    u: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Foot {
+    fn frame(mut s: Foot, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        if f.key == .Right { s.on = (s.on + 1) % 5 }
+        if f.key == .Left { s.on = (s.on + 4) % 5 }
+        let eye = if f.over { f.x } else { f.cx + pulse.sin(f.t * 0.7) * f.w * 0.35 }
+        let u = s.u.go(f, if f.over { 1.0 } else { 0.6 }, 30.0, 7.0) + (if s.age < 0.5 && !f.still { 0.4 } else { 0.0 })
+        p.save()
+        p.clip_box(0.0, 0.0, f.w, f.h, 28.0)
+        let deep = pulse.hex(0x4a0c17)
+        let top = f.h * 0.45
+        let n = (f.w / 10.0).to_u64() + 2
+        for k in 0..2u64 {
+            let front = k == 1
+            let c = if front { p.theme.accent } else { pulse.hex(0x5b0f1c) }
+            let up: f32 = if front { 0.0 } else { 22.0 }
+            let speed: f32 = if front { 1.6 } else { 1.1 }
+            let phase: f32 = if front { 0.0 } else { 2.0 }
+            let y0: f32 = 0.0
+            for i in 0..n {
+                let x = i.to_f32() * 10.0
+                let d = (x - eye) / 95.0
+                let y1 = f.h * 0.55 - up + pulse.sin(x * 0.013 + f.t * speed + phase) * 11.0 - pulse.exp(0.0 - d * d) * 42.0 * u
+                if i > 0 {
+                    // Coloured at the corners: the fade runs straight down, so two triangles carry it.
+                    let c0 = pulse.mix(c, deep, pulse.unit((y0 - top) / (f.h - top)))
+                    let c1 = pulse.mix(c, deep, pulse.unit((y1 - top) / (f.h - top)))
+                    p.tri3(pulse.pt(x - 10.0, y0), pulse.pt(x, y1), pulse.pt(x, f.h), c0, c1, deep, false)
+                    p.tri3(pulse.pt(x - 10.0, y0), pulse.pt(x, f.h), pulse.pt(x - 10.0, f.h), c0, deep, deep, false)
+                }
+                y0 = y1
+            }
+        }
+        let size = pulse.min(210.0, f.w * 0.31) * 0.86
+        p.tx(s.name, f.cx, f.h - 20.0, size, pulse.hexa(0xffffff, 0.09))
+        p.restore()
+        let gap = (f.w - 120.0) / 4.0
+        let hit: u64 = 5
+        for i in 0..5u64 {
+            let x = 60.0 + i.to_f32() * gap
+            let over = f.key == .None && f.within(x - gap * 0.5, 18.0, gap, 52.0)
+            p.say(s.items[i], x, 44.0, 16.0, .Center, if over { p.theme.glow } else { p.theme.text })
+            if f.focus && s.on == i { p.seg(x - 16.0, 60.0, x + 16.0, 60.0, 2.0, p.theme.glow) }
+            if f.click && (over || (f.key != .None && s.on == i)) { hit = i }
+        }
+        if hit < 5 {
+            s.age = 0.0
+            pulse.Out.Pick { ix: hit }
+        } else { .Idle }
+    }
+}

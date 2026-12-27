@@ -1,0 +1,66 @@
+namespace pulse.media
+
+const WAVES: u64 = 6
+const CELL: f32 = 5.0
+
+@derive(Copy)
+struct Wave { x: f32 = 0.0, y: f32 = 0.0, age: f32 = 9.0 }
+
+/// Rippling photo: touch the water.
+pub struct Ripp {
+    pub look: u64 = 1
+    all: [pulse.media.Wave; 6] = [pulse.media.Wave {}; 6]
+    next: u64 = 0
+    dice: pulse.Dice = pulse.Dice.new(14)
+}
+
+impl pulse.Piece for Ripp {
+    fn frame(mut s: Ripp, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let x = f.cx - 145.0
+        let y = f.cy - 95.0
+        let hit = f.click && f.hit(290.0, 190.0)
+        if hit || f.cue {
+            s.all[s.next] = if hit { pulse.media.Wave { x: f.x - x, y: f.y - y, age: 0.0 } } else { pulse.media.Wave { x: s.dice.span(58.0, 232.0), y: s.dice.span(38.0, 133.0), age: 0.0 } }
+            s.next = (s.next + 1) % WAVES
+        }
+        p.save()
+        p.clip_box(x, y, 290.0, 190.0, 20.0)
+        p.view(s.look, x, y, 290.0, 190.0)
+        let live = false
+        for k in 0..WAVES {
+            s.all[k].age += f.dt
+            if s.all[k].age < 2.6 { live = true }
+        }
+        if live && !f.still {
+            for r in 0..38u64 {
+                for c in 0..58u64 {
+                    let gx = (c.to_f32() + 0.5) * CELL
+                    let gy = (r.to_f32() + 0.5) * CELL
+                    let ox: f32 = 0.0
+                    let oy: f32 = 0.0
+                    let light: f32 = 0.0
+                    for k in 0..WAVES {
+                        let w = s.all[k]
+                        if w.age >= 2.6 { continue }
+                        let dx = gx - w.x
+                        let dy = gy - w.y
+                        let d = pulse.max(pulse.hypot(dx, dy), 1.0)
+                        let z = d - w.age * 120.0
+                        // Past four waist-widths the ring is flat.
+                        if z * z > 4900.0 { continue }
+                        let e = pulse.exp(z * z / -700.0 - w.age * 1.1) * pulse.sin(z * 0.17)
+                        ox += dx / d * e * 15.0
+                        oy += dy / d * e * 15.0
+                        light += e
+                    }
+                    if pulse.abs(ox) + pulse.abs(oy) < 0.4 { continue }
+                    let c = pulse.view_at(s.look, pulse.unit((gx - ox) / 290.0), pulse.unit((gy - oy) / 190.0), 290.0 / 190.0)
+                    if light > 0.1 { c = pulse.mix(c, pulse.hex(0xffffff), pulse.min(0.25, light * 0.3)) }
+                    p.slab(x + gx - 2.5, x + gx + 2.5, y + gy - 2.5, y + gy - 2.5, y + gy + 2.5, y + gy + 2.5, c)
+                }
+            }
+        }
+        p.restore()
+        if hit { .Fired } else { .Idle }
+    }
+}

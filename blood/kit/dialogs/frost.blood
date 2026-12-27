@@ -1,0 +1,56 @@
+namespace pulse.dialogs
+
+/// How far apart the frost is measured.
+const GRAIN: f32 = 12.0
+
+/// Frosted lightbox: wipe the glass with your pointer and it slowly mists over again.
+pub struct Frost {
+    /// How thick the frost is at each corner of the grid.
+    mist: Vec<f32> = []
+    cols: u64 = 0
+}
+
+impl pulse.Piece for Frost {
+    fn frame(mut s: Frost, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let h = f.h - 46.0
+        let cols = (f.w / GRAIN).to_u64() + 2
+        let rows = (h / GRAIN).to_u64() + 2
+        if s.cols != cols || s.mist.len() != cols * rows {
+            s.cols = cols
+            s.mist.clear()
+            for _ in 0..cols * rows { s.mist.push(0.93) }
+        }
+        let eye = f.eye()
+        let back: f32 = if f.still { 0.0 } else { pulse.min(0.05, f.dt * 0.55) }
+        let wipe = pulse.min(1.0, f.dt * 60.0)
+        for j in 0..rows {
+            let dy = j.to_f32() * GRAIN - eye.y
+            for i in 0..cols {
+                let k = j * cols + i
+                let m = s.mist[k] + (0.93 - s.mist[k]) * back
+                let dx = i.to_f32() * GRAIN - eye.x
+                let d = dx * dx + dy * dy
+                if d < 2704.0 { m = m * (1.0 - wipe * pulse.unit((52.0 - pulse.sqrt(d)) / 36.0)) }
+                s.mist[k] = m
+            }
+        }
+        p.save()
+        p.clip_box(0.0, 0.0, f.w, f.h, 28.0)
+        p.clip_box(0.0, 0.0, f.w, h, 0.0)
+        p.scene(0.0, 0.0, f.w, h, pulse.hex(0x1b0f3a), p.theme.accent, pulse.hex(0xffd9a0), pulse.hex(0x150912))
+        let ice = pulse.hex(0xe2d8e2)
+        for j in 0..rows - 1 {
+            for i in 0..cols - 1 {
+                let k = j * cols + i
+                let (a, b, c, d) = (s.mist[k], s.mist[k + 1], s.mist[k + cols + 1], s.mist[k + cols])
+                if a + b + c + d < 0.02 { continue }
+                let x = i.to_f32() * GRAIN
+                let y = j.to_f32() * GRAIN
+                p.tri3(pulse.pt(x, y), pulse.pt(x + GRAIN, y), pulse.pt(x + GRAIN, y + GRAIN), pulse.fade(ice, a), pulse.fade(ice, b), pulse.fade(ice, c), false)
+                p.tri3(pulse.pt(x, y), pulse.pt(x + GRAIN, y + GRAIN), pulse.pt(x, y + GRAIN), pulse.fade(ice, a), pulse.fade(ice, c), pulse.fade(ice, d), false)
+            }
+        }
+        p.restore()
+        if f.click { .Fired } else { .Idle }
+    }
+}

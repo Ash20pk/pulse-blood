@@ -1,0 +1,40 @@
+namespace pulse.dialogs
+
+/// Unscrew to dismiss: the cap winds off, drops away, and a new one grows in.
+pub struct Knob { age: f32 = 9.0 }
+
+impl pulse.Piece for Knob {
+    fn frame(mut s: Knob, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let hit = f.click && f.hit(150.0, 150.0) && s.age > 2.6
+        if hit || (f.cue && f.beat % 3 == 0) { s.age = 0.0 }
+        let on = s.age < 2.6 && !f.still
+        let u: f32 = if on { pulse.unit(s.age / 0.9) } else { 0.0 }
+        let fall: f32 = if on { pulse.max(0.0, s.age - 0.9) } else { 0.0 }
+        let white = pulse.hex(0xffffff)
+        p.dot(f.cx, f.cy, 44.0, p.theme.page)
+        p.ring(f.cx, f.cy, 44.0, 3.0, pulse.hex(0x4a4152))
+        if fall > 0.75 {
+            let q = pulse.ease((s.age - 1.75) / 0.6)
+            if q > 0.0 {
+                p.dot(f.cx, f.cy, 60.0 * q, pulse.fade(p.theme.accent, q))
+                p.box(f.cx - 26.0, f.cy - 5.0, 52.0, 10.0, 5.0, pulse.fade(white, q))
+            }
+        } else {
+            p.save()
+            p.clip_box(0.0, 0.0, f.w, f.h, 0.0)
+            p.shift(f.cx + fall * 40.0, f.cy - u * 16.0 + fall * fall * 520.0 - fall * 90.0)
+            p.zoom(1.0 + u * 0.16, 1.0 + u * 0.16)
+            p.dot(0.0, 6.0, 60.0, pulse.hexa(0x000000, 0.6))
+            p.spin(u * 9.0 + fall * 4.0)
+            p.dot(0.0, 0.0, 60.0, p.theme.accent)
+            for i in 0..26u64 {
+                let q = i.to_f32() / 26.0 * pulse.TAU
+                p.seg(pulse.cos(q) * 52.0, pulse.sin(q) * 52.0, pulse.cos(q) * 58.0, pulse.sin(q) * 58.0, 3.0, pulse.hex(0x8e1322))
+            }
+            p.box(-26.0, -5.0, 52.0, 10.0, 5.0, white)
+            p.restore()
+        }
+        if hit { .Fired } else { .Idle }
+    }
+}

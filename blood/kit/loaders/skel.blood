@@ -1,0 +1,52 @@
+namespace pulse.loaders
+
+/// Scanning skeleton: content appears under the beam. Set `done` to true and it stays.
+pub struct Skel {
+    pub title: str = "Red planet"
+    pub first: str = "Four days across a silent desert,"
+    pub second: str = "with one very long sunset."
+    pub label: str = "Explore"
+    pub done: bool = false
+}
+
+impl pulse.Piece for Skel {
+    fn frame(mut s: Skel, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let w = pulse.min(480.0, f.w - 60.0)
+        let x = f.cx - w * 0.5
+        let y = f.cy - 62.0
+        let all = s.done || f.still
+        let beam = if all { x + w + 40.0 } else { x - 30.0 + pulse.wrap(f.t * 0.36, 1.25) * (w + 60.0) }
+        let hit = false
+        if beam < x + w {
+            let bone = pulse.fade(pulse.hex(0x2a2430), 0.8 + pulse.sin(f.t * 4.0) * 0.15)
+            p.save()
+            p.clip_box(beam, 0.0, f.w - beam, f.h, 0.0)
+            p.box(x, y, 110.0, 124.0, 20.0, bone)
+            p.box(x + 130.0, y, w - 200.0, 26.0, 8.0, bone)
+            p.box(x + 130.0, y + 44.0, w - 150.0, 14.0, 7.0, bone)
+            p.box(x + 130.0, y + 68.0, w - 180.0, 14.0, 7.0, bone)
+            p.box(x + 130.0, y + 98.0, 96.0, 26.0, 8.0, bone)
+            p.restore()
+        }
+        if beam > x {
+            p.save()
+            p.clip_box(0.0, 0.0, beam, f.h, 0.0)
+            p.box_paint(x, y, 110.0, 124.0, 20.0, pulse.linear(x, y, x + 110.0, y + 124.0, pulse.ramp3(pulse.hex(0xff8a5c), 0.5, p.theme.accent, pulse.hex(0x5b0f2e))))
+            p.dot(x + 74.0, y + 44.0, 22.0, pulse.hex(0xffd9a0))
+            p.bold(s.title, x + 130.0, y + 13.0, 25.0, .Left, p.theme.text)
+            p.say(s.first, x + 130.0, y + 51.0, 15.0, .Left, pulse.hex(0xc9c1cd))
+            p.say(s.second, x + 130.0, y + 74.0, 15.0, .Left, pulse.hex(0xc9c1cd))
+            let bw = p.width(s.label, 14.0, .Semibold) + 44.0
+            p.box(x + 130.0, y + 96.0, bw, 30.0, 11.0, p.theme.accent)
+            p.tx(s.label, x + 130.0 + bw * 0.5, y + 111.0, 14.0, p.theme.text)
+            hit = f.click && (f.key != .None || f.within(x + 130.0, y + 90.0, bw, 42.0)) && beam > x + 130.0 + bw
+            p.restore()
+        }
+        if !all && beam < x + w + 40.0 {
+            p.box_paint(beam - 80.0, y - 20.0, 80.0, 164.0, 0.0, pulse.across(beam - 80.0, beam, pulse.fade(p.theme.bright, 0.0), pulse.fade(p.theme.bright, 0.3)))
+            p.haze(beam, y + 62.0, 22.0, 96.0, pulse.fade(p.theme.bright, 0.6))
+            p.box(beam - 1.5, y - 26.0, 3.0, 176.0, 1.5, pulse.hex(0xffffff))
+        }
+        if hit { .Fired } else { .Idle }
+    }
+}

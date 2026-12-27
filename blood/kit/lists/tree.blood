@@ -1,0 +1,72 @@
+namespace pulse.lists
+
+pub struct Folder { pub name: str, pub files: [str; 2], pub open: bool = false }
+
+/// Living file tree: open a folder and watch it grow.
+pub struct Tree {
+    pub items: [pulse.lists.Folder; 2] = [
+        pulse.lists.Folder { name: "design", files: ["tokens", "springs"], open: true }
+        pulse.lists.Folder { name: "source", files: ["button", "engine"] }
+    ]
+    at: u64 = 0
+    u: [pulse.Spring; 2] = [pulse.Spring {}; 2]
+}
+
+impl pulse.Piece for Tree {
+    fn frame(mut s: Tree, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let x = f.cx - 118.0
+        let top = f.cy - 100.0
+        let hit: u64 = 2
+        if f.key == .Up { s.at = 0 }
+        if f.key == .Down { s.at = 1 }
+        if f.click && f.key != .None { hit = s.at }
+        if f.key == .Right && !s.items[s.at].open { hit = s.at }
+        if f.key == .Left && s.items[s.at].open { hit = s.at }
+        for i in 0..2u64 { if f.key == .None && f.tapped(x - 8.0, top - 2.0 + i.to_f32() * 100.0, 250.0, 44.0) { hit = i } }
+        if hit < 2 {
+            s.at = hit
+            s.items[hit].open = !s.items[hit].open
+        } else if f.cue { s.items[f.beat % 2].open = !s.items[f.beat % 2].open }
+        for i in 0..2u64 {
+            let y = top + 20.0 + i.to_f32() * 100.0
+            let u = s.u[i].go(f, if s.items[i].open { 1.0 } else { 0.0 }, 60.0, 9.0)
+            let c = if i == 0 { p.theme.bright } else { pulse.hex(0xc86bff) }
+            for j in 0..2u64 {
+                let n = j.to_f32()
+                let q = pulse.unit(u * 1.5 - n * 0.35)
+                if q <= 0.0 { continue }
+                let ex = x + 54.0 + pulse.sin(f.t * 1.5 + n + i.to_f32()) * 2.0
+                let ey = y + 30.0 + n * 28.0
+                p.start()
+                for k in 0..21u64 {
+                    let v = pulse.min(q, k.to_f32() / 20.0)
+                    p.line_to(x + 14.0 + v * v * (ex - x - 14.0), y + 8.0 + (1.0 - pulse.pow(1.0 - v, 2.2)) * (ey - y - 8.0))
+                    if v >= q { break }
+                }
+                p.stroke_with(3.0 - n * 0.5, c)
+                let g = pulse.unit((q - 0.8) * 5.0)
+                if g <= 0.0 { continue }
+                p.save()
+                p.shift(ex + 9.0, ey)
+                p.spin(pulse.sin(f.t * 2.0 + n) * 0.2)
+                p.oval(0.0, 0.0, 10.0 * g, 6.0 * g, 0.3, c)
+                p.restore()
+                p.say(s.items[i].files[j], ex + 28.0, ey, 15.0, .Left, pulse.hexa(0xe6dbe0, g))
+            }
+            let v = pulse.unit(u)
+            p.save()
+            p.shift(x + 14.0, y)
+            p.box(-13.0, -9.0, 27.0, 20.0, 5.0, c)
+            p.box(-13.0, -13.0, 13.0, 8.0, 3.0, c)
+            // The front of the folder leans out as it opens.
+            p.shift(5.0 * v, 3.0 * v)
+            p.skew(-0.45 * v, 0.0)
+            p.zoom(1.0, 1.0 - v * 0.25)
+            p.box(-13.0, -5.0, 27.0, 16.0, 4.0, pulse.hex(0xffffff))
+            p.restore()
+            p.bold(s.items[i].name, x + 42.0, y, 17.0, .Left, p.theme.text)
+            if f.focus && s.at == i { p.box_line(x - 8.0, y - 20.0, 250.0, 40.0, 12.0, 2.0, p.theme.glow) }
+        }
+        if hit < 2 { pulse.Out.Pick { ix: hit } } else { .Idle }
+    }
+}

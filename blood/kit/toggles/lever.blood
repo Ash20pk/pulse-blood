@@ -1,0 +1,34 @@
+namespace pulse.toggles
+
+/// Breaker: throw it and the lamp wakes.
+pub struct Lever { pub on: bool = true, u: pulse.Spring = pulse.Spring {}, sparks: pulse.Burst = pulse.Burst {} }
+
+impl pulse.Piece for Lever {
+    fn frame(mut s: Lever, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let x = f.cx - 60.0
+        let y = f.cy + 34.0
+        let hit = f.click && f.hit(250.0, 170.0)
+        if hit || (f.cue && f.beat % 3 == 0) {
+            s.on = !s.on
+            s.sparks.boom(f, x + 34.0, y - 10.0, 26, 260.0, 60.0)
+        }
+        let u = s.u.go(f, if s.on { 1.0 } else { 0.0 }, 240.0, 11.0)
+        p.box(x - 46.0, y - 12.0, 92.0, 34.0, 12.0, pulse.hex(0x2f2735))
+        p.save()
+        p.shift(x, y)
+        p.spin(u * 1.9 - 0.95)
+        p.box(-5.0, -78.0, 10.0, 80.0, 5.0, pulse.hex(0xd9ccd2))
+        p.dot(0.0, -80.0, 15.0, if s.on { p.theme.accent } else { pulse.hex(0x6b5f72) })
+        p.restore()
+        let bx = f.cx + 72.0
+        let flicker: f32 = if !f.still && pulse.wrap(f.t * 9.0, 7.0) < 0.3 { 0.55 } else { 1.0 }
+        let lit: f32 = if s.on { flicker * pulse.unit(u) } else { 0.0 }
+        if lit > 0.0 { p.glow(bx, f.cy - 16.0, 95.0, pulse.hexa(0xffbe6e, 0.7 * lit)) }
+        p.dot(bx, f.cy - 20.0, 31.0, pulse.mix(pulse.hex(0x2a2430), pulse.hex(0xffdfa6), lit))
+        p.ring(bx, f.cy - 20.0, 31.0, 2.0, if lit > 0.0 { pulse.hex(0xfff6e2) } else { pulse.hex(0x6b5f72) })
+        p.poly_line([pulse.pt(bx - 11.0, f.cy + 4.0), pulse.pt(bx - 7.0, f.cy - 20.0), pulse.pt(bx, f.cy - 10.0), pulse.pt(bx + 7.0, f.cy - 20.0), pulse.pt(bx + 11.0, f.cy + 4.0)], 2.4, if lit > 0.0 { p.theme.accent } else { pulse.hex(0x6b5f72) })
+        p.box(bx - 13.0, f.cy + 12.0, 26.0, 20.0, 5.0, pulse.hex(0x8a7d90))
+        s.sparks.paint(mut p, f, 600.0, pulse.hex(0xffc46b))
+        if hit { pulse.Out.On { on: s.on } } else { .Idle }
+    }
+}

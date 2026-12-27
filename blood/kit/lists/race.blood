@@ -1,0 +1,44 @@
+namespace pulse.lists
+
+const LANES: [u32; 5] = [0xcf1b2b, 0x7a2bd0, 0xa3441a, 0x2f62c4, 0x8a2a6d]
+
+/// Leaderboard race: they overtake live. Click for the next round.
+pub struct Race {
+    pub names: [str; 5] = ["Mira", "Kofi", "Jun", "Sana", "Ari"]
+    /// 0..100 each.
+    pub scores: [f32; 5] = [62.0, 48.0, 71.0, 35.0, 54.0]
+    y: [pulse.Spring; 5] = [pulse.Spring {}; 5]
+    v: [pulse.Spring; 5] = [pulse.Spring {}; 5]
+    dice: pulse.Dice = pulse.Dice.new(55)
+}
+
+impl pulse.Piece for Race {
+    fn frame(mut s: Race, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(300.0, 210.0)
+        if hit || f.cue {
+            let most: f32 = 0.0
+            for i in 0..5u64 {
+                s.scores[i] = pulse.clamp(s.scores[i] + s.dice.span(-16.0, 22.0), 14.0, 100.0)
+                most = pulse.max(most, s.scores[i])
+            }
+            // At the end of the track everyone drops back together.
+            if most >= 100.0 { for i in 0..5u64 { s.scores[i] *= 0.72 } }
+        }
+        let x = f.cx - 142.0
+        for i in 0..5u64 {
+            let rank: u64 = 0
+            for j in 0..5u64 { if s.scores[j] > s.scores[i] || (j < i && s.scores[j] == s.scores[i]) { rank += 1 } }
+            let y = f.cy - 82.0 + s.y[i].go(f, rank.to_f32() * 41.0, 70.0, 11.0)
+            let w = 78.0 + pulse.max(0.0, s.v[i].go(f, pulse.clamp(s.scores[i], 0.0, 100.0), 30.0, 9.0)) * 1.8
+            p.box(x, y - 16.0, w, 32.0, 16.0, pulse.hex(LANES[i]))
+            for k in 0..4u64 {
+                let a = pulse.wrap(f.t * 1.5 + k.to_f32() * 0.27, 1.0) * (w - 40.0)
+                p.seg(x + a + 10.0, y - 9.0 + k.to_f32() * 6.0, x + a + 26.0, y - 9.0 + k.to_f32() * 6.0, 1.6, pulse.hexa(0xffffff, 0.2))
+            }
+            p.bold(s.names[i], x + 16.0, y, 15.0, .Left, p.theme.text)
+            p.dot(x + w - 16.0, y, 12.0, pulse.hex(0xffffff))
+            p.tx("${rank + 1}", x + w - 16.0, y, 14.0, pulse.hex(0x100e12))
+        }
+        if hit { .Fired } else { .Idle }
+    }
+}

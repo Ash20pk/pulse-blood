@@ -1,0 +1,39 @@
+namespace pulse.buttons
+
+/// Play and pause: one shape folds into the other, and the rings follow the music.
+pub struct Playb {
+    pub playing: bool = true
+    u: pulse.Spring = pulse.Spring {}
+    age: f32 = 99.0
+}
+
+impl pulse.Piece for Playb {
+    fn frame(mut s: Playb, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let hit = f.click && pulse.hypot(f.x - f.cx, f.y - f.cy) < 58.0
+        if hit || (f.cue && f.beat % 2 == 1) {
+            s.playing = !s.playing
+            s.age = 0.0
+        }
+        let u = s.u.go(f, if s.playing { 0.0 } else { 1.0 }, 150.0, 13.0)
+        if s.playing {
+            for i in 0..3u64 {
+                let q = i.to_f32()
+                p.start()
+                for j in 0..70u64 {
+                    let a = j.to_f32() / 70.0 * pulse.TAU
+                    let r = 60.0 + q * 11.0 + pulse.sin(a * 7.0 + f.t * 6.0 + q) * 4.0
+                    p.line_to(f.cx + pulse.cos(a) * r, f.cy + pulse.sin(a) * r)
+                }
+                p.close()
+                p.stroke_with(2.0, pulse.fade(p.theme.bright, 0.55 - q * 0.16))
+            }
+        }
+        p.dot(f.cx, f.cy, 52.0 + (if f.still { 0.0 } else { pulse.thud(s.age, 6.0, 24.0) * 7.0 }), p.theme.accent)
+        // Bars at u 0, the two halves of a triangle at u 1.
+        let c = pulse.hex(0xffffff)
+        p.poly([pulse.pt(f.cx + pulse.lerp(-16.0, -14.0, u), f.cy - pulse.lerp(18.0, 22.0, u)), pulse.pt(f.cx + pulse.lerp(-5.0, 5.0, u), f.cy - pulse.lerp(18.0, 11.0, u)), pulse.pt(f.cx + pulse.lerp(-5.0, 5.0, u), f.cy + pulse.lerp(18.0, 11.0, u)), pulse.pt(f.cx + pulse.lerp(-16.0, -14.0, u), f.cy + pulse.lerp(18.0, 22.0, u))], c)
+        p.poly([pulse.pt(f.cx + pulse.lerp(5.0, 4.5, u), f.cy - pulse.lerp(18.0, 11.3, u)), pulse.pt(f.cx + pulse.lerp(16.0, 24.0, u), f.cy - pulse.lerp(18.0, 0.1, u)), pulse.pt(f.cx + pulse.lerp(16.0, 24.0, u), f.cy + pulse.lerp(18.0, 0.1, u)), pulse.pt(f.cx + pulse.lerp(5.0, 4.5, u), f.cy + pulse.lerp(18.0, 11.3, u))], c)
+        if hit { pulse.Out.On { on: s.playing } } else { .Idle }
+    }
+}

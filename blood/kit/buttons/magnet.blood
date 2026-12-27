@@ -1,0 +1,42 @@
+namespace pulse.buttons
+
+/// Magnet: a field of filings turns to the pointer, and the button leans after it.
+pub struct Magnet {
+    pub label: str = "Come closer"
+    /// At least this wide; a longer label makes it wider.
+    pub w: f32 = 170.0
+    pub h: f32 = 60.0
+    dx: pulse.Spring = pulse.Spring {}
+    dy: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Magnet {
+    fn frame(mut s: Magnet, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let w = pulse.max(s.w, p.width(s.label, 16.0, .Semibold) + 64.0)
+        let e = f.eye()
+        let j: f32 = 18.0
+        while j < f.h - 44.0 {
+            let i: f32 = 18.0
+            while i < f.w {
+                let d = pulse.hypot(e.x - i, e.y - j)
+                let a = pulse.atan2(e.y - j, e.x - i)
+                let k = pulse.exp(0.0 - d * d / 9000.0)
+                let l = 4.0 + k * 7.0
+                let c = pulse.cos(a) * l
+                let q = pulse.sin(a) * l
+                p.seg(i - c, j - q, i + c, j + q, 1.6 + k, pulse.mix(pulse.hex(0x3d3443), pulse.hex(0xff5262), k * 1.3))
+                i += 24.0
+            }
+            j += 24.0
+        }
+        let x = s.dx.go(f, (e.x - f.cx) * 0.34, 150.0, 9.0)
+        let y = s.dy.go(f, (e.y - f.cy) * 0.34, 150.0, 9.0)
+        p.save()
+        p.shift(x, y)
+        p.about(f.cx, f.cy, x * 0.0014, 1.0)
+        p.box(f.cx - w * 0.5, f.cy - s.h * 0.5, w, s.h, 22.0, p.theme.accent)
+        p.tx(s.label, f.cx, f.cy, 16.0, p.theme.text)
+        p.restore()
+        if f.click && pulse.abs(f.x - f.cx - x) < w * 0.5 && pulse.abs(f.y - f.cy - y) < s.h * 0.5 { .Fired } else { .Idle }
+    }
+}

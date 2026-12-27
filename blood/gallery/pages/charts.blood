@@ -1,0 +1,49 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Charts {
+    terra_: pulse.charts.Terra = pulse.charts.Terra {}
+    donut_: pulse.charts.Donut = pulse.charts.Donut {}
+    orb_: pulse.charts.Orb = pulse.charts.Orb {}
+    candle_: pulse.charts.Candle = pulse.charts.Candle {}
+    slosh_: pulse.charts.Slosh = pulse.charts.Slosh {}
+    globe_: pulse.charts.Globe = pulse.charts.Globe {}
+    radarc_: pulse.charts.Radarc = pulse.charts.Radarc {}
+    rope_: pulse.charts.Rope = pulse.charts.Rope {}
+    heat_: pulse.charts.Heat = pulse.charts.Heat {}
+    bubblec_: pulse.charts.Bubblec = pulse.charts.Bubblec {}
+    gauge_: pulse.charts.Gauge = pulse.charts.Gauge {}
+}
+
+pub fn Charts.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        wide("Data terrain", "Your pointer raises the ground")
+        cell("Breathing donut", "Slices step forward")
+        cell("Liquid gauge", "Click to refill")
+        wide("Live candles", "Prices arrive while you watch")
+        wide("Liquid bars", "Swipe across to make them slosh")
+        cell("Signal globe", "Drag to spin it")
+        cell("Skill web", "The shape has skin, not lines")
+        wide("Elastic chart", "Pull the line, let it ring")
+        wide("Heat calendar", "Warm a year with your hand")
+        cell("Bubble pack", "Shove them around")
+        cell("Needle gauge", "Click for a new reading")
+    ]
+}
+
+pub fn Charts.paint(mut s: pulse.gallery.Charts, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.terra_.frame(mut p, f)
+        1 => s.donut_.frame(mut p, f)
+        2 => s.orb_.frame(mut p, f)
+        3 => s.candle_.frame(mut p, f)
+        4 => s.slosh_.frame(mut p, f)
+        5 => s.globe_.frame(mut p, f)
+        6 => s.radarc_.frame(mut p, f)
+        7 => s.rope_.frame(mut p, f)
+        8 => s.heat_.frame(mut p, f)
+        9 => s.bubblec_.frame(mut p, f)
+        10 => s.gauge_.frame(mut p, f)
+        _ => .Idle
+    }
+}

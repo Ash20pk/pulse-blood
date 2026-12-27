@@ -1,0 +1,42 @@
+namespace pulse.content
+
+const RISERS: [u32; 5] = [0x7d1420, 0xa01a29, 0xcf1b2b, 0xff4f5e, 0xff8a5c]
+
+/// Growing steps: each step builds on the last. Click for the next.
+pub struct Steps2 {
+    pub items: [str; 5] = ["Idea", "Sketch", "Build", "Test", "Launch"]
+    /// How many are done, 0..5.
+    pub at: u64 = 2
+    u: [pulse.Spring; 5] = [pulse.Spring {}; 5]
+    x: pulse.Spring = pulse.Spring {}
+    y: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Steps2 {
+    fn frame(mut s: Steps2, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click
+        let was = s.at
+        if hit || f.key == .Right || f.key == .Up || f.cue { s.at = (s.at + 1) % 6 }
+        if (f.key == .Left || f.key == .Down) && s.at > 0 { s.at -= 1 }
+        let w = pulse.min(110.0, (f.w - 60.0) / 5.0)
+        let low = f.h - 54.0
+        for i in 0..5u64 {
+            let n = i.to_f32()
+            let u = s.u[i].go(f, if i < s.at { 1.0 } else { 0.0 }, 120.0, 10.0)
+            let h = 14.0 + u * (34.0 + n * 28.0)
+            let x = f.cx + (n - 2.5) * w
+            let seen = pulse.unit(u)
+            p.box(x + 4.0, low - h, w - 8.0, h, 14.0, pulse.mix(pulse.hex(0x2a2130), pulse.hex(RISERS[i]), seen))
+            if seen > 0.02 { p.tx(s.items[i], x + w * 0.5, low - h * 0.5 - 1.0, 16.0, pulse.fade(if i == 4 { pulse.hex(0x1c0508) } else { p.theme.text }, seen)) }
+        }
+        let step: f32 = if s.at == 0 { 1.0 } else { s.at.to_f32() }
+        let top: f32 = if s.at == 0 { 14.0 } else { 48.0 + (step - 1.0) * 28.0 }
+        let x = s.x.go(f, f.cx + (step - 3.0) * w, 90.0, 12.0)
+        // It hops: the faster it moves across, the higher it is.
+        let y = s.y.go(f, low - top - 17.0, 130.0, 11.0) - pulse.min(1.0, pulse.abs(s.x.v) / 260.0) * 20.0
+        p.dot(x, y, 15.0, pulse.hex(0xffffff))
+        p.dot(x - 5.0, y - 2.0, 2.4, pulse.hex(0x100e12))
+        p.dot(x + 5.0, y - 2.0, 2.4, pulse.hex(0x100e12))
+        if s.at != was && !f.demo() { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

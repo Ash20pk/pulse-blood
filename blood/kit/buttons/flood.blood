@@ -1,0 +1,43 @@
+namespace pulse.buttons
+
+/// Flood: liquid pours in from wherever the pointer entered.
+pub struct Flood {
+    pub label: str = "Get started"
+    /// At least this wide; a longer label makes it wider.
+    pub w: f32 = 210.0
+    pub h: f32 = 66.0
+    on: bool = false
+    from: pulse.Pt = pulse.Pt { x: 0.0, y: 0.0 }
+    fill: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Flood {
+    fn frame(mut s: Flood, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let w = pulse.max(s.w, p.width(s.label, 16.0, .Semibold) + 64.0)
+        let on = f.hit(w, s.h) || f.focus || (f.demo() && !f.over && pulse.sin(f.t * 1.1) > 0.0)
+        if on != s.on {
+            s.from = if f.over { pulse.pt(f.x, f.y) } else { pulse.pt(f.cx - 80.0, f.cy + 24.0) }
+            s.on = on
+        }
+        let r = pulse.max(0.0, s.fill.go(f, if on { w * 1.15 } else { 0.0 }, 34.0, 10.0))
+        let x = f.cx - w * 0.5
+        let y = f.cy - s.h * 0.5
+        p.box(x, y, w, s.h, 22.0, pulse.hex(0x2a2130))
+        p.save()
+        p.clip_box(x, y, w, s.h, 22.0)
+        if r > 0.5 {
+            p.start()
+            for i in 0..60u64 {
+                let a = i.to_f32() / 60.0 * pulse.TAU
+                let q = r + pulse.sin(a * 6.0 + f.t * 5.0) * pulse.min(r * 0.09, 10.0)
+                p.line_to(s.from.x + pulse.cos(a) * q, s.from.y + pulse.sin(a) * q)
+            }
+            p.close()
+            p.fill_with(p.theme.accent)
+            p.stroke_with(3.0, p.theme.glow)
+        }
+        p.restore()
+        p.tx(s.label, f.cx, f.cy, 16.0, p.theme.text)
+        if f.click && f.hit(w, s.h) { .Fired } else { .Idle }
+    }
+}

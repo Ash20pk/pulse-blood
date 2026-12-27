@@ -1,0 +1,33 @@
+namespace pulse.text
+
+/// Filling headline: words with a tide inside, level with your pointer.
+pub struct Fillt { pub text: str = "High tide", y: pulse.Spring = pulse.Spring {}, tilt: pulse.Spring = pulse.Spring {} }
+
+impl pulse.Piece for Fillt {
+    fn frame(mut s: Fillt, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let size = pulse.min(118.0, f.w * 0.18)
+        let base = f.cy + size * 0.355
+        p.type_at(s.text, f.cx, base, size, .Semibold, .Center, .Solid(pulse.hex(0x2f2737)))
+        let y = s.y.go(f, if f.over { f.y } else { f.cy + pulse.sin(f.t * 0.8) * 34.0 }, 30.0, 7.0)
+        let tilt = s.tilt.go(f, if f.over { (f.x - f.cx) * 0.06 } else { 0.0 }, 30.0, 5.0)
+        let half = p.run(s.text, size, .Semibold) * 0.5 + 8.0
+        let low = base + size * 0.3
+        p.save()
+        p.clip_text(s.text, f.cx, base, size, .Semibold, .Center)
+        let n = (half / 6.0).to_u64() + 1
+        for pass in 0..2u64 {
+            let up: f32 = if pass == 0 { 8.0 } else { 0.0 }
+            let phase: f32 = if pass == 0 { 1.7 } else { 0.0 }
+            let c = if pass == 0 { pulse.hex(0x8e1322) } else { p.theme.bright }
+            let was: f32 = 0.0
+            for i in 0..n + 1 {
+                let x = f.cx - half + i.to_f32() * 12.0
+                let at = pulse.min(low, y - up + pulse.sin(x * 0.022 + f.t * 2.6 + phase) * 9.0 + (x / f.w - 0.5) * tilt)
+                if i > 0 { p.slab(x - 12.0, x, was, at, low, low, c) }
+                was = at
+            }
+        }
+        p.restore()
+        .Idle
+    }
+}

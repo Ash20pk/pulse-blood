@@ -1,0 +1,21 @@
+namespace pulse.loaders
+
+/// Merging drops: they meet, melt and part.
+pub struct Metab { pub speed: f32 = 1.0 }
+
+impl pulse.Piece for Metab {
+    fn frame(mut s: Metab, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let t = f.t * s.speed
+        let r = 62.0 + pulse.sin(t * 1.6) * 24.0
+        let all: [pulse.Blob; 7] = [pulse.ball(f.cx, f.cy, 19.0); 7]
+        for i in 0..6u64 {
+            let a = i.to_f32() / 6.0 * pulse.TAU + t * 1.7
+            let far = if i % 2 == 1 { r } else { 90.0 - r * 0.7 }
+            all[i] = pulse.ball(f.cx + pulse.cos(a) * far, f.cy + pulse.sin(a) * far, 15.0)
+        }
+        p.goo(all, 30.0, .Solid(p.theme.accent))
+        p.dot(f.cx, f.cy, 18.0, p.theme.bright)
+        for i in 0..6u64 { p.dot(all[i].x - 4.0, all[i].y - 5.0, 3.4, pulse.hex(0xffb3ba)) }
+        .Idle
+    }
+}

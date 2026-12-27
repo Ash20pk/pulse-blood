@@ -1,0 +1,50 @@
+{
+  "name": "pulse-blood",
+  "version": "0.1.0",
+  "description": "Animated interface pieces written in Blood, as React components.",
+  "keywords": [
+    "react",
+    "ui",
+    "components",
+    "animation",
+    "blood",
+    "webassembly",
+    "webgl",
+    "vessel",
+    "buttons"
+  ],
+  "license": "MIT",
+  "author": "Aswin Kumar",
+  "homepage": "https://github.com/Ash20pk/pulse-blood#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ash20pk/pulse-blood.git",
+    "directory": "web/react"
+  },
+  "bugs": "https://github.com/Ash20pk/pulse-blood/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./react": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "scripts": {
+    "build": "node pack.mjs",
+    "check": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  }
+}

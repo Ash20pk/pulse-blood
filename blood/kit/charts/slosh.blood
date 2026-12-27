@@ -1,0 +1,50 @@
+namespace pulse.charts
+
+/// Liquid bars: swipe across to make them slosh. Up to twelve.
+pub struct Slosh {
+    pub title: str = "Revenue by month, sample"
+    /// The button that makes up new numbers. Leave it empty for no button.
+    pub label: str = "New data"
+    /// 0..1 each.
+    pub bars: Vec<f32> = [0.42, 0.66, 0.5, 0.82, 0.6, 0.93, 0.72, 0.55, 0.8]
+    /// The one to pick out.
+    pub best: u64 = 5
+    tilt: f32 = 0.0
+    last: f32 = -1.0
+    lean: pulse.Spring = pulse.Spring {}
+    level: [pulse.Spring; 12] = [pulse.Spring {}; 12]
+    dice: pulse.Dice = pulse.Dice.new(8)
+}
+
+impl pulse.Piece for Slosh {
+    fn frame(mut s: Slosh, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = if s.bars.len() > 12 { 12 } else { s.bars.len() }
+        if n == 0 { return .Idle }
+        let bw = p.width(s.label, 15.0, .Semibold) + 36.0
+        let bx = f.w - 18.0 - bw
+        let button = !s.label.is_empty()
+        let over = button && f.key == .None && f.within(bx, 18.0, bw, 46.0)
+        let hit = button && f.click && (over || f.key != .None)
+        if hit || (f.cue && f.beat % 3 == 0) { for i in 0..n { s.bars[i] = s.dice.span(0.2, 0.98) } }
+        if f.over {
+            if s.last >= 0.0 { s.tilt = pulse.clamp(s.tilt + (f.x - s.last) * 0.9, -40.0, 40.0) }
+            s.last = f.x
+        } else { s.last = -1.0 }
+        s.tilt *= 1.0 - pulse.min(1.0, f.dt * 9.0)
+        let lean = s.lean.go(f, if f.still { 0.0 } else { s.tilt + (if f.over { 0.0 } else { pulse.sin(f.t * 1.6) * 5.0 }) }, 60.0, 3.0)
+        let w = (f.w - 48.0 - 12.0 * (n - 1).to_f32()) / n.to_f32()
+        let h = f.h - 126.0
+        for i in 0..n {
+            let q = i.to_f32()
+            let u = s.level[i].go(f, pulse.unit(s.bars[i]), 40.0 - q * 2.0, 5.0)
+            let x = 24.0 + q * (w + 12.0)
+            p.box(x, 74.0, w, h, 13.0, pulse.hex(0x1e1922))
+            p.liquid(f, x, 74.0, w, h, 13.0, u, 2.0 + pulse.min(6.0, pulse.abs(s.level[i].v) * 5.0), lean, if i == s.best { p.theme.bright } else { pulse.mix(p.theme.accent, pulse.hex(0x000000), 0.135) })
+        }
+        p.bold(s.title, 24.0, 40.0, 15.0, .Left, p.theme.text)
+        if !button { return .Idle }
+        p.box(bx, 18.0, bw, 46.0, 16.0, if over { pulse.hex(0x3a3240) } else { pulse.hex(0x2a2430) })
+        p.tx(s.label, bx + bw * 0.5, 41.0, 15.0, p.theme.text)
+        if hit { .Fired } else { .Idle }
+    }
+}

@@ -1,0 +1,46 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Content {
+    liqacc_: pulse.content.Liqacc = pulse.content.Liqacc {}
+    fold_: pulse.content.Fold = pulse.content.Fold {}
+    codeb_: pulse.content.Codeb = pulse.content.Codeb {}
+    more_: pulse.content.More = pulse.content.More {}
+    harp_: pulse.content.Harp = pulse.content.Harp {}
+    keys_: pulse.content.Keys = pulse.content.Keys {}
+    empty_: pulse.content.Empty = pulse.content.Empty {}
+    steps2_: pulse.content.Steps2 = pulse.content.Steps2 {}
+    tabsc_: pulse.content.Tabsc = pulse.content.Tabsc {}
+    note2_: pulse.content.Note2 = pulse.content.Note2 {}
+}
+
+pub fn Content.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        cell("Liquid accordion", "They squeeze apart")
+        cell("Paper accordion", "It folds like a letter")
+        wide("Living code", "It types itself, then lights the line that matters")
+        cell("Dissolving read more", "It forms from dust")
+        cell("Plucked dividers", "Run through them")
+        cell("Shortcut keys", "They really travel")
+        cell("Empty state", "The box is lonely. Tap it")
+        wide("Growing steps", "Each step builds on the last")
+        cell("Sliding panels", "Tabs pull content")
+        cell("Peeling note", "Click to stick it down")
+    ]
+}
+
+pub fn Content.paint(mut s: pulse.gallery.Content, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.liqacc_.frame(mut p, f)
+        1 => s.fold_.frame(mut p, f)
+        2 => s.codeb_.frame(mut p, f)
+        3 => s.more_.frame(mut p, f)
+        4 => s.harp_.frame(mut p, f)
+        5 => s.keys_.frame(mut p, f)
+        6 => s.empty_.frame(mut p, f)
+        7 => s.steps2_.frame(mut p, f)
+        8 => s.tabsc_.frame(mut p, f)
+        9 => s.note2_.frame(mut p, f)
+        _ => .Idle
+    }
+}

@@ -1,0 +1,42 @@
+namespace pulse.avatars
+
+const TONGUES: [(f32, u32, f32); 3] = [(1.0, 0xcf1b2b, 0.0), (0.72, 0xff7a3c, 1.4), (0.45, 0xffd98a, 2.6)]
+
+/// Streak flame: tap to keep it alive.
+pub struct Flame {
+    pub days: u64 = 12
+    k: pulse.Spring = pulse.Spring.at(1.0)
+    lean: pulse.Spring = pulse.Spring {}
+    bits: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Flame {
+    fn frame(mut s: Flame, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(140.0, 190.0)
+        if hit || (f.cue && f.beat % 3 == 2) {
+            s.days += 1
+            s.k = pulse.Spring.at(1.6)
+            s.bits.boom(f, f.cx, f.cy + 13.0, 22, 190.0, 170.0)
+        }
+        let k = pulse.max(0.05, s.k.go(f, 1.0, 60.0, 6.0))
+        let lean = s.lean.go(f, if f.over && f.key == .None { pulse.clamp((f.cx - f.x) * 0.1, -16.0, 16.0) } else { 0.0 }, 40.0, 6.0)
+        p.glow(f.cx, f.cy + 10.0, 120.0, pulse.hexa(0xff5a28, 0.32))
+        let low = f.cy + 74.0
+        for i in 0..3u64 {
+            let (size, c, phase) = TONGUES[i]
+            let n = size * (0.8 + 0.2 * k)
+            let h = 128.0 * n * (1.0 + 0.05 * pulse.sin(f.t * 9.0 + phase)) * pulse.sqrt(k)
+            let w = 46.0 * n
+            let tip = lean + pulse.sin(f.t * 6.0 + phase) * 8.0 * n
+            p.start()
+            p.move_to(f.cx, low)
+            p.cubic_to(f.cx - w * 1.5, low - 4.0, f.cx - w * 1.2 + pulse.sin(f.t * 7.0 + phase) * 5.0, low - h * 0.55, f.cx + tip, low - h)
+            p.cubic_to(f.cx + w * 0.4 + tip, low - h * 0.68, f.cx + w * 1.6 + pulse.sin(f.t * 8.0 + phase) * 5.0, low - h * 0.35, f.cx, low)
+            p.close()
+            p.fill_with(pulse.hex(c))
+        }
+        p.tx("${s.days}", f.cx, f.cy + 47.0, 26.0, pulse.hex(0x3c0b10))
+        s.bits.paint(mut p, f, -120.0, pulse.hex(0xffb36b))
+        if hit { .Fired } else { .Idle }
+    }
+}

@@ -1,0 +1,44 @@
+namespace pulse.cards
+
+/// Flip card: it swings right over on a spring, coming toward you as it turns.
+pub struct Flip {
+    pub title: str = "Blood pass"
+    pub number: str = "0000 0000 0000"
+    pub back: str = "Flip me back"
+    pub turned: bool = false
+    r: pulse.Spring = pulse.Spring {}
+    a: pulse.Spring = pulse.Spring {}
+    b: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Flip {
+    fn frame(mut s: Flip, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(236.0, 150.0)
+        if hit || (f.cue && f.beat % 3 == 2) { s.turned = !s.turned }
+        let mouse = f.over && f.key == .None
+        let r = s.r.go(f, if s.turned { pulse.PI } else { 0.0 }, 52.0, 7.0)
+        let a = s.a.go(f, if mouse { (f.x - f.cx) * 0.00175 } else { pulse.sin(f.t) * 0.105 }, 90.0, 12.0)
+        let b = s.b.go(f, if mouse { (f.cy - f.y) * 0.00227 } else { 0.07 }, 90.0, 12.0)
+        let q = r + a
+        let front = pulse.cos(q) > 0.0
+        let x = f.cx - 118.0
+        let y = f.cy - 75.0
+        p.save()
+        p.tilt(f.cx, f.cy, b, if front { q } else { q - pulse.PI }, 800.0, pulse.sin(pulse.clamp(r, 0.0, pulse.PI)) * 90.0)
+        if front {
+            p.box_paint(x, y, 236.0, 150.0, 20.0, pulse.linear(x + 26.0, y - 12.0, x + 210.0, y + 162.0, pulse.ramp2(p.theme.accent, pulse.hex(0x5b0f2e))))
+            p.save()
+            p.clip_box(x, y, 236.0, 150.0, 20.0)
+            p.glow(x + 200.0, y + 15.0, 110.0, pulse.hex(0xff7a5c))
+            p.restore()
+            p.bold(s.title, x + 18.0, y + 29.0, 17.0, .Left, p.theme.text)
+            p.code(s.number, x + 18.0, y + 120.0, 17.0, .Left, p.theme.text)
+        } else {
+            p.box_paint(x, y, 236.0, 150.0, 20.0, pulse.linear(x + 26.0, y - 12.0, x + 210.0, y + 162.0, pulse.ramp2(pulse.hex(0x2a2430), pulse.hex(0x100e12))))
+            p.box_line(x + 0.5, y + 0.5, 235.0, 149.0, 20.0, 1.0, pulse.hex(0x5a4f5e))
+            p.tx(s.back, f.cx, f.cy, 17.0, p.theme.text)
+        }
+        p.restore()
+        if hit { pulse.Out.On { on: s.turned } } else { .Idle }
+    }
+}

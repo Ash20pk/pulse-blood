@@ -1,0 +1,57 @@
+namespace pulse.sections
+
+pub struct Plan { pub name: str, pub month: u64, pub year: u64 }
+
+/// Pricing that weighs up: flip the switch and the digits roll. Up to three digits a price.
+pub struct Price {
+    pub items: [pulse.sections.Plan; 3] = [
+        pulse.sections.Plan { name: "Solo", month: 12, year: 96 }
+        pulse.sections.Plan { name: "Studio", month: 29, year: 240 }
+        pulse.sections.Plan { name: "Company", month: 79, year: 660 }
+    ]
+    pub sign: str = "$"
+    /// The plan to push forward.
+    pub best: u64 = 1
+    pub yearly: bool = false
+    u: pulse.Spring = pulse.Spring {}
+    lift: [pulse.Spring; 3] = [pulse.Spring {}; 3]
+    d: [pulse.Spring; 9] = [pulse.Spring {}; 9]
+}
+
+impl pulse.Piece for Price {
+    fn frame(mut s: Price, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let w = pulse.min(196.0, (f.w - 40.0) / 3.0)
+        let hit = f.click && (f.key != .None || f.within(f.cx - 92.0, 10.0, 184.0, 44.0)) || f.key == .Left || f.key == .Right
+        let picked: u64 = 3
+        for i in 0..3u64 { if f.key == .None && f.tapped(f.cx + (i.to_f32() - 1.5) * w + 6.0, 56.0, w - 12.0, 160.0) { picked = i } }
+        if hit || (f.cue && f.beat % 2 == 1) { s.yearly = !s.yearly }
+        let u = s.u.go(f, if s.yearly { 1.0 } else { 0.0 }, 170.0, 12.0)
+        for i in 0..3u64 {
+            let best = i == s.best
+            let x = f.cx + (i.to_f32() - 1.0) * w
+            let l = s.lift[i].go(f, if best { 1.0 } else { 0.0 }, 80.0, 10.0)
+            let y = f.cy - 52.0 - l * 8.0 + (if best { pulse.sin(f.t * 1.4 + i.to_f32()) * 3.0 } else { 0.0 })
+            if best { p.glow(x, f.cy + 20.0, 150.0, pulse.fade(p.theme.accent, 0.38)) }
+            p.box(x - w * 0.5 + 6.0, y, w - 12.0, 146.0 + l * 12.0, 22.0, if best { p.theme.accent } else { p.theme.raised })
+            p.tx(s.items[i].name, x, y + 27.0, 17.0, p.theme.text)
+            let v = if s.yearly { s.items[i].year } else { s.items[i].month }
+            let n: u64 = if v >= 100 { 3 } else if v >= 10 { 2 } else { 1 }
+            let left = x - n.to_f32() * 12.0
+            p.say(s.sign, left - 12.0, y + 71.0, 22.0, .Center, p.theme.text)
+            let unit: u64 = if n == 3 { 100 } else if n == 2 { 10 } else { 1 }
+            for j in 0..n {
+                let at = s.d[i * 3 + j].go(f, (v / unit % 10).to_f32(), 70.0 + j.to_f32() * 18.0, 11.0)
+                p.reel(left + j.to_f32() * 24.0 - 1.0, y + 50.0, 26.0, 46.0, at, 38.0, p.theme.text)
+                unit = if unit > 1 { unit / 10 } else { 1 }
+            }
+            p.say(if s.yearly { "per year" } else { "per month" }, x, y + 114.0, 14.0, .Center, if best { p.theme.text } else { pulse.hex(0xc9c0cc) })
+        }
+        p.box(f.cx - 92.0, 12.0, 184.0, 40.0, 20.0, pulse.hex(0x2a2130))
+        p.box(f.cx - 88.0 + u * 90.0, 16.0, 86.0, 32.0, 16.0, pulse.hex(0xffffff))
+        if f.focus { p.box_line(f.cx - 96.0, 8.0, 192.0, 48.0, 24.0, 2.0, p.theme.glow) }
+        let dark = pulse.hex(0x100e12)
+        p.tx("Monthly", f.cx - 45.0, 32.0, 14.0, if u < 0.5 { dark } else { p.theme.text })
+        p.tx("Yearly", f.cx + 45.0, 32.0, 14.0, if u < 0.5 { p.theme.text } else { dark })
+        if hit { pulse.Out.On { on: s.yearly } } else if picked < 3 { pulse.Out.Pick { ix: picked } } else { .Idle }
+    }
+}

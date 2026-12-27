@@ -1,0 +1,55 @@
+namespace pulse.charts
+
+const SIDES: u64 = 6
+const SKINS: [u32; 3] = [0xff5262, 0xc86bff, 0xff9a4a]
+
+/// Skill web: the shape has skin, not lines. Click to compare the next person.
+pub struct Radarc {
+    pub labels: [str; 6] = ["Craft", "Speed", "Care", "Reach", "Depth", "Play"]
+    /// One row for each person, 0..1.
+    pub people: Vec<[f32; 6]> = [[0.9, 0.5, 0.7, 0.85, 0.4, 0.65], [0.45, 0.95, 0.5, 0.4, 0.9, 0.6], [0.7, 0.65, 0.95, 0.5, 0.6, 0.95]]
+    pub at: u64 = 0
+    r: [pulse.Spring; 6] = [pulse.Spring {}; 6]
+}
+
+impl pulse.Piece for Radarc {
+    fn frame(mut s: Radarc, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = s.people.len()
+        if n == 0 { return .Idle }
+        let hit = f.click && f.hit(220.0, 220.0)
+        if hit || f.key == .Right || (f.cue && f.beat % 2 == 1) { s.at = (s.at + 1) % n }
+        if f.key == .Left { s.at = (s.at + n - 1) % n }
+        let c = pulse.hex(SKINS[s.at % 3])
+        for k in 1..4u64 {
+            p.start()
+            for i in 0..SIDES {
+                let a = i.to_f32() * pulse.TAU / 6.0 - pulse.PI * 0.5
+                p.line_to(f.cx + pulse.cos(a) * k.to_f32() * 25.0, f.cy + pulse.sin(a) * k.to_f32() * 25.0)
+            }
+            p.close()
+            p.stroke_with(1.3, pulse.hex(0x3a3142))
+        }
+        let q: [pulse.Pt; 6] = [pulse.pt(0.0, 0.0); 6]
+        for i in 0..SIDES {
+            let v = i.to_f32()
+            let a = v * pulse.TAU / 6.0 - pulse.PI * 0.5
+            let r = (s.r[i].go(f, pulse.unit(s.people[s.at % n][i]), 90.0 + v * 14.0, 7.0) + pulse.sin(f.t * 2.4 + v * 1.9) * 0.025) * 77.0
+            q[i] = pulse.pt(f.cx + pulse.cos(a) * r, f.cy + pulse.sin(a) * r)
+        }
+        p.start()
+        p.move_to((q[5].x + q[0].x) * 0.5, (q[5].y + q[0].y) * 0.5)
+        for i in 0..SIDES {
+            let b = q[(i + 1) % SIDES]
+            p.quad_to(q[i].x + (q[i].x - f.cx) * 0.18, q[i].y + (q[i].y - f.cy) * 0.18, (q[i].x + b.x) * 0.5, (q[i].y + b.y) * 0.5)
+        }
+        p.close()
+        p.fill_with(pulse.fade(c, 0.28))
+        p.stroke_with(3.0, c)
+        for i in 0..SIDES {
+            let a = i.to_f32() * pulse.TAU / 6.0 - pulse.PI * 0.5
+            p.dot(q[i].x, q[i].y, 4.0, pulse.hex(0xffffff))
+            p.say(s.labels[i], f.cx + pulse.cos(a) * 112.0, f.cy + pulse.sin(a) * 91.0, 13.0, .Center, pulse.hex(0xd5ccd8))
+        }
+        if hit || f.key == .Right || f.key == .Left { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

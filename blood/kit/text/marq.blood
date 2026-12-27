@@ -1,0 +1,51 @@
+namespace pulse.text
+
+const DRIFT: f32 = -110.0
+
+/// Speed marquee: push it and it leans into the wind.
+pub struct Marq {
+    pub first: str = "Feel every pixel. "
+    pub second: str = "springs / liquid / light / "
+    at: f32 = 0.0
+    v: f32 = DRIFT
+    last: f32 = 0.0
+    over: bool = false
+}
+
+impl pulse.Piece for Marq {
+    fn frame(mut s: Marq, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if f.over && f.key == .None {
+            if s.over { s.v = pulse.clamp(s.v + (f.x - s.last) * 14.0, -1500.0, 1500.0) }
+            s.last = f.x
+        }
+        s.over = f.over
+        if f.key == .Right { s.v = 1200.0 }
+        if f.key == .Left { s.v = -1200.0 }
+        if f.still { s.v = 0.0 } else {
+            s.v += (DRIFT - s.v) * pulse.min(1.0, f.dt * 1.6)
+            s.at += s.v * f.dt
+        }
+        let k = s.v / 1500.0
+        p.save()
+        p.clip_box(0.0, 0.0, f.w, f.h, 28.0)
+        for i in 0..2u64 {
+            let way: f32 = if i == 0 { 1.0 } else { -0.7 }
+            let text = if i == 0 { s.first } else { s.second }
+            let long = p.run(text, 78.0, .Semibold)
+            if long < 1.0 { continue }
+            let wide = 1.0 + pulse.abs(k) * 0.35
+            p.save()
+            p.shift(0.0, f.cy + (if i == 0 { -52.0 } else { 44.0 }))
+            p.skew(k * way * -0.75, 0.0)
+            p.zoom(wide, 1.0)
+            let x = pulse.wrap(s.at * way, long) - long
+            while x * wide < f.w + 40.0 {
+                if (x + long) * wide > -40.0 { p.type_at(text, x, 78.0 * 0.355, 78.0, .Semibold, .Left, .Solid(if i == 0 { p.theme.text } else { p.theme.bright })) }
+                x += long
+            }
+            p.restore()
+        }
+        p.restore()
+        .Idle
+    }
+}

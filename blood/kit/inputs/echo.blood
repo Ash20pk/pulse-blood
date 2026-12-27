@@ -1,0 +1,30 @@
+namespace pulse.inputs
+
+const TRAIL: u64 = 14
+
+/// Echo field: your words leave a trail that swings with the pointer.
+pub struct Echo {
+    pub text: pulse.Edit = pulse.Edit.new("Hello")
+    dx: pulse.Spring = pulse.Spring {}
+    dy: pulse.Spring = pulse.Spring {}
+    k: pulse.Spring = pulse.Spring.at(1.0)
+}
+
+impl pulse.Piece for Echo {
+    fn frame(mut s: Echo, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.text.max = 12
+        if s.text.feed(mut p, f) { s.k.kick(12.0) }
+        let e = f.eye()
+        let a = s.dx.go(f, (e.x - f.cx) * 0.03, 60.0, 9.0)
+        let b = s.dy.go(f, (e.y - f.cy) * 0.04, 60.0, 9.0)
+        let k = s.k.go(f, 1.0, 200.0, 9.0)
+        let w = p.run(s.text.text(), 34.0, .Semibold)
+        for i in 0..TRAIL {
+            let q = (TRAIL - i).to_f32()
+            p.tx(s.text.text(), f.cx - a * q * k * 2.0, f.cy - b * q * k * 2.0 - q * 1.5, 34.0, pulse.mix(p.theme.accent, pulse.hex(0x2a0f18), q / 14.0))
+        }
+        let _ = s.text.paint(mut p, f, pulse.Line { x: f.cx - w * 0.5, y: f.cy, w: w + 8.0, size: 34.0, face: .Semibold, color: p.theme.text, hint: p.theme.muted }, "")
+        p.box(f.cx - 135.0, f.cy + 48.0, 270.0, 3.0, 1.5, if f.focus { p.theme.bright } else { pulse.hex(0x5a4f62) })
+        if f.key == .Enter { .Fired } else { .Idle }
+    }
+}

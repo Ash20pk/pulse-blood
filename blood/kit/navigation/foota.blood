@@ -1,0 +1,45 @@
+namespace pulse.navigation
+
+/// Tide bar: the active tab rides the crest of the wave.
+pub struct Foota {
+    pub icons: [str; 5] = [pulse.icons.HOME, pulse.icons.SEARCH, pulse.icons.PLUS, pulse.icons.BELL, pulse.icons.USER]
+    pub at: u64 = 2
+    x: pulse.Spring = pulse.Spring {}
+    y: [pulse.Spring; 5] = [pulse.Spring {}; 5]
+}
+
+impl pulse.Piece for Foota {
+    fn frame(mut s: Foota, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.at
+        s.at = f.choose(s.at, 5, 58.0, 110.0)
+        let picked = s.at != was
+        if f.cue { s.at = (f.beat * 2 + 2) % 5 }
+        let left = f.cx - 145.0
+        let crest = s.x.go(f, s.at.to_f32() * 58.0 + 29.0, 120.0, 12.0)
+        let y = f.cy + 4.0
+        p.save()
+        p.clip_box(left, f.cy - 60.0, 290.0, 112.0, 28.0)
+        for j in 0..2u64 {
+            let front = j == 1
+            p.start()
+            p.line_to(left, f.cy + 60.0)
+            for i in 0..59u64 {
+                let u = i.to_f32() * 5.0
+                let d = u - crest
+                p.line_to(left + u, y + 8.0 - (if front { 0.0 } else { 5.0 }) - pulse.exp(d * d / -900.0) * 30.0 + pulse.sin(u * 0.05 + f.t * 3.0 + (if front { 0.0 } else { 1.2 })) * 3.5)
+            }
+            p.line_to(left + 290.0, f.cy + 60.0)
+            p.close()
+            p.fill_with(if front { p.theme.raised } else { pulse.fade(p.theme.accent, 0.4) })
+        }
+        p.restore()
+        for i in 0..5u64 {
+            let on = i == s.at
+            let x = left + 29.0 + i.to_f32() * 58.0
+            let at = y + s.y[i].go(f, if on { -26.0 } else { 14.0 }, 210.0, 11.0)
+            if on { p.dot(x, at, 23.0, p.theme.accent) }
+            p.icon(s.icons[i], x, at, 22.0, 16.0, 1.4, if on { p.theme.text } else { pulse.hex(0xc3bbc7) })
+        }
+        if picked { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

@@ -1,0 +1,167 @@
+[
+ {
+  "id": "buttons",
+  "title": "Buttons",
+  "pieces": [
+   {
+    "name": "MagnetButton",
+    "span": 6,
+    "line": "Filings turn to the pointer and the button leans after it."
+   },
+   {
+    "name": "BlackHoleButton",
+    "span": 6,
+    "line": "Hold to feed it. Let go and it throws everything back."
+   },
+   {
+    "name": "FloodButton",
+    "span": 4,
+    "line": "Liquid pours in from wherever the pointer enters."
+   },
+   {
+    "name": "VoltButton",
+    "span": 4,
+    "line": "Current crawls the edge and jumps to the pointer."
+   },
+   {
+    "name": "MorphButton",
+    "span": 4,
+    "line": "Button, then loader, then tick, in step with your promise."
+   },
+   {
+    "name": "SlideButton",
+    "span": 6,
+    "line": "Drag it all the way or it springs back."
+   },
+   {
+    "name": "HoldButton",
+    "span": 6,
+    "line": "Fills while you hold, then bursts."
+   }
+  ]
+ },
+ {
+  "id": "switches",
+  "title": "Switches and choices",
+  "pieces": [
+   {
+    "name": "VoiceOrb",
+    "span": 4,
+    "line": "Tap to wake it. Feed it a microphone level."
+   },
+   {
+    "name": "DayNightSwitch",
+    "span": 4,
+    "line": "The moon slides over the sun and the stars come up."
+   },
+   {
+    "name": "LiquidSwitch",
+    "span": 4,
+    "line": "The knob stretches across, then snaps together."
+   },
+   {
+    "name": "InkCheckbox",
+    "span": 4,
+    "line": "Ink floods the box and the tick is drawn through it."
+   },
+   {
+    "name": "OrbitRadio",
+    "span": 4,
+    "line": "The dot leaps to your choice with its moons in tow."
+   },
+   {
+    "name": "StretchTabs",
+    "span": 4,
+    "line": "One end races ahead and pulls the other across."
+   }
+  ]
+ },
+ {
+  "id": "numbers",
+  "title": "Numbers and typing",
+  "pieces": [
+   {
+    "name": "ElasticSlider",
+    "span": 4,
+    "line": "The track gives way under the knob."
+   },
+   {
+    "name": "Dial",
+    "span": 4,
+    "line": "Drag sideways. The notches lean toward the mark."
+   },
+   {
+    "name": "RangeSlider",
+    "span": 4,
+    "line": "Two thumbs in one skin that thins as they part."
+   },
+   {
+    "name": "Stepper",
+    "span": 4,
+    "line": "The digits spin like a counter."
+   },
+   {
+    "name": "CodeInput",
+    "span": 8,
+    "line": "Each digit lands with a thud. Paste works too."
+   }
+  ]
+ },
+ {
+  "id": "charts",
+  "title": "Charts",
+  "pieces": [
+   {
+    "name": "LiveCandles",
+    "span": 6,
+    "line": "Prices slide in while you watch."
+   },
+   {
+    "name": "LiquidBars",
+    "span": 6,
+    "line": "Swipe across to make them slosh."
+   },
+   {
+    "name": "SignalGlobe",
+    "span": 4,
+    "line": "Drag to spin it."
+   },
+   {
+    "name": "Donut",
+    "span": 4,
+    "line": "Slices step forward as you pass."
+   },
+   {
+    "name": "LiquidGauge",
+    "span": 4,
+    "line": "A glass that fills to your number."
+   }
+  ]
+ },
+ {
+  "id": "waiting",
+  "title": "Waiting and words",
+  "pieces": [
+   {
+    "name": "PulseLoader",
+    "span": 4,
+    "line": "A heartbeat for anything still working."
+   },
+   {
+    "name": "MoltenProgress",
+    "span": 4,
+    "line": "White hot at the tip."
+   },
+   {
+    "name": "LiveTotal",
+    "span": 4,
+    "line": "Every digit has weight."
+   },
+   {
+    "name": "SplitFlap",
+    "span": 12,
+    "line": "Change the text and every letter clatters into place."
+   }
+  ]
+ }
+]

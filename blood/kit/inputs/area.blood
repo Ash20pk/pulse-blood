@@ -1,0 +1,65 @@
+namespace pulse.inputs
+
+/// Rising note: the box fills as you write, and the level tips toward the pointer.
+pub struct Area {
+    pub hint: str = "Write something"
+    pub limit: u64 = 140
+    pub text: pulse.Edit = pulse.Edit { max: 140 }
+    show: f32 = 0.0
+    level: pulse.Spring = pulse.Spring {}
+}
+
+/// Paints `s` in lines no wider than `w`, breaking at spaces, and answers where the last one ends.
+fn wrapped(mut p: pulse.Pen, s: str, x: f32, y: f32, w: f32, size: f32, step: f32, rows: u64, c: ui.Color) -> pulse.Pt {
+    let from: u64 = 0
+    let lines: Vec<(u64, u64)> = []
+    while from < s.len {
+        let to = from
+        let gap = from
+        let wide: f32 = 0.0
+        while to < s.len {
+            let next = to + 1
+            while next < s.len && s.byte(next) >= 128 && s.byte(next) < 192 { next += 1 }
+            wide += p.width(s[to..next], size, .Regular)
+            if wide > w && to > from { break }
+            if s.byte(to) == ' ' { gap = next }
+            to = next
+        }
+        let end = if to < s.len && gap > from { gap } else { to }
+        lines.push((from, end))
+        from = end
+    }
+    let first = if lines.len() > rows { lines.len() - rows } else { 0 }
+    let end = pulse.pt(x, y)
+    for i in first..lines.len() {
+        let (a, b) = lines[i]
+        let at = y + (i - first).to_f32() * step
+        p.type_at(s[a..b], x, at + size * 0.355, size, .Regular, .Left, .Solid(c))
+        end = pulse.pt(x + p.run(s[a..b], size, .Regular), at)
+    }
+    end
+}
+
+impl pulse.Piece for Area {
+    fn frame(mut s: Area, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.text.max = s.limit
+        let changed = s.text.feed(mut p, f)
+        if f.cue { s.show = (f.beat % 7).to_f32() / 6.0 }
+        let full = s.text.len().to_f32() / s.limit.to_f32()
+        let u = s.level.go(f, if f.mine { full } else { s.show }, 50.0, 8.0)
+        let x = f.cx - 135.0
+        let y = f.cy - 75.0
+        p.panel(x, y, 270.0, 150.0, 24.0, pulse.hex(0x1d1822), 2.0, if f.focus { p.theme.bright } else { pulse.hex(0x4a4152) })
+        p.liquid(f, x, y, 270.0, 150.0, 24.0, u, pulse.min(5.0, u * 40.0), if f.over { (f.x - f.cx) * 0.12 } else { 0.0 }, pulse.hex(0x8e1322))
+        let end = pulse.pt(x + 20.0, y + 30.0)
+        if s.text.len() == 0 {
+            p.say(s.hint, x + 20.0, y + 30.0, 17.0, .Left, p.theme.muted)
+        } else {
+            end = wrapped(mut p, s.text.text(), x + 20.0, y + 30.0, 230.0, 17.0, 24.0, 4, p.theme.text)
+        }
+        if f.focus && (f.still || pulse.wrap(f.t, 1.06) < 0.6) { p.box(end.x + 1.0, end.y - 11.0, 2.0, 22.0, 1.0, p.theme.bright) }
+        let count = (pulse.unit(u) * s.limit.to_f32() + 0.5).to_u64()
+        p.say("${count} / ${s.limit}", x + 250.0, y + 130.0, 13.0, .Right, pulse.hex(0xf0dfe2))
+        if changed { pulse.Out.Value { v: full } } else { .Idle }
+    }
+}

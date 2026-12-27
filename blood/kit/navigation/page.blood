@@ -1,0 +1,64 @@
+namespace pulse.navigation
+
+/// Leaping dots: the marker jumps to the next page and squashes as it lands. Up to ten.
+pub struct Page {
+    pub count: u64 = 6
+    pub at: u64 = 2
+    from: f32 = -1.0
+    to: f32 = 0.0
+    x: f32 = 0.0
+    u: f32 = 1.0
+    squash: pulse.Spring = pulse.Spring {}
+    dip: [pulse.Spring; 10] = [pulse.Spring {}; 10]
+}
+
+/// How high a leap `far` long is, `u` of the way through.
+priv fn leap(u: f32, far: f32) -> f32 { pulse.sin(u * pulse.PI) * (24.0 + pulse.abs(far) * 0.36) }
+
+impl pulse.Piece for Page {
+    fn frame(mut s: Page, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n: u64 = if s.count > 10 { 10 } else { s.count }
+        if n == 0 { return .Idle }
+        let was = s.at
+        s.at = f.choose(s.at, n, 44.0, 90.0)
+        let picked = s.at != was
+        if f.cue { s.at = (f.beat * 5 + 2) % n }
+        // Distances are measured from the first dot, so a resize does not look like a jump.
+        let to = s.at.to_f32() * 44.0
+        if s.from < 0.0 {
+            s.from = to
+            s.to = to
+            s.x = to
+        }
+        if to != s.to {
+            s.from = s.x
+            s.to = to
+            s.u = 0.0
+        }
+        let was_up = s.u < 1.0
+        s.u = if f.still { 1.0 } else { pulse.min(1.0, s.u + f.dt * 1.9) }
+        let far = s.to - s.from
+        s.x = s.from + far * pulse.ease(s.u)
+        let up = leap(s.u, far)
+        let left = f.cx - (n - 1).to_f32() * 22.0
+        let floor = f.cy + 15.0
+        for i in 0..n {
+            let at = i.to_f32() * 44.0
+            let push = s.dip[i].go(f, if s.u < 1.0 && pulse.abs(at - s.x) < 20.0 && up < 26.0 { 9.0 } else { 0.0 }, 260.0, 8.0)
+            p.dot(left + at, floor + push, 6.5, pulse.hex(0x5a4f5e))
+        }
+        if s.u < 1.0 {
+            for k in 1..12u64 {
+                let q = pulse.max(0.0, s.u - k.to_f32() * 0.022)
+                p.dot(left + s.from + far * pulse.ease(q), floor - leap(q, far), 11.0 - k.to_f32() * 0.7, pulse.fade(p.theme.accent, (1.0 - k.to_f32() / 12.0) * 0.4))
+            }
+        }
+        if was_up && s.u >= 1.0 && !f.still { s.squash = pulse.Spring.at(0.45) }
+        let flat = s.squash.go(f, 0.0, 300.0, 9.0)
+        let speed: f32 = if s.u < 1.0 { pulse.abs(pulse.cos(s.u * pulse.PI)) } else { 0.0 }
+        let y = floor - up + flat * 12.0
+        p.glow(left + s.x, y, 34.0, pulse.fade(p.theme.accent, 0.8))
+        p.oval(left + s.x, y, 12.0 + flat * 22.0 - speed * 2.0, pulse.max(4.0, 12.0 - flat * 22.0 + speed * 5.0), 0.0, p.theme.bright)
+        if picked { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

@@ -1,0 +1,226 @@
+/// The settings each piece offers to a page.
+namespace pulse.web
+
+impl pulse.web.Knobs for pulse.buttons.Flood {
+    fn words(mut s: pulse.buttons.Flood, at: u32, text: str) { s.label = text.clone() }
+    fn numbers(mut s: pulse.buttons.Flood, what: u32, v: [f32]) {}
+    fn state(s: pulse.buttons.Flood) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.buttons.Magnet {
+    fn words(mut s: pulse.buttons.Magnet, at: u32, text: str) { s.label = text.clone() }
+    fn numbers(mut s: pulse.buttons.Magnet, what: u32, v: [f32]) {}
+    fn state(s: pulse.buttons.Magnet) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.buttons.Slide {
+    fn words(mut s: pulse.buttons.Slide, at: u32, text: str) { if at == 0 { s.label = text.clone() } else { s.done = text.clone() } }
+    fn numbers(mut s: pulse.buttons.Slide, what: u32, v: [f32]) {}
+    fn state(s: pulse.buttons.Slide) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.buttons.Volt {
+    fn words(mut s: pulse.buttons.Volt, at: u32, text: str) { s.label = text.clone() }
+    fn numbers(mut s: pulse.buttons.Volt, what: u32, v: [f32]) {}
+    fn state(s: pulse.buttons.Volt) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.buttons.Hole {
+    fn words(mut s: pulse.buttons.Hole, at: u32, text: str) { s.label = text.clone() }
+    fn numbers(mut s: pulse.buttons.Hole, what: u32, v: [f32]) {}
+    fn state(s: pulse.buttons.Hole) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.buttons.Hold {
+    fn words(mut s: pulse.buttons.Hold, at: u32, text: str) { if at == 0 { s.label = text.clone() } else { s.done = text.clone() } }
+    fn numbers(mut s: pulse.buttons.Hold, what: u32, v: [f32]) { if v.len() > 0 { s.takes = v[0] } }
+    fn state(s: pulse.buttons.Hold) -> (f32, f32) { (0.0, 0.0) }
+}
+
+/// 0: whether it finishes by itself. 1: finish now. 2: back to the start.
+impl pulse.web.Knobs for pulse.buttons.Pay {
+    fn words(mut s: pulse.buttons.Pay, at: u32, text: str) { s.label = text.clone() }
+    fn numbers(mut s: pulse.buttons.Pay, what: u32, v: [f32]) {
+        match what {
+            0 => s.auto = v.len() > 0 && v[0] > 0.5
+            1 => s.finish()
+            _ => s.reset()
+        }
+    }
+    fn state(s: pulse.buttons.Pay) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.toggles.Tog {
+    fn words(mut s: pulse.toggles.Tog, at: u32, text: str) {}
+    fn numbers(mut s: pulse.toggles.Tog, what: u32, v: [f32]) { if v.len() > 0 { s.on = v[0] > 0.5 } }
+    fn state(s: pulse.toggles.Tog) -> (f32, f32) { (if s.on { 1.0 } else { 0.0 }, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.toggles.Sun {
+    fn words(mut s: pulse.toggles.Sun, at: u32, text: str) {}
+    fn numbers(mut s: pulse.toggles.Sun, what: u32, v: [f32]) { if v.len() > 0 { s.night = v[0] > 0.5 } }
+    fn state(s: pulse.toggles.Sun) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.toggles.Inkb {
+    fn words(mut s: pulse.toggles.Inkb, at: u32, text: str) {}
+    fn numbers(mut s: pulse.toggles.Inkb, what: u32, v: [f32]) { if v.len() > 0 { s.on = v[0] > 0.5 } }
+    fn state(s: pulse.toggles.Inkb) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.toggles.Orad {
+    fn words(mut s: pulse.toggles.Orad, at: u32, text: str) { if at < 3 { s.items[at.to_u64()] = text.clone() } }
+    fn numbers(mut s: pulse.toggles.Orad, what: u32, v: [f32]) { if v.len() > 0 { s.at = v[0].to_u64() % 3 } }
+    fn state(s: pulse.toggles.Orad) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.pickers.Bend {
+    fn words(mut s: pulse.pickers.Bend, at: u32, text: str) {}
+    fn numbers(mut s: pulse.pickers.Bend, what: u32, v: [f32]) { if v.len() > 0 { s.value = v[0] } }
+    fn state(s: pulse.pickers.Bend) -> (f32, f32) { (s.value, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.pickers.Dial {
+    fn words(mut s: pulse.pickers.Dial, at: u32, text: str) {}
+    fn numbers(mut s: pulse.pickers.Dial, what: u32, v: [f32]) { if v.len() > 0 { s.value = v[0] } }
+    fn state(s: pulse.pickers.Dial) -> (f32, f32) { (s.value, 0.0) }
+}
+
+/// The low end, the high end, and what the far end is worth.
+impl pulse.web.Knobs for pulse.pickers.Range {
+    fn words(mut s: pulse.pickers.Range, at: u32, text: str) { s.unit = text.clone() }
+    fn numbers(mut s: pulse.pickers.Range, what: u32, v: [f32]) {
+        if v.len() < 3 { return }
+        s.low = v[0]
+        s.high = v[1]
+        s.top = v[2]
+    }
+    fn state(s: pulse.pickers.Range) -> (f32, f32) { (s.low, s.high) }
+}
+
+/// The value and the most it can be.
+impl pulse.web.Knobs for pulse.pickers.Count {
+    fn words(mut s: pulse.pickers.Count, at: u32, text: str) {}
+    fn numbers(mut s: pulse.pickers.Count, what: u32, v: [f32]) {
+        if v.len() < 2 { return }
+        s.value = v[0].to_u64()
+        s.most = v[1].to_u64()
+    }
+    fn state(s: pulse.pickers.Count) -> (f32, f32) { (s.value.to_f32(), 0.0) }
+}
+
+/// How many items, and which is picked.
+impl pulse.web.Knobs for pulse.navigation.Pill {
+    fn words(mut s: pulse.navigation.Pill, at: u32, text: str) {
+        while s.items.len() <= at.to_u64() { s.items.push("") }
+        s.items[at.to_u64()] = text.clone()
+    }
+    fn numbers(mut s: pulse.navigation.Pill, what: u32, v: [f32]) {
+        if v.len() < 2 { return }
+        s.items.truncate(v[0].to_u64())
+        s.at = v[1].to_u64()
+    }
+    fn state(s: pulse.navigation.Pill) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.inputs.Otp {
+    fn words(mut s: pulse.inputs.Otp, at: u32, text: str) { s.text.set(text) }
+    fn numbers(mut s: pulse.inputs.Otp, what: u32, v: [f32]) {}
+    fn state(s: pulse.inputs.Otp) -> (f32, f32) { (0.0, 0.0) }
+}
+
+/// 0: rows of share and colour, one per slice. 1: the slice in front. Words name the slices, after the rows.
+impl pulse.web.Knobs for pulse.charts.Donut {
+    fn words(mut s: pulse.charts.Donut, at: u32, text: str) {
+        let i = at.to_u64()
+        if i < s.items.len() { s.items[i].label = text.clone() }
+    }
+    fn numbers(mut s: pulse.charts.Donut, what: u32, v: [f32]) {
+        if what == 1 {
+            if v.len() > 0 { s.at = v[0].to_u64() }
+            return
+        }
+        s.items.clear()
+        for i in 0..v.len() / 2 { s.items.push(pulse.charts.Slice { share: v[i * 2], color: v[i * 2 + 1].to_u32(), label: "" }) }
+    }
+    fn state(s: pulse.charts.Donut) -> (f32, f32) { (0.0, 0.0) }
+}
+
+/// 0: every bar, as open, close, high, low. 1: one more bar on the right. 2: the newest bar, changed.
+impl pulse.web.Knobs for pulse.charts.Candle {
+    fn words(mut s: pulse.charts.Candle, at: u32, text: str) {}
+    fn numbers(mut s: pulse.charts.Candle, what: u32, v: [f32]) {
+        if v.len() < 4 { return }
+        let first = pulse.charts.Bar { open: v[0], close: v[1], high: v[2], low: v[3] }
+        if what == 2 && s.bars.len() > 0 {
+            let last = s.bars.len() - 1
+            s.bars[last] = first
+            return
+        }
+        if what == 1 {
+            s.push(first)
+            return
+        }
+        s.bars.clear()
+        for i in 0..v.len() / 4 { s.push(pulse.charts.Bar { open: v[i * 4], close: v[i * 4 + 1], high: v[i * 4 + 2], low: v[i * 4 + 3] }) }
+    }
+    fn state(s: pulse.charts.Candle) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.charts.Orb {
+    fn words(mut s: pulse.charts.Orb, at: u32, text: str) {}
+    fn numbers(mut s: pulse.charts.Orb, what: u32, v: [f32]) { if v.len() > 0 { s.value = v[0] } }
+    fn state(s: pulse.charts.Orb) -> (f32, f32) { (0.0, 0.0) }
+}
+
+/// The bar to pick out, or -1, then every bar.
+impl pulse.web.Knobs for pulse.charts.Slosh {
+    fn words(mut s: pulse.charts.Slosh, at: u32, text: str) { if at == 0 { s.title = text.clone() } else { s.label = text.clone() } }
+    fn numbers(mut s: pulse.charts.Slosh, what: u32, v: [f32]) {
+        if v.len() < 1 { return }
+        s.best = if v[0] < 0.0 { 99 } else { v[0].to_u64() }
+        s.bars.clear()
+        for i in 1..v.len() { s.bars.push(v[i]) }
+    }
+    fn state(s: pulse.charts.Slosh) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.charts.Globe {
+    fn words(mut s: pulse.charts.Globe, at: u32, text: str) {}
+    fn numbers(mut s: pulse.charts.Globe, what: u32, v: [f32]) {}
+    fn state(s: pulse.charts.Globe) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.loaders.Ecg {
+    fn words(mut s: pulse.loaders.Ecg, at: u32, text: str) {}
+    fn numbers(mut s: pulse.loaders.Ecg, what: u32, v: [f32]) {}
+    fn state(s: pulse.loaders.Ecg) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.loaders.Molten {
+    fn words(mut s: pulse.loaders.Molten, at: u32, text: str) { s.text = text.clone() }
+    fn numbers(mut s: pulse.loaders.Molten, what: u32, v: [f32]) { if v.len() > 0 { s.value = v[0] } }
+    fn state(s: pulse.loaders.Molten) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.text.Tickr {
+    fn words(mut s: pulse.text.Tickr, at: u32, text: str) { if at == 0 { s.sign = text.clone() } else { s.label = text.clone() } }
+    fn numbers(mut s: pulse.text.Tickr, what: u32, v: [f32]) { if v.len() > 0 { s.total = v[0].to_u64() } }
+    fn state(s: pulse.text.Tickr) -> (f32, f32) { (0.0, 0.0) }
+}
+
+impl pulse.web.Knobs for pulse.text.Flap {
+    fn words(mut s: pulse.text.Flap, at: u32, text: str) { s.say(text) }
+    fn numbers(mut s: pulse.text.Flap, what: u32, v: [f32]) {}
+    fn state(s: pulse.text.Flap) -> (f32, f32) { (0.0, 0.0) }
+}
+
+/// 0: awake or not. 1: how loud the room is.
+impl pulse.web.Knobs for pulse.chat.Voice {
+    fn words(mut s: pulse.chat.Voice, at: u32, text: str) { if at == 0 { s.idle = text.clone() } else { s.awake = text.clone() } }
+    fn numbers(mut s: pulse.chat.Voice, what: u32, v: [f32]) {
+        if v.len() < 1 { return }
+        if what == 0 { s.on = v[0] > 0.5 } else { s.level = v[0] }
+    }
+    fn state(s: pulse.chat.Voice) -> (f32, f32) { (0.0, 0.0) }
+}

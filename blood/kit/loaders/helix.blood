@@ -1,0 +1,30 @@
+namespace pulse.loaders
+
+const RUNGS: u64 = 26
+
+/// Helix loader: for the long waits.
+pub struct Helix { pub speed: f32 = 2.3 }
+
+impl pulse.Piece for Helix {
+    fn frame(mut s: Helix, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let w = pulse.min(260.0, f.w - 50.0)
+        // The strand behind first, then the rungs, then the one in front.
+        for pass in 0..3u64 {
+            for i in 0..RUNGS {
+                let u = i.to_f32() / 25.0
+                let a = u * 7.5 + f.t * s.speed
+                let x = f.cx - w * 0.5 + u * w
+                let y = pulse.sin(a) * 52.0
+                let z = pulse.cos(a)
+                if pass == 1 {
+                    p.seg(x, f.cy + y, x, f.cy - y, 1.4, pulse.hexa(0xff97a0, 0.2))
+                    continue
+                }
+                let first = (z > 0.0) == (pass == 2)
+                let deep = if first { z } else { 0.0 - z }
+                p.dot(x, if first { f.cy + y } else { f.cy - y }, 4.5 + deep * 2.6, pulse.fade(if first { p.theme.bright } else { pulse.hex(0xffd9dc) }, 0.3 + (deep + 1.0) * 0.35))
+            }
+        }
+        .Idle
+    }
+}

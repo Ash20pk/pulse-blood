@@ -1,0 +1,45 @@
+namespace pulse.media
+
+const BIG: f32 = 2.1
+
+/// Liquid lens: glass that magnifies what it passes over.
+pub struct Lensz { pub look: u64 = 4, x: pulse.Spring = pulse.Spring {}, y: pulse.Spring = pulse.Spring {} }
+
+/// The picture under the glass. Letters farther than `far` from `x`, `y` are left out.
+priv fn under(mut p: pulse.Pen, f: pulse.Frame, look: u64, x: f32, y: f32, far: f32) {
+    p.view(look, f.cx - 145.0, f.cy - 98.0, 290.0, 196.0)
+    for i in 0..40u64 {
+        let lx = f.cx - 132.0 + (i % 10).to_f32() * 29.0
+        let ly = f.cy - 80.0 + (i / 10).to_f32() * 44.0
+        if pulse.hypot(lx - x, ly - y) < far { p.letter(97 + (i % 10).to_u32(), lx, ly + 4.6, 13.0, .Semibold, pulse.hexa(0xffffff, 0.6)) }
+    }
+}
+
+impl pulse.Piece for Lensz {
+    fn frame(mut s: Lensz, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let eye = f.eye()
+        let x = s.x.go(f, eye.x, 100.0, 13.0)
+        let y = s.y.go(f, eye.y, 100.0, 13.0)
+        p.save()
+        p.clip_box(f.cx - 145.0, f.cy - 98.0, 290.0, 196.0, 20.0)
+        under(mut p, f, s.look, x, y, 2000.0)
+        p.restore()
+        p.start()
+        for i in 0..48u64 {
+            let a = i.to_f32() / 48.0 * pulse.TAU
+            let c = pulse.cos(a)
+            let r = 52.0 + pulse.sin(a * 3.0 + f.t * 3.0) * 2.5 + pulse.abs(s.x.v) * 0.008 * c * c
+            p.line_to(x + c * r, y + pulse.sin(a) * r)
+        }
+        p.close()
+        p.fill_with(p.theme.card)
+        p.stroke_with(6.0, pulse.hexa(0xffffff, 0.85))
+        p.save()
+        p.clip()
+        p.about(x, y, 0.0, BIG)
+        under(mut p, f, s.look, x, y, 42.0)
+        p.restore()
+        p.arc(x, y, 43.0, 3.6, 4.6, 4.0, pulse.hexa(0xffffff, 0.6))
+        .Idle
+    }
+}

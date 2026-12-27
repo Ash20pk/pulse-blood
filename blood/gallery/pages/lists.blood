@@ -1,0 +1,40 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Lists {
+    sortr_: pulse.lists.Sortr = pulse.lists.Sortr {}
+    dragl_: pulse.lists.Dragl = pulse.lists.Dragl {}
+    swipe_: pulse.lists.Swipe = pulse.lists.Swipe {}
+    lensr_: pulse.lists.Lensr = pulse.lists.Lensr {}
+    tree_: pulse.lists.Tree = pulse.lists.Tree {}
+    race_: pulse.lists.Race = pulse.lists.Race {}
+    kanban_: pulse.lists.Kanban = pulse.lists.Kanban {}
+    times_: pulse.lists.Times = pulse.lists.Times {}
+}
+
+pub fn Lists.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        wide("Flying table", "Click a column and every row finds its place")
+        cell("Weighty list", "Drag a row, the rest make way")
+        cell("Swipe to delete", "Liquid gives, then goes")
+        wide("Fisheye rows", "The row under your pointer grows")
+        cell("Living file tree", "Open one, watch it grow")
+        cell("Leaderboard race", "They overtake live")
+        wide("Tossed cards", "Click a card to throw it to the next column")
+        wide("Charged timeline", "Energy jumps between moments")
+    ]
+}
+
+pub fn Lists.paint(mut s: pulse.gallery.Lists, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.sortr_.frame(mut p, f)
+        1 => s.dragl_.frame(mut p, f)
+        2 => s.swipe_.frame(mut p, f)
+        3 => s.lensr_.frame(mut p, f)
+        4 => s.tree_.frame(mut p, f)
+        5 => s.race_.frame(mut p, f)
+        6 => s.kanban_.frame(mut p, f)
+        7 => s.times_.frame(mut p, f)
+        _ => .Idle
+    }
+}

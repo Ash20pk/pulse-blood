@@ -1,0 +1,30 @@
+namespace pulse.charts
+
+const BALLS: u64 = 11
+const PAINTS: [u32; 6] = [0xcf1b2b, 0x7a2bd0, 0xa3441a, 0x5b0f2e, 0x2f62c4, 0x8a2a6d]
+
+/// Bubble pack: shove them around and they settle again.
+pub struct Bubblec {
+    pub labels: [str; 5] = ["Web", "iOS", "API", "Mac", "TV"]
+    pub sizes: [f32; 11] = [44.0, 34.0, 30.0, 25.0, 22.0, 18.0, 16.0, 13.0, 12.0, 10.0, 9.0]
+    all: [pulse.Body; 11] = [pulse.Body {}; 11]
+    set: bool = false
+}
+
+impl pulse.Piece for Bubblec {
+    fn frame(mut s: Bubblec, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let fresh = !s.set
+        s.set = true
+        if fresh { pulse.scatter(mut s.all, 80.0) }
+        pulse.pack(mut s.all, s.sizes, f, 16.0, 3.0, pulse.pt(f.x, f.y), f.over, fresh)
+        let picked = BALLS
+        for i in 0..BALLS {
+            let x = f.cx + s.all[i].x
+            let y = f.cy + s.all[i].y
+            p.dot(x, y, s.sizes[i], pulse.hex(PAINTS[i % 6]))
+            if i < 5 { p.tx(s.labels[i], x, y, s.sizes[i] * 0.5, p.theme.text) }
+            if f.click && f.key == .None && pulse.hypot(f.x - x, f.y - y) < s.sizes[i] { picked = i }
+        }
+        if picked < BALLS { pulse.Out.Pick { ix: picked } } else { .Idle }
+    }
+}

@@ -1,0 +1,35 @@
+namespace pulse.charts
+
+/// Needle gauge: click for a new reading.
+pub struct Gauge {
+    /// 0..1.
+    pub value: f32 = 0.7
+    /// What a full gauge reads.
+    pub top: f32 = 240.0
+    u: pulse.Spring = pulse.Spring {}
+    dice: pulse.Dice = pulse.Dice.new(23)
+}
+
+impl pulse.Piece for Gauge {
+    fn frame(mut s: Gauge, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(220.0, 180.0)
+        if hit || (f.cue && f.beat % 2 == 1) { s.value = s.dice.span(0.1, 0.95) }
+        let u = s.u.go(f, s.value, 60.0, 5.0)
+        let y = f.cy + 44.0
+        for i in 0..45u64 {
+            let q = i.to_f32() / 44.0
+            let e = pulse.exp((q - u) * (q - u) * -300.0)
+            let a = pulse.PI * (1.02 + q * 0.96)
+            let c = pulse.cos(a)
+            let k = pulse.sin(a)
+            p.seg(f.cx + c * (90.0 - e * 10.0), y + k * (90.0 - e * 10.0), f.cx + c * (106.0 + e * 6.0), y + k * (106.0 + e * 6.0), 3.0, if q <= u { pulse.mix(p.theme.accent, pulse.hex(0xffffff), e) } else { pulse.hex(0x3a3240) })
+        }
+        let a = pulse.PI * (1.02 + u * 0.96)
+        let c = pulse.cos(a)
+        let k = pulse.sin(a)
+        p.seg(f.cx + c * 26.0, y + k * 26.0, f.cx + c * 74.0, y + k * 74.0, 14.0, pulse.fade(p.theme.bright, 0.14))
+        p.seg(f.cx + c * 26.0, y + k * 26.0, f.cx + c * 74.0, y + k * 74.0, 4.0, p.theme.bright)
+        p.tx("${pulse.whole(pulse.unit(u) * s.top)}", f.cx, y - 4.0, 30.0, p.theme.text)
+        if hit { pulse.Out.Value { v: s.value } } else { .Idle }
+    }
+}

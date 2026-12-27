@@ -1,0 +1,39 @@
+namespace pulse.cards
+
+/// Card to screen: one piece, two sizes. It grows to fill its place and shrinks back.
+pub struct Open {
+    pub title: str = "Night drive"
+    pub about: str = "Twelve songs for empty roads"
+    pub open: bool = false
+    u: pulse.Spring = pulse.Spring {}
+    seen: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Open {
+    fn frame(mut s: Open, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && (s.open || f.hit(170.0, 178.0))
+        if hit || (f.cue && f.beat % 2 == 1) { s.open = !s.open }
+        let u = s.u.go(f, if s.open { 1.0 } else { 0.0 }, 95.0, 13.0)
+        let seen = s.seen.go(f, if s.open { 1.0 } else { 0.0 }, 60.0, 15.0)
+        let w = pulse.min(pulse.lerp(170.0, f.w, u), f.w)
+        let h = pulse.min(pulse.lerp(178.0, f.h, u), f.h)
+        let x = (f.w - w) * 0.5
+        let y = pulse.max(0.0, pulse.lerp(f.cy - 89.0, 0.0, u))
+        let r = pulse.max(0.0, 24.0 * (1.0 - u))
+        let art = pulse.clamp(pulse.lerp(122.0, f.h * 0.66, u), 0.0, h)
+        p.box(x, y, w, h, r, pulse.hex(0xf4eef0))
+        p.save()
+        p.clip_box(x, y, w, h, r)
+        p.clip_box(x, y, w, art, 0.0)
+        p.box(x, y, w, art, 0.0, p.theme.accent)
+        let far = pulse.hypot(w, art)
+        p.glow(x + w * 0.8, y + art * 0.8, far * 0.6, pulse.hex(0x5b0f2e))
+        p.glow(x + w * 0.3, y + art * 0.2, far * 0.5, pulse.hex(0xffb38a))
+        p.restore()
+        let size = 17.0 * (1.0 + 0.6 * u)
+        let base = y + h - pulse.lerp(28.0, h * 0.42 - f.h * 0.42 + 62.0, u)
+        p.bold(s.title, x + 18.0, base, size, .Left, pulse.hex(0x100e12))
+        if seen > 0.02 { p.say(s.about, x + 18.0, y + h - 26.0, 15.0, .Left, pulse.hexa(0x100e12, seen)) }
+        if hit { pulse.Out.On { on: s.open } } else { .Idle }
+    }
+}

@@ -1,0 +1,48 @@
+namespace pulse.pickers
+
+/// Elastic slider: the track gives way under the knob.
+pub struct Bend {
+    /// 0..1.
+    pub value: f32 = 0.5
+    held: bool = false
+    x: pulse.Spring = pulse.Spring {}
+    y: pulse.Spring = pulse.Spring {}
+}
+
+priv fn track(mut p: pulse.Pen, f: pulse.Frame, x: f32, l: f32, y: f32) {
+    let a = f.cx - 130.0
+    let b = f.cx + 130.0
+    p.start()
+    p.move_to(a, y)
+    p.cubic_to(a + (x - a) * 0.6, y, x - 34.0, y + l, x, y + l)
+    p.cubic_to(x + 34.0, y + l, x + (b - x) * 0.4, y, b, y)
+}
+
+impl pulse.Piece for Bend {
+    fn frame(mut s: Bend, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.value
+        s.value = f.slide(mut s.held, s.value, 260.0, 110.0)
+        let moved = s.value != was
+        if f.demo() { s.value = 0.5 + 0.42 * pulse.sin(f.t * 1.1) }
+        let x = s.x.go(f, f.cx - 130.0 + s.value * 260.0, 240.0, 17.0)
+        let l = s.y.go(f, if s.held { -34.0 } else { 0.0 - pulse.min(40.0, pulse.abs(s.x.v) * 0.09) }, 190.0, 6.0)
+        let y = f.cy + 14.0
+        track(mut p, f, x, l, y)
+        p.stroke_with(9.0, pulse.hex(0x3a3240))
+        p.save()
+        p.clip_box(0.0, 0.0, x, f.h, 0.0)
+        track(mut p, f, x, l, y)
+        p.stroke_with(9.0, p.theme.accent)
+        p.restore()
+        // Keeps the white knob in sight on a light page.
+        p.shadow(x - 17.0, y + l - 15.0, 34.0, 34.0, 17.0, 8.0, pulse.hexa(0x000000, 0.45))
+        p.dot(x, y + l, 17.0, pulse.hex(0xffffff))
+        p.dot(x, y + l, 6.0, p.theme.accent)
+        p.save()
+        p.shift(x, y + l - 40.0)
+        p.spin(pulse.clamp(s.x.v * -0.0012, -0.5, 0.5))
+        p.tx("${pulse.whole(s.value * 100.0)}", 0.0, 0.0, 24.0, p.theme.text)
+        p.restore()
+        if moved { pulse.Out.Value { v: s.value } } else { .Idle }
+    }
+}

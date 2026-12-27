@@ -1,0 +1,89 @@
+namespace pulse.alerts
+
+const WIDE: [f32; 3] = [140.0, 290.0, 290.0]
+const TALL: [f32; 3] = [42.0, 80.0, 140.0]
+const ART: [u32; 4] = [0xcf1b2b, 0xff8a5c, 0x5b0f2e, 0xcf1b2b]
+
+/// Morphing island: one shape that becomes a hint, a call and a player.
+pub struct Isle {
+    pub hint: str = "Tap me"
+    pub caller: str = "Mira Kahn"
+    pub initials: str = "MK"
+    pub calling: str = "Incoming call"
+    pub track: str = "Night drive"
+    pub artist: str = "Sample track"
+    /// How much of the track has played, 0..1.
+    pub played: f32 = 0.42
+    /// 0 the hint, 1 the call, 2 the player.
+    pub at: u64 = 2
+    age: f32 = 9.0
+    w: pulse.Spring = pulse.Spring {}
+    h: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Isle {
+    fn frame(mut s: Isle, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let i = s.at % 3
+        let hit = f.click && f.hit(pulse.max(WIDE[i], 60.0), pulse.max(TALL[i], 60.0))
+        if hit || (f.cue && f.beat % 2 == 1) {
+            s.at = (i + 1) % 3
+            s.age = 0.0
+        }
+        i = s.at % 3
+        let w = s.w.go(f, WIDE[i], 150.0, 14.0)
+        let h = s.h.go(f, TALL[i], 150.0, 14.0)
+        let r = pulse.min(h * 0.5, 38.0)
+        let x = f.cx - w * 0.5
+        let y = f.cy - h * 0.5
+        p.shadow(x + 14.0, y + 26.0, pulse.max(2.0, w - 28.0), h, r, 22.0, pulse.hexa(0x000000, 0.7))
+        p.panel(x, y, w, h, r, pulse.hex(0x000000), 1.0, pulse.hex(0x37313d))
+        p.save()
+        p.clip_box(x, y, w, h, r)
+        let seen: f32 = if f.still { 1.0 } else { pulse.unit((s.age - 0.08) / 0.35) }
+        p.dim(seen)
+        p.about(f.cx, f.cy, 0.0, 0.94 + 0.06 * seen)
+        let l = f.cx - WIDE[i] * 0.5
+        let e = f.cx + WIDE[i] * 0.5
+        if i == 0 {
+            p.dot(l + 21.0, f.cy, 5.0, p.theme.accent)
+            p.say(s.hint, e - 16.0, f.cy, 15.0, .Right, p.theme.text)
+        } else if i == 1 {
+            p.dot(l + 40.0, f.cy, 24.0, p.theme.accent)
+            p.tx(s.initials, l + 40.0, f.cy, 15.0, p.theme.text)
+            p.say(s.calling, l + 76.0, f.cy - 11.0, 14.0, .Left, p.theme.muted)
+            p.bold(s.caller, l + 76.0, f.cy + 10.0, 16.0, .Left, p.theme.text)
+            p.dot(e - 36.0, f.cy, 20.0, pulse.hex(0x1f9d5b))
+        } else {
+            let top = f.cy - 36.0
+            p.save()
+            p.clip_box(l + 20.0, top, 54.0, 54.0, 15.0)
+            for k in 0..24u64 {
+                let u0 = k.to_f32() / 24.0
+                let u1 = (k + 1).to_f32() / 24.0
+                let a0 = (u0 - 0.14) * pulse.TAU
+                let a1 = (u1 - 0.14) * pulse.TAU
+                let c0 = sweep(u0)
+                let c1 = sweep(u1)
+                p.tri3(pulse.pt(l + 47.0, top + 27.0), pulse.pt(l + 47.0 + pulse.cos(a0) * 42.0, top + 27.0 + pulse.sin(a0) * 42.0), pulse.pt(l + 47.0 + pulse.cos(a1) * 42.0, top + 27.0 + pulse.sin(a1) * 42.0), pulse.mix(c0, c1, 0.5), c0, c1, false)
+            }
+            p.restore()
+            p.bold(s.track, l + 88.0, top + 17.0, 16.0, .Left, p.theme.text)
+            p.say(s.artist, l + 88.0, top + 38.0, 14.0, .Left, p.theme.muted)
+            for k in 0..3u64 {
+                let q = 8.0 + 18.0 * pulse.abs(pulse.sin(f.t * (4.5 + k.to_f32() * 1.3) + k.to_f32()))
+                p.box(e - 38.0 + k.to_f32() * 7.0, top + 27.0 - q * 0.5, 4.0, q, 2.0, p.theme.bright)
+            }
+            p.box(l + 20.0, top + 68.0, 250.0, 5.0, 2.5, pulse.hex(0x37313d))
+            p.box(l + 20.0, top + 68.0, 250.0 * pulse.unit(s.played), 5.0, 2.5, pulse.hex(0xffffff))
+        }
+        p.restore()
+        if hit { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}
+/// The cover's colour, `u` of the way round.
+priv fn sweep(u: f32) -> ui.Color {
+    let q = pulse.unit(u) * 2.999
+    let k = q.to_u64()
+    pulse.mix(pulse.hex(ART[k]), pulse.hex(ART[k + 1]), q - k.to_f32())
+}

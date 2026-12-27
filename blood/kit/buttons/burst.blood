@@ -1,0 +1,43 @@
+namespace pulse.buttons
+
+/// Hold to launch: it fills while you hold, then bursts.
+pub struct Hold {
+    pub label: str = "Hold to launch"
+    pub done: str = "Launched"
+    /// Seconds to fill.
+    pub takes: f32 = 1.1
+    fill: f32 = 0.0
+    held: bool = false
+    rest: f32 = 0.0
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Hold {
+    fn frame(mut s: Hold, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let out: pulse.Out = .Idle
+        if f.press && (f.key != .None || f.hit(210.0, 70.0)) { s.held = true }
+        // A key press cannot be held here, so it fills all the way by itself.
+        if f.release && f.key == .None { s.held = false }
+        if f.cue { s.held = f.beat % 3 > 0 }
+        if s.rest > 0.0 {
+            s.rest -= f.dt
+        } else {
+            s.fill = pulse.unit(s.fill + (if s.held { f.dt / s.takes } else { f.dt * -1.8 }))
+            if s.fill >= 1.0 {
+                s.fill = 0.0
+                s.held = false
+                s.rest = 1.6
+                s.sparks.boom(f, f.cx, f.cy, 130, 420.0, 80.0)
+                out = .Fired
+            }
+        }
+        let x = f.cx - 105.0
+        let y = f.cy - 35.0
+        p.box(x, y, 210.0, 70.0, 24.0, pulse.hex(0x2a2130))
+        let level: f32 = if s.rest > 0.0 { 1.1 } else { s.fill }
+        if level > 0.0 { p.liquid(f, x, y, 210.0, 70.0, 24.0, level, 5.0, 0.0, p.theme.accent) }
+        p.tx(if s.rest > 0.0 { s.done } else { s.label }, f.cx, f.cy, 17.0, p.theme.text)
+        s.sparks.paint(mut p, f, 520.0, p.theme.bright)
+        out
+    }
+}

@@ -1,0 +1,68 @@
+namespace pulse.navigation
+
+const PLACES: [pulse.Pt; 7] = [
+    pulse.Pt { x: 0.12, y: 0.3 }, pulse.Pt { x: 0.28, y: 0.68 }, pulse.Pt { x: 0.42, y: 0.24 }, pulse.Pt { x: 0.55, y: 0.62 }
+    pulse.Pt { x: 0.68, y: 0.28 }, pulse.Pt { x: 0.84, y: 0.66 }, pulse.Pt { x: 0.9, y: 0.2 }
+]
+
+/// Constellation menu: pages drift, and links hold them together.
+pub struct Stars {
+    pub items: [str; 7] = ["Home", "Work", "About", "Notes", "Lab", "Shop", "Contact"]
+    pub at: u64 = 2
+    x: [pulse.Spring; 7] = [pulse.Spring {}; 7]
+    y: [pulse.Spring; 7] = [pulse.Spring {}; 7]
+    lit: [pulse.Spring; 7] = [pulse.Spring {}; 7]
+}
+
+impl pulse.Piece for Stars {
+    fn frame(mut s: Stars, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.at
+        if f.key == .Right || f.key == .Down { s.at = (s.at + 1) % 7 }
+        if f.key == .Left || f.key == .Up { s.at = (s.at + 6) % 7 }
+        for i in 0..7u64 {
+            let n = i.to_f32()
+            let x = PLACES[i].x * f.w + pulse.sin(f.t * 0.6 + n * 2.0) * 11.0
+            let y = PLACES[i].y * (f.h - 40.0) + pulse.cos(f.t * 0.7 + n * 1.7) * 9.0
+            if f.over && f.key == .None {
+                let dx = f.x - x
+                let dy = f.y - y
+                let k = pulse.exp((dx * dx + dy * dy) / -9000.0) * 0.4
+                x += dx * k
+                y += dy * k
+            }
+            let _ = s.x[i].go(f, x, 90.0, 11.0)
+            let _ = s.y[i].go(f, y, 90.0, 11.0)
+            let half = p.width(s.items[i], 16.0, .Semibold) * 0.5 + 16.0
+            if f.key == .None && f.tapped(s.x[i].x - half, s.y[i].x - 22.0, half * 2.0, 44.0) { s.at = i }
+        }
+        let picked = s.at != was
+        if f.cue { s.at = (f.beat * 3) % 7 }
+        for i in 0..7u64 {
+            for j in i + 1..7u64 {
+                let a = pulse.pt(s.x[i].x, s.y[i].x)
+                let b = pulse.pt(s.x[j].x, s.y[j].x)
+                let d = pulse.hypot(a.x - b.x, a.y - b.y)
+                if d >= 260.0 { continue }
+                if i != s.at && j != s.at {
+                    p.seg(a.x, a.y, b.x, b.y, 1.2, pulse.hexa(0xb7afbb, 0.25 * (1.0 - d / 260.0) + 0.06))
+                    continue
+                }
+                p.seg(a.x, a.y, b.x, b.y, 2.0, p.theme.bright)
+                let u = pulse.wrap(f.t * 0.7 + i.to_f32() * 0.2, 1.0)
+                let k = if i == s.at { u } else { 1.0 - u }
+                p.dot(pulse.lerp(a.x, b.x, k), pulse.lerp(a.y, b.y, k), 2.6, pulse.hex(0xffffff))
+            }
+        }
+        for i in 0..7u64 {
+            let on = i == s.at
+            let u = s.lit[i].go(f, if on { 1.0 } else { 0.0 }, 190.0, 11.0)
+            let x = s.x[i].x
+            let y = s.y[i].x
+            if on { p.glow(x, y, 80.0, pulse.fade(p.theme.accent, 0.6)) }
+            let w = p.width(s.items[i], 16.0, .Semibold) + 32.0
+            p.box(x - w * 0.5, y - 19.0, w, 38.0, 19.0, pulse.mix(p.theme.raised, p.theme.accent, u))
+            p.tx(s.items[i], x, y, 16.0, p.theme.text)
+        }
+        if picked { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

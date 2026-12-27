@@ -1,0 +1,62 @@
+namespace pulse.content
+
+pub struct Fact { pub ask: str, pub answer: str }
+
+/// Liquid accordion: the rows squeeze each other apart.
+pub struct Liqacc {
+    pub items: [pulse.content.Fact; 3] = [
+        pulse.content.Fact { ask: "What is it?", answer: "A kit you can feel." }
+        pulse.content.Fact { ask: "Is it fast?", answer: "It draws every frame." }
+        pulse.content.Fact { ask: "Can I ship it?", answer: "Take it and go." }
+    ]
+    /// The open row, or 3 for none.
+    pub at: u64 = 0
+    on: u64 = 0
+    u: [pulse.Spring; 3] = [pulse.Spring {}; 3]
+}
+
+impl pulse.Piece for Liqacc {
+    fn frame(mut s: Liqacc, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let x = f.cx - 140.0
+        if f.key == .Down { s.on = (s.on + 1) % 3 }
+        if f.key == .Up { s.on = (s.on + 2) % 3 }
+        if f.cue && f.beat % 2 == 1 { s.at = (s.at + 1) % 3 }
+        let hit: u64 = 3
+        if f.click && f.key != .None { hit = s.on }
+        let y = f.cy - 104.0
+        for i in 0..3u64 {
+            let u = s.u[i].go(f, if i == s.at { 1.0 } else { 0.0 }, 170.0, 12.0)
+            let h = 49.0 + u * 40.0
+            let b = s.u[i].v * 1.5
+            if f.key == .None && f.tapped(x, y, 280.0, h) { hit = i }
+            p.start()
+            p.move_to(x + 18.0, y)
+            p.quad_to(f.cx, y - b, x + 262.0, y)
+            p.quad_to(x + 280.0, y, x + 280.0, y + 18.0)
+            p.line_to(x + 280.0, y + h - 18.0)
+            p.quad_to(x + 280.0, y + h, x + 262.0, y + h)
+            p.quad_to(f.cx, y + h + b, x + 18.0, y + h)
+            p.quad_to(x, y + h, x, y + h - 18.0)
+            p.line_to(x, y + 18.0)
+            p.quad_to(x, y, x + 18.0, y)
+            p.close()
+            p.fill_with(pulse.mix(pulse.hex(0x2a2130), p.theme.accent, pulse.unit(u)))
+            if f.focus && s.on == i { p.stroke_with(2.0, p.theme.glow) }
+            p.bold(s.items[i].ask, x + 20.0, y + 25.0, 16.0, .Left, p.theme.text)
+            p.save()
+            p.shift(x + 254.0, y + 25.0)
+            p.spin(u * 2.356)
+            p.seg(-7.0, 0.0, 7.0, 0.0, 2.6, p.theme.text)
+            p.seg(0.0, -7.0, 0.0, 7.0, 2.6, p.theme.text)
+            p.restore()
+            let seen = pulse.unit(u * 1.6 - 0.6)
+            if seen > 0.02 { p.say(s.items[i].answer, x + 20.0, y + 61.0, 15.0, .Left, pulse.fade(p.theme.text, seen)) }
+            y += h + 4.0
+        }
+        if hit < 3 {
+            s.on = hit
+            s.at = if s.at == hit { 3 } else { hit }
+            pulse.Out.Pick { ix: s.at }
+        } else { .Idle }
+    }
+}

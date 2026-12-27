@@ -1,0 +1,82 @@
+namespace pulse.menus
+
+const TAGS: u64 = 16
+
+/// Tag sphere: spin a whole menu and pick what comes to the front.
+pub struct Sphere {
+    pub items: [str; 16] = ["Design", "Motion", "Physics", "Colour", "Type", "Sound", "Layout", "Icons", "Forms", "Charts", "Lists", "Media", "Menus", "Cards", "Touch", "Voice"]
+    turn: f32 = 0.0
+    tip: f32 = 0.25
+    /// Spin and tip, in radians a second.
+    spin: f32 = 0.4
+    nod: f32 = 0.0
+    last: pulse.Pt = pulse.pt(0.0, 0.0)
+    held: bool = false
+    dragged: bool = false
+    /// Seconds since a pick.
+    age: f32 = 9.0
+}
+
+impl pulse.Piece for Sphere {
+    fn frame(mut s: Sphere, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        if f.press && f.key == .None && f.over {
+            s.held = true
+            s.dragged = false
+            s.last = pulse.pt(f.x, f.y)
+        }
+        if s.held {
+            let dx = f.x - s.last.x
+            let dy = f.y - s.last.y
+            s.turn -= dx * 0.008
+            s.tip = pulse.clamp(s.tip + dy * 0.006, -0.9, 0.9)
+            let rate = 1.0 / pulse.max(f.dt, 0.004)
+            s.spin = s.spin * 0.7 - dx * 0.008 * rate * 0.3
+            s.nod = s.nod * 0.7 + dy * 0.006 * rate * 0.3
+            if pulse.abs(dx) + pulse.abs(dy) > 2.0 { s.dragged = true }
+            s.last = pulse.pt(f.x, f.y)
+        }
+        if !f.down { s.held = false }
+        if f.key == .Left { s.spin = 2.4 }
+        if f.key == .Right { s.spin = -2.4 }
+        if !s.held {
+            if f.still && f.key != .None && f.key != .Enter && f.key != .Space { s.turn += s.spin * 0.16 } else if !f.still {
+                s.spin += (0.36 - s.spin) * pulse.min(1.0, f.dt * 1.5)
+                s.nod = s.nod * pulse.max(0.0, 1.0 - f.dt * 2.0)
+                s.turn += s.spin * f.dt
+                s.tip = pulse.clamp(s.tip + s.nod * f.dt, -0.9, 0.9)
+            }
+        }
+        let c = pulse.cos(s.tip)
+        let k = pulse.sin(s.tip)
+        let at: [pulse.Pt; 16] = [pulse.pt(0.0, 0.0); 16]
+        let deep: [f32; 16] = [0.0; 16]
+        let order: [u64; 16] = [0; 16]
+        for i in 0..TAGS {
+            let y = 1.0 - (i.to_f32() + 0.5) / 8.0
+            let a = i.to_f32() * 2.39996 + s.turn
+            let q = pulse.sqrt(1.0 - y * y)
+            let z = pulse.sin(a) * q
+            at[i] = pulse.pt(f.cx + pulse.cos(a) * q * pulse.min(230.0, f.w * 0.38), f.cy - (y * c - z * k) * 92.0)
+            deep[i] = z * c + y * k
+            // Far to near, by insertion: sixteen names barely change order between frames.
+            let j = i
+            while j > 0 && deep[order[j - 1]] > deep[i] {
+                order[j] = order[j - 1]
+                j -= 1
+            }
+            order[j] = i
+        }
+        let front = order[TAGS - 1]
+        let hit = f.click && !s.dragged
+        if hit { s.age = 0.0 }
+        for j in 0..TAGS {
+            let i = order[j]
+            let z = (deep[i] + 1.0) * 0.5
+            let first = i == front
+            let pop: f32 = if first && s.age < 0.5 && !f.still { 1.0 + 0.25 * (1.0 - s.age * 2.0) } else { 1.0 }
+            p.tx(s.items[i], at[i].x, at[i].y, (13.0 + z * 17.0) * pop, if first { pulse.hex(0xff6b79) } else { pulse.fade(p.theme.text, 0.12 + z * z * 0.88) })
+        }
+        if hit { pulse.Out.Pick { ix: front } } else { .Idle }
+    }
+}

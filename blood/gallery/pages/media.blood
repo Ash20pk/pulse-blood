@@ -1,0 +1,40 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Media {
+    cover_: pulse.media.Cover = pulse.media.Cover {}
+    ba_: pulse.media.Ba = pulse.media.Ba {}
+    lensz_: pulse.media.Lensz = pulse.media.Lensz {}
+    audio_: pulse.media.Audio = pulse.media.Audio {}
+    vinyl_: pulse.media.Vinyl = pulse.media.Vinyl {}
+    pix_: pulse.media.Pix = pulse.media.Pix {}
+    ripp_: pulse.media.Ripp = pulse.media.Ripp {}
+    tape_: pulse.media.Tape = pulse.media.Tape {}
+}
+
+pub fn Media.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        wide("Cover flow", "Slide through, the middle one steps out")
+        wide("Before and after", "A liquid edge between two moments")
+        cell("Liquid lens", "Glass that magnifies")
+        wide("Audio scrubber", "The wave swells at the playhead")
+        cell("Vinyl player", "Lift the arm to play")
+        cell("Pixel reveal", "Detail arrives in waves")
+        cell("Rippling photo", "Touch the water")
+        wide("Film strip", "Drag the reel, it keeps rolling")
+    ]
+}
+
+pub fn Media.paint(mut s: pulse.gallery.Media, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.cover_.frame(mut p, f)
+        1 => s.ba_.frame(mut p, f)
+        2 => s.lensz_.frame(mut p, f)
+        3 => s.audio_.frame(mut p, f)
+        4 => s.vinyl_.frame(mut p, f)
+        5 => s.pix_.frame(mut p, f)
+        6 => s.ripp_.frame(mut p, f)
+        7 => s.tape_.frame(mut p, f)
+        _ => .Idle
+    }
+}

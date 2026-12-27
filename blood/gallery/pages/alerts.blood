@@ -1,0 +1,46 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Alerts {
+    toast_: pulse.alerts.Toast = pulse.alerts.Toast {}
+    bell_: pulse.alerts.Bell = pulse.alerts.Bell {}
+    badge_: pulse.alerts.Badge = pulse.alerts.Badge {}
+    beacon_: pulse.alerts.Beacon = pulse.alerts.Beacon {}
+    quake_: pulse.alerts.Quake = pulse.alerts.Quake {}
+    strip_: pulse.alerts.Strip = pulse.alerts.Strip {}
+    undo_: pulse.alerts.Undo = pulse.alerts.Undo {}
+    pile_: pulse.alerts.Pile = pulse.alerts.Pile {}
+    isle_: pulse.alerts.Isle = pulse.alerts.Isle {}
+    bubs_: pulse.alerts.Bubs = pulse.alerts.Bubs {}
+}
+
+pub fn Alerts.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        cell("Dust toasts", "Click one and it turns to dust")
+        cell("Ringing bell", "Click to ring it")
+        cell("Sticky badge", "Drag it until it snaps")
+        cell("Status beacon", "Each state has a rhythm")
+        wide("Seismic alert", "The needle jumps when something breaks")
+        wide("Ribbon banner", "Announcements that wave")
+        cell("Burning undo", "The fuse is your time left")
+        cell("Notification pile", "Open the pile with a click")
+        cell("Morphing island", "One shape, many states")
+        cell("Rising bubbles", "Pop them to clear")
+    ]
+}
+
+pub fn Alerts.paint(mut s: pulse.gallery.Alerts, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.toast_.frame(mut p, f)
+        1 => s.bell_.frame(mut p, f)
+        2 => s.badge_.frame(mut p, f)
+        3 => s.beacon_.frame(mut p, f)
+        4 => s.quake_.frame(mut p, f)
+        5 => s.strip_.frame(mut p, f)
+        6 => s.undo_.frame(mut p, f)
+        7 => s.pile_.frame(mut p, f)
+        8 => s.isle_.frame(mut p, f)
+        9 => s.bubs_.frame(mut p, f)
+        _ => .Idle
+    }
+}

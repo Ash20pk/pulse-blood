@@ -1,0 +1,64 @@
+namespace pulse.buttons
+
+/// Touch to verify: hold and the print is read from the bottom up.
+pub struct Scan {
+    pub good: ui.Color = ui.Color.from_rgb(0x5ce6a1, 1.0)
+    read: f32 = 0.0
+    held: bool = false
+    /// Seconds left of the green moment.
+    ok: f32 = 0.0
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+priv fn print(mut p: pulse.Pen, f: pulse.Frame, c: ui.Color, w: f32) {
+    for i in 0..9u64 {
+        let q = i.to_f32()
+        let r = 6.0 + q * 6.4
+        for k in 0..3u64 {
+            let a = q * 1.9 + k.to_f32() * 2.09
+            p.oval_line(f.cx, f.cy + 4.0, r * 0.82, r * 1.06, 0.0, a, a + 1.35 + (i % 3).to_f32() * 0.2, w, c)
+        }
+    }
+}
+
+impl pulse.Piece for Scan {
+    fn frame(mut s: Scan, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let out: pulse.Out = .Idle
+        if f.press && (f.key != .None || f.hit(120.0, 140.0)) { s.held = true }
+        // A key press cannot be held here, so it reads all the way by itself.
+        if f.release && f.key == .None { s.held = false }
+        if f.cue { s.held = f.beat % 5 < 2 }
+        if s.ok > 0.0 {
+            s.ok -= f.dt
+            if s.ok <= 0.0 {
+                s.read = 0.0
+                s.held = false
+            }
+        } else {
+            s.read = pulse.unit(s.read + (if s.held { f.dt / 1.3 } else { f.dt * -1.5 }))
+            if s.read >= 1.0 {
+                s.ok = 1.5
+                s.sparks.boom(f, f.cx, f.cy, 60, 300.0, 0.0)
+                out = .Fired
+            }
+        }
+        let done = s.ok > 0.0
+        let c: f32 = if done { 1.0 } else { s.read }
+        print(mut p, f, p.theme.quiet, 2.6)
+        if c > 0.0 {
+            let y = f.cy + 72.0 - c * 144.0
+            let col = if done { s.good } else { p.theme.bright }
+            p.save()
+            p.clip_box(0.0, y, f.w, 220.0, 0.0)
+            print(mut p, f, pulse.fade(col, 0.16), 10.0)
+            print(mut p, f, col, 3.0)
+            p.restore()
+            if !done {
+                p.shadow(f.cx - 62.0, y - 1.0, 124.0, 2.0, 1.0, 10.0, pulse.hexa(0xff3d4f, 0.6))
+                p.box(f.cx - 62.0, y - 1.0, 124.0, 2.0, 1.0, pulse.hex(0xffd9dc))
+            }
+        }
+        s.sparks.paint(mut p, f, 0.0, s.good)
+        out
+    }
+}

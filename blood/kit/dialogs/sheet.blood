@@ -1,0 +1,57 @@
+namespace pulse.dialogs
+
+/// Elastic sheet: pull it up, or tap. Its top edge bends under your finger.
+pub struct Sheet {
+    pub title: str = "Share"
+    pub open: bool = true
+    from: f32 = 0.0
+    held: bool = false
+    dragged: bool = false
+    u: pulse.Spring = pulse.Spring {}
+    bow: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Sheet {
+    fn frame(mut s: Sheet, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let x = f.cx - 76.0
+        let y = f.cy - 102.0
+        if f.press && f.key == .None && f.hit(170.0, 210.0) {
+            s.held = true
+            s.dragged = false
+            s.from = f.y
+        }
+        let pull: f32 = if s.held { s.from - f.y } else { 0.0 }
+        if pulse.abs(pull) > 5.0 { s.dragged = true }
+        let hit = (f.click && f.key != .None) || (f.key == .Up && !s.open) || (f.key == .Down && s.open)
+        if s.held && !f.down {
+            hit = !s.dragged || (s.open && pull < -40.0) || (!s.open && pull > 40.0)
+            s.held = false
+        }
+        if hit || (f.cue && f.beat % 2 == 1) { s.open = !s.open }
+        let rest: f32 = if s.open { 118.0 } else { 30.0 }
+        // Past its stops the sheet gives only a third of what you pull.
+        let want = rest + (if s.held { pull } else { 0.0 })
+        let to = if want > 118.0 { 118.0 + (want - 118.0) * 0.33 } else if want < 30.0 { pulse.max(12.0, 30.0 + (want - 30.0) * 0.33) } else { want }
+        let u = if s.held { s.u.go(f, to, 700.0, 45.0) } else { s.u.go(f, to, 130.0, 9.0) }
+        let bow = s.bow.go(f, pulse.clamp(s.u.v * 0.045, -24.0, 24.0), 220.0, 10.0)
+        p.box(x, y, 152.0, 204.0, 26.0, pulse.hex(0x1d1822))
+        p.save()
+        p.clip_box(x, y, 152.0, 204.0, 26.0)
+        for i in 0..5u64 { p.box(x + 14.0, y + 18.0 + i.to_f32() * 32.0, 124.0, 24.0, 8.0, if i % 2 == 1 { pulse.hex(0x2c2533) } else { pulse.hex(0x5b0f2e) }) }
+        p.box(x, y, 152.0, 204.0, 0.0, pulse.fade(p.theme.page, pulse.unit(u / 118.0) * 0.7))
+        let top = y + 204.0 - u
+        p.start()
+        p.move_to(x, y + 244.0)
+        p.line_to(x, top + 12.0)
+        p.quad_to(f.cx, top - bow * 1.6, x + 152.0, top + 12.0)
+        p.line_to(x + 152.0, y + 244.0)
+        p.close()
+        p.fill_with(pulse.hex(0xf4eef0))
+        p.box(f.cx - 18.0, top + 14.0 - bow * 0.6, 36.0, 5.0, 3.0, pulse.hex(0xa79eac))
+        p.tx(s.title, f.cx, top + 40.0, 16.0, pulse.hex(0x100e12))
+        for i in 0..3u64 { p.dot(f.cx - 42.0 + i.to_f32() * 42.0, top + 78.0 + bow * 0.3, 15.0, if i == 0 { p.theme.accent } else if i == 1 { pulse.hex(0x7a2bd0) } else { pulse.hex(0x2f62c4) }) }
+        p.restore()
+        p.box_line(x, y, 152.0, 204.0, 26.0, 2.5, pulse.hex(0x6b5f72))
+        if hit { pulse.Out.On { on: s.open } } else { .Idle }
+    }
+}

@@ -1,0 +1,103 @@
+namespace pulse.charts
+
+const KNOTS: u64 = 73
+
+@derive(Copy)
+struct Knot { o: f32 = 0.0, v: f32 = 0.0 }
+
+/// Elastic chart: pull the line and let it ring.
+pub struct Rope {
+    pub title: str = "Growth, sample"
+    /// 0..1 each, at least two.
+    pub values: Vec<f32> = [0.3, 0.42, 0.36, 0.55, 0.5, 0.7, 0.62, 0.78, 0.74, 0.92]
+    knots: [pulse.charts.Knot; 73] = [pulse.charts.Knot {}; 73]
+    dice: pulse.Dice = pulse.Dice.new(12)
+}
+
+impl pulse.Piece for Rope {
+    fn frame(mut s: Rope, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = s.values.len()
+        if n < 2 { return .Idle }
+        let spans = (n - 1).to_f32()
+        let left = 26.0
+        let w = f.w - 52.0
+        let rest: [f32; 73] = [0.0; 73]
+        let pull: [f32; 73] = [0.0; 73]
+        for i in 0..KNOTS {
+            let u = i.to_f32() / 72.0 * spans
+            let k = pulse.min(u, spans - 0.001).to_u64()
+            rest[i] = f.h - 62.0 - pulse.lerp(s.values[k], s.values[k + 1], pulse.ease(u - k.to_f32())) * (f.h - 118.0)
+            if f.over {
+                let dx = left + i.to_f32() / 72.0 * w - f.x
+                if pulse.abs(f.y - rest[i]) < 95.0 { pull[i] = 1500.0 * pulse.exp(dx * dx / -700.0) }
+            }
+        }
+        if (f.cue && f.beat % 2 == 1) || (f.click && f.key != .None) {
+            let c = s.dice.span(12.0, 60.0)
+            for i in 0..KNOTS {
+                let d = i.to_f32() - c
+                s.knots[i].v -= 620.0 * pulse.exp(d * d / -40.0)
+            }
+        }
+        if f.still { for i in 0..KNOTS { s.knots[i] = pulse.charts.Knot {} } } else {
+            // Six small steps: the string is too stiff for one big one.
+            let g = pulse.min(f.dt, 0.033) / 6.0
+            for _ in 0..6u64 {
+                let before: f32 = 0.0
+                for i in 0..KNOTS {
+                    let q = s.knots[i]
+                    let after: f32 = if i + 1 < KNOTS { s.knots[i + 1].o } else { 0.0 }
+                    q.v += ((before + after - 2.0 * q.o) * 5200.0 - q.o * 60.0 - q.v * 1.5 + (f.y - rest[i] - q.o) * pull[i]) * g
+                    before = q.o
+                    s.knots[i].v = q.v
+                }
+                for i in 0..KNOTS { s.knots[i].o += s.knots[i].v * g }
+            }
+        }
+        let low = f.h - 48.0
+        let top = pulse.fade(p.theme.accent, 0.42)
+        let none = pulse.fade(p.theme.accent, 0.0)
+        p.start()
+        for i in 0..KNOTS { p.line_to(left + i.to_f32() / 72.0 * w, rest[i] + s.knots[i].o) }
+        let wash = pulse.down(40.0, f.h - 40.0, top, none)
+        for i in 1..KNOTS {
+            let a = p.pts[i - 1]
+            let b = p.pts[i]
+            quad(mut p, a, b, low, wash)
+        }
+        p.stroke_with(14.0, pulse.fade(p.theme.bright, 0.1))
+        p.stroke_with(8.0, pulse.fade(p.theme.bright, 0.16))
+        p.stroke_with(3.4, p.theme.bright)
+        for i in 0..n {
+            let k = (i.to_f32() / spans * 72.0 + 0.5).to_u64()
+            let x = left + i.to_f32() / spans * w
+            let y = rest[k] + s.knots[k].o
+            p.dot(x, y, 6.0 + pulse.min(5.0, pulse.abs(s.knots[k].o) * 0.16), pulse.hex(0xffffff))
+            p.dot(x, y, 3.0, p.theme.accent)
+        }
+        p.bold(s.title, 24.0, 30.0, 15.0, .Left, p.theme.text)
+        .Idle
+    }
+}
+/// The wash under one span of the line, in four bands so the fade stays smooth.
+priv fn quad(mut p: pulse.Pen, a: pulse.Pt, b: pulse.Pt, low: f32, f: pulse.Paint) {
+    let ink = match f {
+        .Linear { ramp, y0, y1, .. } => (ramp, y0, y1)
+        _ => { return }
+    }
+    let (ramp, y0, y1) = ink
+    for k in 0..4u64 {
+        let u0 = k.to_f32() / 4.0
+        let u1 = (k + 1).to_f32() / 4.0
+        let a0 = pulse.pt(a.x, pulse.lerp(a.y, low, u0))
+        let a1 = pulse.pt(a.x, pulse.lerp(a.y, low, u1))
+        let b0 = pulse.pt(b.x, pulse.lerp(b.y, low, u0))
+        let b1 = pulse.pt(b.x, pulse.lerp(b.y, low, u1))
+        let ca0 = ramp.sample((a0.y - y0) / (y1 - y0))
+        let ca1 = ramp.sample((a1.y - y0) / (y1 - y0))
+        let cb0 = ramp.sample((b0.y - y0) / (y1 - y0))
+        let cb1 = ramp.sample((b1.y - y0) / (y1 - y0))
+        p.tri3(a0, b0, b1, ca0, cb0, cb1, false)
+        p.tri3(a0, b1, a1, ca0, cb1, ca1, false)
+    }
+}

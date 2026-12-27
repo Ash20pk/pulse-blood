@@ -1,0 +1,44 @@
+namespace pulse.pickers
+
+/// Mood slider: a face that means it.
+pub struct Mood { pub value: f32 = 0.8, held: bool = false, u: pulse.Spring = pulse.Spring {} }
+
+impl pulse.Piece for Mood {
+    fn frame(mut s: Mood, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.value
+        s.value = f.slide(mut s.held, s.value, 220.0, 200.0)
+        let moved = s.value != was
+        if f.cue {
+            let k = f.beat % 5
+            s.value = if k == 0 { 0.9 } else if k == 1 { 0.55 } else if k == 2 { 0.15 } else if k == 3 { 0.4 } else { 1.0 }
+        }
+        let v = s.u.go(f, s.value, 90.0, 10.0)
+        let q = pulse.unit(v)
+        let c = if q < 0.5 { pulse.mix(pulse.hex(0x3f5f96), pulse.hex(0xc9871f), q * 2.0) } else { pulse.mix(pulse.hex(0xc9871f), p.theme.accent, q * 2.0 - 1.0) }
+        let glad = v > 0.85
+        let y = f.cy - 22.0 - (if glad { pulse.abs(pulse.sin(f.t * 7.0)) * 8.0 } else { 0.0 })
+        let white = pulse.hex(0xffffff)
+        let shine = pulse.ramp(v, 0.76, 0.86)
+        if shine > 0.0 {
+            for i in 0..12u64 {
+                let a = i.to_f32() / 12.0 * pulse.TAU + f.t
+                p.seg(f.cx + pulse.cos(a) * 72.0, y + pulse.sin(a) * 72.0, f.cx + pulse.cos(a) * (72.0 + 10.0 * shine), y + pulse.sin(a) * (72.0 + 10.0 * shine), 4.0, pulse.hexa(0xffb36b, shine))
+            }
+        }
+        p.dot(f.cx, y, 60.0, c)
+        let blink = !f.still && pulse.wrap(f.t, 3.7) < 0.12
+        for k in 0..2u64 {
+            let x = f.cx + (if k == 0 { -21.0 } else { 21.0 })
+            if glad { p.arc(x, y - 8.0, 9.0, 3.4, 6.02, 5.0, white) } else { p.oval(x, y - 12.0, 6.0, if blink { 1.0 } else { 11.0 - (1.0 - q) * 3.0 }, 0.0, white) }
+        }
+        let k = (v - 0.45) * 42.0
+        p.start()
+        p.move_to(f.cx - 25.0, y + 19.0 - k * 0.28)
+        p.quad_to(f.cx, y + 19.0 + k, f.cx + 25.0, y + 19.0 - k * 0.28)
+        p.stroke_with(6.0, white)
+        p.box(f.cx - 110.0, f.cy + 66.0, 220.0, 8.0, 4.0, pulse.hex(0x37303e))
+        p.box(f.cx - 110.0, f.cy + 66.0, q * 220.0, 8.0, 4.0, c)
+        p.dot(f.cx - 110.0 + q * 220.0, f.cy + 70.0, 13.0, white)
+        if moved { pulse.Out.Value { v: s.value } } else { .Idle }
+    }
+}

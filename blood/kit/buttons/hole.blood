@@ -1,0 +1,61 @@
+namespace pulse.buttons
+
+@derive(Copy)
+struct Speck { a: f32, r: f32, v: f32 }
+
+/// Black hole: hold to feed it, let go and it throws everything back.
+pub struct Hole {
+    pub label: str = "Hold"
+    pub specks: u64 = 230
+    ring: Vec<pulse.buttons.Speck> = []
+    pull: pulse.Spring = pulse.Spring {}
+    held: bool = false
+    dice: pulse.Dice = pulse.Dice.new(11)
+}
+
+priv fn trails(s: pulse.buttons.Hole, mut p: pulse.Pen, f: pulse.Frame, front: bool, c: f32) {
+    for q in s.ring {
+        if (pulse.sin(q.a) > 0.0) != front { continue }
+        let e = pulse.max(0.0, 1.0 - (q.r - 46.0) / 105.0)
+        let col: u32 = if e > 0.75 { 0xffffff } else if e > 0.4 { 0xff7a5c } else { 0xcf1b2b }
+        p.oval_line(f.cx, f.cy, q.r, q.r * 0.34, -0.22, q.a - 0.08 - e * 0.16 - c * 0.35, q.a, 1.0 + e * 1.4, pulse.hexa(col, 0.25 + e * 0.75))
+    }
+}
+
+impl pulse.Piece for Hole {
+    fn frame(mut s: Hole, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        while s.ring.len() < s.specks {
+            let a = s.dice.roll() * pulse.TAU
+            let r = s.dice.span(50.0, 145.0)
+            s.ring.push(Speck { a, r, v: 0.0 })
+        }
+        let was = s.held
+        if f.press && (f.key != .None || pulse.hypot(f.x - f.cx, f.y - f.cy) < 50.0) { s.held = true }
+        if f.release { s.held = false }
+        if f.cue { s.held = f.beat % 4 < 2 }
+        // A key goes down and up in one frame, so it counts as a whole hold.
+        let fired = (was && !s.held) || (f.click && f.key != .None)
+        let c = s.pull.go(f, if s.held { 1.0 } else { 0.0 }, 14.0, 7.0)
+        if !f.still {
+            for i in 0..s.ring.len() {
+                let q = s.ring[i]
+                if fired { q.v = s.dice.span(120.0, 450.0) }
+                q.a += f.dt * (95.0 / q.r) * (1.3 + c * 5.0)
+                q.v *= 1.0 - f.dt * 2.4
+                q.r += (q.v - 6.0 - c * 120.0) * f.dt
+                if q.r < 46.0 { q.r = s.dice.span(100.0, 150.0) }
+                if q.r > 260.0 {
+                    q.r = 150.0
+                    q.v = 0.0
+                }
+                s.ring[i] = q
+            }
+        }
+        trails(s, mut p, f, false, c)
+        p.dot_paint(f.cx, f.cy, 66.0 + c * 16.0, pulse.radial(f.cx, f.cy, 66.0 + c * 16.0, pulse.ramp3(pulse.hexa(0xff7850, 0.9), 0.52, pulse.hexa(0xff7850, 0.85), pulse.hexa(0xcf1b2b, 0.0))))
+        p.dot(f.cx, f.cy, 43.0 - c * 5.0, pulse.hex(0x000000))
+        p.tx(s.label, f.cx, f.cy, 16.0, p.theme.text)
+        trails(s, mut p, f, true, c)
+        if fired { .Fired } else { .Idle }
+    }
+}

@@ -1,0 +1,129 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub const PAGE_COUNT: u64 = 20
+pub const PIECE_COUNT: u64 = 219
+
+pub struct Pages {
+    buttons: pulse.gallery.Buttons = pulse.gallery.Buttons {}
+    inputs: pulse.gallery.Inputs = pulse.gallery.Inputs {}
+    toggles: pulse.gallery.Toggles = pulse.gallery.Toggles {}
+    pickers: pulse.gallery.Pickers = pulse.gallery.Pickers {}
+    forms: pulse.gallery.Forms = pulse.gallery.Forms {}
+    cards: pulse.gallery.Cards = pulse.gallery.Cards {}
+    lists: pulse.gallery.Lists = pulse.gallery.Lists {}
+    charts: pulse.gallery.Charts = pulse.gallery.Charts {}
+    navigation: pulse.gallery.Navigation = pulse.gallery.Navigation {}
+    menus: pulse.gallery.Menus = pulse.gallery.Menus {}
+    dialogs: pulse.gallery.Dialogs = pulse.gallery.Dialogs {}
+    alerts: pulse.gallery.Alerts = pulse.gallery.Alerts {}
+    loaders: pulse.gallery.Loaders = pulse.gallery.Loaders {}
+    text: pulse.gallery.Text = pulse.gallery.Text {}
+    avatars: pulse.gallery.Avatars = pulse.gallery.Avatars {}
+    content: pulse.gallery.Content = pulse.gallery.Content {}
+    media: pulse.gallery.Media = pulse.gallery.Media {}
+    chat: pulse.gallery.Chat = pulse.gallery.Chat {}
+    heroes: pulse.gallery.Heroes = pulse.gallery.Heroes {}
+    sections: pulse.gallery.Sections = pulse.gallery.Sections {}
+}
+
+pub fn title_of(page: u64) -> str {
+    match page {
+        0 => "Buttons"
+        1 => "Inputs"
+        2 => "Toggles and choices"
+        3 => "Sliders and pickers"
+        4 => "Forms"
+        5 => "Cards"
+        6 => "Lists and tables"
+        7 => "Charts"
+        8 => "Navigation"
+        9 => "Menus and commands"
+        10 => "Dialogs and overlays"
+        11 => "Notifications"
+        12 => "Loaders and progress"
+        13 => "Text effects"
+        14 => "Avatars, badges and tags"
+        15 => "Accordions and content"
+        16 => "Media"
+        17 => "Chat and voice"
+        18 => "Heroes and backgrounds"
+        19 => "Website sections"
+        _ => ""
+    }
+}
+pub fn slug_of(page: u64) -> str {
+    match page {
+        0 => "buttons"
+        1 => "inputs"
+        2 => "toggles"
+        3 => "pickers"
+        4 => "forms"
+        5 => "cards"
+        6 => "lists"
+        7 => "charts"
+        8 => "navigation"
+        9 => "menus"
+        10 => "dialogs"
+        11 => "alerts"
+        12 => "loaders"
+        13 => "text"
+        14 => "avatars"
+        15 => "content"
+        16 => "media"
+        17 => "chat"
+        18 => "heroes"
+        19 => "sections"
+        _ => ""
+    }
+}
+pub fn cells_of(page: u64) -> Vec<pulse.gallery.Cell> {
+    match page {
+        0 => pulse.gallery.Buttons.cells()
+        1 => pulse.gallery.Inputs.cells()
+        2 => pulse.gallery.Toggles.cells()
+        3 => pulse.gallery.Pickers.cells()
+        4 => pulse.gallery.Forms.cells()
+        5 => pulse.gallery.Cards.cells()
+        6 => pulse.gallery.Lists.cells()
+        7 => pulse.gallery.Charts.cells()
+        8 => pulse.gallery.Navigation.cells()
+        9 => pulse.gallery.Menus.cells()
+        10 => pulse.gallery.Dialogs.cells()
+        11 => pulse.gallery.Alerts.cells()
+        12 => pulse.gallery.Loaders.cells()
+        13 => pulse.gallery.Text.cells()
+        14 => pulse.gallery.Avatars.cells()
+        15 => pulse.gallery.Content.cells()
+        16 => pulse.gallery.Media.cells()
+        17 => pulse.gallery.Chat.cells()
+        18 => pulse.gallery.Heroes.cells()
+        19 => pulse.gallery.Sections.cells()
+        _ => []
+    }
+}
+pub fn paint_of(mut s: pulse.gallery.Pages, page: u64, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match page {
+        0 => s.buttons.paint(ix, mut p, f)
+        1 => s.inputs.paint(ix, mut p, f)
+        2 => s.toggles.paint(ix, mut p, f)
+        3 => s.pickers.paint(ix, mut p, f)
+        4 => s.forms.paint(ix, mut p, f)
+        5 => s.cards.paint(ix, mut p, f)
+        6 => s.lists.paint(ix, mut p, f)
+        7 => s.charts.paint(ix, mut p, f)
+        8 => s.navigation.paint(ix, mut p, f)
+        9 => s.menus.paint(ix, mut p, f)
+        10 => s.dialogs.paint(ix, mut p, f)
+        11 => s.alerts.paint(ix, mut p, f)
+        12 => s.loaders.paint(ix, mut p, f)
+        13 => s.text.paint(ix, mut p, f)
+        14 => s.avatars.paint(ix, mut p, f)
+        15 => s.content.paint(ix, mut p, f)
+        16 => s.media.paint(ix, mut p, f)
+        17 => s.chat.paint(ix, mut p, f)
+        18 => s.heroes.paint(ix, mut p, f)
+        19 => s.sections.paint(ix, mut p, f)
+        _ => .Idle
+    }
+}

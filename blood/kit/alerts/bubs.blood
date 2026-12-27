@@ -1,0 +1,61 @@
+namespace pulse.alerts
+
+const SOAP: [u32; 6] = [0xcf1b2b, 0x7a2bd0, 0x2f62c4, 0x16794a, 0xa3441a, 0x8a2a6d]
+
+@derive(Copy)
+struct Bubble { x: f32 = 0.0, y: f32 = 0.0, r: f32 = 0.0 }
+
+/// Rising bubbles: one for each person waiting. Pop them to clear.
+pub struct Bubs {
+    pub items: [str; 6] = ["M", "K", "J", "S", "A", "R"]
+    /// Where each one floats: `x` is a share of the width.
+    all: [pulse.alerts.Bubble; 6] = [pulse.alerts.Bubble {}; 6]
+    set: bool = false
+    dice: pulse.Dice = pulse.Dice.new(15)
+    bits: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Bubs {
+    fn frame(mut s: Bubs, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if !s.set {
+            s.set = true
+            for i in 0..6u64 {
+                let n = i.to_f32()
+                s.all[i] = pulse.alerts.Bubble { x: 0.14 + n * 0.145, y: if f.still { 60.0 + pulse.hash(n) * 110.0 } else { 60.0 + pulse.hash(n) * 200.0 }, r: 20.0 + pulse.hash(n + 7.0) * 14.0 }
+            }
+        }
+        let popped: u64 = 6
+        p.save()
+        p.clip_box(0.0, 0.0, f.w, f.h - 44.0, 0.0)
+        for i in 0..6u64 {
+            let b = s.all[i]
+            let n = i.to_f32()
+            if !f.still {
+                b.y -= f.dt * (22.0 + b.r * 0.6)
+                b.x += pulse.sin(f.t * 1.6 + n * 2.0) * 21.0 * f.dt / f.w
+                if b.y < -40.0 { b.y = f.h + 30.0 }
+            }
+            let x = b.x * f.w
+            // The keyboard pops the highest one it can see; a click pops what it touches.
+            let hit = f.click && popped == 6 && b.y < f.h - 44.0 && (f.key != .None || pulse.hypot(f.x - x, f.y - b.y) < b.r + 8.0)
+            if hit {
+                popped = i
+                s.bits.boom(f, x, b.y, 16, 170.0, 0.0)
+                b.y = if f.still { s.dice.span(50.0, 180.0) } else { s.dice.span(320.0, 410.0) }
+            }
+            s.all[i] = b
+            if b.y > f.h + 40.0 { continue }
+            let k = 1.0 + pulse.sin(f.t * 4.0 + n) * 0.04
+            p.save()
+            p.shift(x, b.y)
+            p.zoom(k, 2.0 - k)
+            p.dot(0.0, 0.0, b.r, pulse.hex(SOAP[i]))
+            p.arc(0.0, 0.0, b.r - 5.0, 3.5, 4.5, 3.0, pulse.hexa(0xffffff, 0.35))
+            p.tx(s.items[i], 0.0, 0.0, b.r * 0.8, p.theme.text)
+            p.restore()
+        }
+        p.restore()
+        s.bits.paint(mut p, f, 200.0, p.theme.glow)
+        if popped < 6 { pulse.Out.Pick { ix: popped } } else { .Idle }
+    }
+}

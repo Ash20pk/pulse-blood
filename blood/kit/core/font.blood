@@ -1,0 +1,139 @@
+/// Text as shapes: the baked outlines, flattened and split into triangles once, so a letter can be filled with
+/// liquid, tilted, shattered or waved like any other shape.
+namespace pulse.font
+
+const EXTRA: [u32; 22] = [0xA0, 0xB0, 0xB7, 0xD7, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x20AC, 0xA3, 0x2190, 0x2191, 0x2192, 0x2193, 0x2318, 0x21B5, 0x2713, 0x2212]
+/// Letters a face can hold: ASCII from the space, then `EXTRA`.
+pub const SLOTS: u64 = 117
+
+@derive(Copy, Eq)
+pub enum Face { Semibold, Regular, Mono }
+
+/// One letter: its advance, and where its outline and its two meshes sit in the book.
+@derive(Copy)
+pub struct Glyph {
+    pub advance: f32 = 0.0
+    pub ends_from: u64 = 0
+    pub ends_to: u64 = 0
+    pub ears_from: u64 = 0
+    pub ears_to: u64 = 0
+}
+
+/// Every face at one smoothness. `pts` are ems, y down from the baseline.
+pub struct Book {
+    pub glyphs: Vec<pulse.font.Glyph>
+    pub pts: Vec<pulse.Pt>
+    pub ends: Vec<u64>
+    pub ears: Vec<pulse.Ear>
+}
+
+pub fn slot(code: u32) -> u64 {
+    if code >= 32 && code < 127 { return (code - 32).to_u64() }
+    for i in 0..EXTRA.len() { if EXTRA[i] == code { return 95 + i } }
+    31
+}
+
+fn num(d: [u8], at: u64) -> f32 { (d[at].to_i64() * 87 + d[at + 1].to_i64() - 40 * 88 - 2500).to_f32() }
+
+/// Opens the three baked faces, turning each curve into `steps` straight sides.
+pub fn Book.open(steps: u64) -> pulse.font.Book { pulse.font.Book.read(pulse.font.SEMIBOLD, pulse.font.REGULAR, pulse.font.MONO, steps) }
+
+/// The same from faces the caller holds, such as a web page that loads them once for every piece.
+pub fn Book.read(semibold: [u8], regular: [u8], mono: [u8], steps: u64) -> pulse.font.Book {
+    let b = pulse.font.Book {
+        glyphs: Vec.filled<pulse.font.Glyph>(SLOTS * 3, pulse.font.Glyph {})
+        pts: Vec.with_capacity<pulse.Pt>(16384)
+        ends: []
+        ears: Vec.with_capacity<pulse.Ear>(16384)
+    }
+    load(mut b, semibold, 0, steps)
+    load(mut b, regular, SLOTS, steps)
+    load(mut b, mono, SLOTS * 2, steps)
+    b
+}
+
+priv fn load(mut b: pulse.font.Book, d: [u8], base: u64, steps: u64) {
+    let at: u64 = 0
+    let raw: Vec<pulse.Pt> = []
+    let on: Vec<bool> = []
+    let local: Vec<pulse.Pt> = []
+    let local_ends: Vec<u64> = []
+    while at + 6 <= d.len() {
+        let tag = num(d, at)
+        let code: u64 = if tag >= 5000.0 { 95 + (tag - 5000.0).to_u64() } else { (tag - 32.0).to_u64() }
+        let advance = num(d, at + 2) * 0.001
+        let contours = num(d, at + 4).to_u64()
+        at += 6
+        local.clear()
+        local_ends.clear()
+        for _ in 0..contours {
+            let n = num(d, at).to_u64()
+            at += 2
+            raw.clear()
+            on.clear()
+            for _ in 0..n {
+                raw.push(pulse.pt(num(d, at) * 0.001, num(d, at + 2) * -0.001))
+                on.push(d[at + 4] == '1')
+                at += 5
+            }
+            flatten(raw, on, steps, mut local)
+            local_ends.push(local.len())
+        }
+        let ears_from = b.ears.len()
+        let from = b.pts.len()
+        pulse.triangulate(local, local_ends, mut b.ears)
+        for i in ears_from..b.ears.len() {
+            b.ears[i].a += from
+            b.ears[i].b += from
+            b.ears[i].c += from
+        }
+        let ends_from = b.ends.len()
+        for p in local { b.pts.push(p) }
+        for e in local_ends { b.ends.push(from + e) }
+        b.glyphs[base + code] = pulse.font.Glyph { advance, ends_from, ends_to: b.ends.len(), ears_from, ears_to: b.ears.len() }
+    }
+}
+
+/// TrueType quadratics to straight sides; two off-curve points in a row imply an on-curve one between them.
+priv fn flatten(raw: [pulse.Pt], on: [bool], steps: u64, mut out: Vec<pulse.Pt>) {
+    let n = raw.len()
+    if n < 3 { return }
+    let first: u64 = 0
+    while first < n && !on[first] { first += 1 }
+    if first == n { return }
+    let cur = raw[first]
+    let i: u64 = 1
+    while i <= n {
+        let k = (first + i) % n
+        if on[k] {
+            push_new(mut out, cur)
+            cur = raw[k]
+            i += 1
+            continue
+        }
+        let c = raw[k]
+        let q = (first + i + 1) % n
+        let end = if on[q] { raw[q] } else { pulse.pt((c.x + raw[q].x) * 0.5, (c.y + raw[q].y) * 0.5) }
+        for s in 0..steps {
+            let u = s.to_f32() / steps.to_f32()
+            let v = 1.0 - u
+            push_new(mut out, pulse.pt(v * v * cur.x + 2.0 * u * v * c.x + u * u * end.x, v * v * cur.y + 2.0 * u * v * c.y + u * u * end.y))
+        }
+        cur = end
+        i += if on[q] { 2 } else { 1 }
+    }
+}
+
+priv fn push_new(mut out: Vec<pulse.Pt>, p: pulse.Pt) {
+    let n = out.len()
+    if n > 0 && pulse.abs(out[n - 1].x - p.x) + pulse.abs(out[n - 1].y - p.y) < 0.00005 { return }
+    out.push(p)
+}
+
+pub fn Face.base(f: pulse.font.Face) -> u64 {
+    match f {
+        .Semibold => 0
+        .Regular => SLOTS
+        .Mono => SLOTS * 2
+    }
+}

@@ -1,0 +1,294 @@
+/// Points, transforms and polygon triangulation: the arithmetic under `pulse.Pen`.
+namespace pulse
+
+pub const PI: f32 = 3.14159265
+pub const TAU: f32 = 6.2831853
+
+@derive(Copy, Eq, Show)
+pub struct Pt { pub x: f32, pub y: f32 }
+
+@inline(always)
+pub fn pt(x: f32, y: f32) -> pulse.Pt { pulse.Pt { x, y } }
+
+@inline(always)
+pub fn sin(x: f32) -> f32 { std.f32.sin(x) }
+@inline(always)
+pub fn cos(x: f32) -> f32 { std.f32.cos(x) }
+@inline(always)
+pub fn exp(x: f32) -> f32 { std.f32.exp(x) }
+@inline(always)
+pub fn sqrt(x: f32) -> f32 { std.f32.sqrt(x) }
+@inline(always)
+pub fn pow(x: f32, y: f32) -> f32 { std.f32.pow(x, y) }
+@inline(always)
+pub fn atan2(y: f32, x: f32) -> f32 { std.f32.atan2(y, x) }
+@inline(always)
+pub fn floor(x: f32) -> f32 { std.f32.floor(x) }
+pub fn ceil(x: f32) -> f32 { std.f32.ceil(x) }
+@inline(always)
+pub fn abs(x: f32) -> f32 { if x < 0.0 { 0.0 - x } else { x } }
+@inline(always)
+pub fn min(a: f32, b: f32) -> f32 { if a < b { a } else { b } }
+@inline(always)
+pub fn max(a: f32, b: f32) -> f32 { if a > b { a } else { b } }
+@inline(always)
+pub fn clamp(x: f32, lo: f32, hi: f32) -> f32 { if x < lo { lo } else if x > hi { hi } else { x } }
+/// `x` held to 0..1.
+@inline(always)
+pub fn unit(x: f32) -> f32 { pulse.clamp(x, 0.0, 1.0) }
+@inline(always)
+pub fn hypot(x: f32, y: f32) -> f32 { std.f32.sqrt(x * x + y * y) }
+@inline(always)
+pub fn lerp(a: f32, b: f32, u: f32) -> f32 { a + (b - a) * u }
+@inline(always)
+pub fn sign(x: f32) -> f32 { if x < 0.0 { -1.0 } else if x > 0.0 { 1.0 } else { 0.0 } }
+/// The positive remainder of `x / n`.
+@inline(always)
+pub fn wrap(x: f32, n: f32) -> f32 { x - std.f32.floor(x / n) * n }
+/// Smoothstep over 0..1.
+@inline(always)
+pub fn ease(u: f32) -> f32 {
+    let q = pulse.unit(u)
+    q * q * (3.0 - 2.0 * q)
+}
+/// How far `x` is through `a..b`, held to 0..1.
+@inline(always)
+pub fn ramp(x: f32, a: f32, b: f32) -> f32 { pulse.unit((x - a) / (b - a)) }
+/// The nearest whole number, for showing a value.
+pub fn whole(v: f32) -> i64 { std.f32.floor(v + 0.5).to_i64() }
+/// A repeatable 0..1 number for `n`.
+@inline(always)
+pub fn hash(n: f32) -> f32 {
+    let v = std.f32.sin(n * 127.1 + 11.7) * 43758.547
+    v - std.f32.floor(v)
+}
+
+/// A 3 by 3 projective transform, column vectors: enough for 2D moves and for a flat card tilted in space.
+@derive(Copy)
+pub struct Tf { a: f32, b: f32, c: f32, d: f32, e: f32, f: f32, g: f32, h: f32, i: f32 }
+
+pub fn Tf.identity() -> pulse.Tf { pulse.Tf { a: 1.0, b: 0.0, c: 0.0, d: 0.0, e: 1.0, f: 0.0, g: 0.0, h: 0.0, i: 1.0 } }
+
+/// `m` after `n`: a point goes through `n` first.
+pub fn Tf.mul(m: pulse.Tf, n: pulse.Tf) -> pulse.Tf {
+    pulse.Tf {
+        a: m.a * n.a + m.b * n.d + m.c * n.g
+        b: m.a * n.b + m.b * n.e + m.c * n.h
+        c: m.a * n.c + m.b * n.f + m.c * n.i
+        d: m.d * n.a + m.e * n.d + m.f * n.g
+        e: m.d * n.b + m.e * n.e + m.f * n.h
+        f: m.d * n.c + m.e * n.f + m.f * n.i
+        g: m.g * n.a + m.h * n.d + m.i * n.g
+        h: m.g * n.b + m.h * n.e + m.i * n.h
+        i: m.g * n.c + m.h * n.f + m.i * n.i
+    }
+}
+
+@inline(always)
+pub fn Tf.at(m: pulse.Tf, x: f32, y: f32) -> pulse.Pt {
+    let w = m.g * x + m.h * y + m.i
+    let q: f32 = if w < 0.001 { 1000.0 } else { 1.0 / w }
+    pulse.Pt { x: (m.a * x + m.b * y + m.c) * q, y: (m.d * x + m.e * y + m.f) * q }
+}
+
+/// Roughly how many device points one local point spans.
+pub fn Tf.scale_of(m: pulse.Tf) -> f32 {
+    let w = pulse.max(pulse.abs(m.i), 0.001)
+    pulse.sqrt(pulse.abs(m.a * m.e - m.b * m.d)) / w
+}
+
+/// A triangle of `loops`: three vertex indices, and which sides lie on the outline (bit 0 is a-b, 1 is b-c, 2 is c-a).
+@derive(Copy)
+pub struct Ear { pub a: u64, pub b: u64, pub c: u64, pub edge: u8 }
+
+@inline(always)
+fn cross(a: pulse.Pt, b: pulse.Pt, c: pulse.Pt) -> f32 { (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) }
+
+fn area_of(ps: [pulse.Pt], from: u64, to: u64) -> f32 {
+    let s: f32 = 0.0
+    let j = to - 1
+    for i in from..to {
+        s += ps[j].x * ps[i].y - ps[i].x * ps[j].y
+        j = i
+    }
+    s * 0.5
+}
+
+/// Whether `ps[from..to]` turns one way all round.
+pub fn is_convex(ps: [pulse.Pt], from: u64, to: u64) -> bool {
+    let n = to - from
+    if n < 4 { return true }
+    let pos = false
+    let neg = false
+    let turn: f32 = 0.0
+    for i in 0..n {
+        let a = ps[from + i]
+        let b = ps[from + (i + 1) % n]
+        let c = ps[from + (i + 2) % n]
+        let k = pulse.cross(a, b, c)
+        let len = (pulse.abs(b.x - a.x) + pulse.abs(b.y - a.y)) * (pulse.abs(c.x - b.x) + pulse.abs(c.y - b.y))
+        if k > len * 0.0005 { pos = true }
+        if k < 0.0 - len * 0.0005 { neg = true }
+        if pos && neg { return false }
+        let dot = (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)
+        turn += pulse.atan2(k, dot)
+    }
+    // A star that winds twice turns one way too, but further than once round.
+    pulse.abs(turn) < 7.0
+}
+
+pub fn inside(ps: [pulse.Pt], from: u64, to: u64, p: pulse.Pt) -> bool {
+    let odd = false
+    let j = to - 1
+    for i in from..to {
+        let a = ps[i]
+        let b = ps[j]
+        if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x { odd = !odd }
+        j = i
+    }
+    odd
+}
+
+/// Splits closed outlines into triangles by clipping ears. A loop inside another is a hole, whichever way it
+/// winds. `ends[i]` is one past the last point of loop `i`.
+pub fn triangulate(ps: [pulse.Pt], ends: [u64], mut out: Vec<pulse.Ear>) {
+    let loops = ends.len()
+    for l in 0..loops {
+        let from: u64 = if l == 0 { 0 } else { ends[l - 1] }
+        if ends[l] < from + 3 || depth(ps, ends, l) % 2 == 1 { continue }
+        // The ring to clip: outline points, and whether the side after each is a real edge.
+        let ring: Vec<u64> = []
+        let real: Vec<bool> = []
+        let ccw = pulse.area_of(ps, from, ends[l]) > 0.0
+        push_loop(mut ring, mut real, from, ends[l], !ccw)
+        for h in 0..loops {
+            if h == l { continue }
+            let hf: u64 = if h == 0 { 0 } else { ends[h - 1] }
+            if ends[h] < hf + 3 { continue }
+            if depth(ps, ends, h) != depth(ps, ends, l) + 1 || !pulse.inside(ps, from, ends[l], ps[hf]) { continue }
+            bridge(ps, mut ring, mut real, hf, ends[h])
+        }
+        clip_ears(ps, mut ring, mut real, mut out)
+    }
+}
+
+priv fn depth(ps: [pulse.Pt], ends: [u64], l: u64) -> u64 {
+    let from: u64 = if l == 0 { 0 } else { ends[l - 1] }
+    let n: u64 = 0
+    for k in 0..ends.len() {
+        if k == l { continue }
+        let kf: u64 = if k == 0 { 0 } else { ends[k - 1] }
+        if ends[k] >= kf + 3 && pulse.inside(ps, kf, ends[k], ps[from]) { n += 1 }
+    }
+    n
+}
+
+priv fn push_loop(mut ring: Vec<u64>, mut real: Vec<bool>, from: u64, to: u64, flip: bool) {
+    let n = to - from
+    for i in 0..n {
+        ring.push(if flip { to - 1 - i } else { from + i })
+        real.push(true)
+    }
+}
+
+/// Whether `to` lies on the inner side of the ring's corner `r`. A cut leaves two copies of a point, each facing its
+/// own way, and only the copy that faces a hole may be joined to it.
+priv fn opens(ps: [pulse.Pt], ring: [u64], r: u64, to: pulse.Pt) -> bool {
+    let n = ring.len()
+    let a = ps[ring[(r + n - 1) % n]]
+    let b = ps[ring[r]]
+    let c = ps[ring[(r + 1) % n]]
+    let before = pulse.cross(a, b, to) >= 0.0
+    let after = pulse.cross(b, c, to) >= 0.0
+    if pulse.cross(a, b, c) >= 0.0 { before && after } else { before || after }
+}
+
+/// Cuts from the outline to a hole, making one ring of both.
+priv fn bridge(ps: [pulse.Pt], mut ring: Vec<u64>, mut real: Vec<bool>, hf: u64, ht: u64) {
+    let best_r: u64 = 0
+    let best_h = hf
+    let best: f32 = 1000000000.0
+    for r in 0..ring.len() {
+        let a = ps[ring[r]]
+        for h in hf..ht {
+            let b = ps[h]
+            let d = (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)
+            if d < best && opens(ps, ring, r, b) {
+                best = d
+                best_r = r
+                best_h = h
+            }
+        }
+    }
+    let ccw = pulse.area_of(ps, hf, ht) > 0.0
+    let n = ht - hf
+    let nr: Vec<u64> = Vec.with_capacity(ring.len() + n + 2)
+    let ne: Vec<bool> = Vec.with_capacity(ring.len() + n + 2)
+    for r in 0..best_r + 1 {
+        nr.push(ring[r])
+        ne.push(real[r])
+    }
+    let keep = real[best_r]
+    ne[best_r] = false
+    for i in 0..n + 1 {
+        let k = if ccw { (best_h - hf + n - i % n) % n } else { (best_h - hf + i) % n }
+        nr.push(hf + k)
+        ne.push(i < n)
+    }
+    nr.push(ring[best_r])
+    ne.push(keep)
+    for r in best_r + 1..ring.len() {
+        nr.push(ring[r])
+        ne.push(real[r])
+    }
+    ring = move nr
+    real = move ne
+}
+
+priv fn clip_ears(ps: [pulse.Pt], mut ring: Vec<u64>, mut real: Vec<bool>, mut out: Vec<pulse.Ear>) {
+    let at: u64 = 0
+    let misses: u64 = 0
+    let slack: f32 = 0.0
+    while ring.len() > 3 {
+        let n = ring.len()
+        if at >= n { at = 0 }
+        let ia = (at + n - 1) % n
+        let ic = (at + 1) % n
+        let a = ps[ring[ia]]
+        let b = ps[ring[at]]
+        let c = ps[ring[ic]]
+        let k = pulse.cross(a, b, c)
+        let ok = k > slack
+        if ok {
+            for q in 0..n {
+                if q == ia || q == at || q == ic { continue }
+                let p = ps[ring[q]]
+                if (p.x == a.x && p.y == a.y) || (p.x == b.x && p.y == b.y) || (p.x == c.x && p.y == c.y) { continue }
+                if pulse.cross(a, b, p) >= 0.0 && pulse.cross(b, c, p) >= 0.0 && pulse.cross(c, a, p) >= 0.0 {
+                    ok = false
+                    break
+                }
+            }
+        }
+        // A flat corner holds no area: drop it. After a full fruitless lap the outline crosses itself; take what is there.
+        let flat = pulse.abs(k) < 0.0000001
+        if ok || flat || misses > n {
+            if !flat && (ok || k > 0.0) {
+                let e: u8 = (if real[ia] { 1 } else { 0 }) + (if real[at] { 2 } else { 0 })
+                out.push(pulse.Ear { a: ring[ia], b: ring[at], c: ring[ic], edge: e })
+            }
+            real[ia] = flat && real[ia] && real[at]
+            let _ = ring.remove(at) ?? 0
+            let _ = real.remove(at) ?? false
+            misses = 0
+            if at > 0 { at -= 1 }
+        } else {
+            at += 1
+            misses += 1
+        }
+    }
+    if ring.len() == 3 {
+        let e: u8 = (if real[0] { 1 } else { 0 }) + (if real[1] { 2 } else { 0 }) + (if real[2] { 4 } else { 0 })
+        out.push(pulse.Ear { a: ring[0], b: ring[1], c: ring[2], edge: e })
+    }
+}

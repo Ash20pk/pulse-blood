@@ -1,0 +1,134 @@
+/// Runs pieces inside a web page. The page sends input and asks for a frame; it gets triangles back.
+///
+/// Three things live between calls: one pen for the whole page, and for each piece its body (size, input, colours,
+/// clock) and the piece itself. Only the last differs in type, so only it needs code of its own.
+namespace pulse.web
+
+/// What a page may change on a piece, beyond pointing at it.
+pub trait Knobs {
+    /// Words: `at` 0 is the label, or the name of the first item, and so on.
+    fn words(mut s: Self, at: u32, text: str)
+    /// Numbers: `what` says which. Each piece lists its own below.
+    fn numbers(mut s: Self, what: u32, v: [f32])
+    /// What the piece shows now, for pieces with a value.
+    fn state(s: Self) -> (f32, f32)
+}
+
+pub struct Body {
+    slot: pulse.Slot
+    theme: pulse.Theme = pulse.Theme {}
+    clock: f32 = 0.0
+    t: f32 = 3.0
+    demo: bool = false
+}
+
+/// Kinds: 0 move, 1 down, 2 up, 3 leave, 4 wheel, 5 focus, 6 blur, 7 key (`x` is the code below).
+priv fn feel(mut s: pulse.web.Body, kind: u32, x: f32, y: f32) {
+    match kind {
+        0 => s.slot.feel(pulse.Touch.Move { x, y })
+        1 => s.slot.feel(pulse.Touch.Down { x, y })
+        2 => s.slot.feel(pulse.Touch.Up { x, y })
+        3 => s.slot.feel(pulse.Touch.Leave)
+        4 => s.slot.feel(pulse.Touch.Wheel { dy: y })
+        5 => s.slot.feel(pulse.Touch.Focus { on: true })
+        6 => s.slot.feel(pulse.Touch.Focus { on: false })
+        _ => if key_of(x.to_u32()) is .Some(key) { s.slot.feel(pulse.Touch.Type { stroke: pulse.Stroke.Press { key, mods: ui.Mods {} } }) }
+    }
+}
+
+priv fn key_of(code: u32) -> Option<ui.KeyIn> {
+    match code {
+        1 => .Some(ui.KeyIn.Enter)
+        2 => .Some(ui.KeyIn.Space)
+        3 => .Some(ui.KeyIn.Escape)
+        4 => .Some(ui.KeyIn.Left)
+        5 => .Some(ui.KeyIn.Right)
+        6 => .Some(ui.KeyIn.Up)
+        7 => .Some(ui.KeyIn.Down)
+        _ => .None
+    }
+}
+
+/// This frame's input.
+pub fn begin(mut s: pulse.web.Body, mut pen: pulse.Pen, dt: f32, still: bool) -> pulse.Frame {
+    s.clock += dt
+    if !still { s.t += dt }
+    pen.begin()
+    pen.theme = s.theme
+    let f = s.slot.take(pulse.Tick { t: s.t, clock: s.clock, dt, still })
+    if !s.demo {
+        f.mine = true
+        f.cue = false
+    }
+    f
+}
+
+/// Writes `[kind, value, state, state]`. Kinds: 0 nothing, 1 fired, 2 switched, 3 a value, 4 a pick.
+pub fn report(did: pulse.Out, now: (f32, f32), mut out: [f32]) {
+    if out.len() < 4 { return }
+    let (kind, v): (f32, f32) = match did {
+        .Idle => (0.0, 0.0)
+        .Fired => (1.0, 0.0)
+        .On { on } => (2.0, if on { 1.0 } else { 0.0 })
+        .Value { v } => (3.0, v)
+        .Pick { ix } => (4.0, ix.to_f32())
+    }
+    let (a, b) = now
+    out[0] = kind
+    out[1] = v
+    out[2] = a
+    out[3] = b
+}
+
+// ---- what the page calls
+
+/// Opens the one pen. `faces` holds the three fonts end to end; the second starts at `one`, the third at `two`.
+@export("pulse_pen") pub fn pen(faces: [u8], one: u32, two: u32) -> u64 {
+    let a = one.to_u64()
+    let b = two.to_u64()
+    let n = faces.len()
+    let fine = pulse.font.Book.read(faces[0..a], faces[a..b], faces[b..n], 7)
+    let small = pulse.font.Book.read(faces[0..a], faces[a..b], faces[b..n], 3)
+    std.hot.box_new<pulse.Pen>(pulse.Pen.with_books(move fine, move small))
+}
+
+/// Copies the painted triangles out and answers how many there are, even when `to` is too short for them.
+@export("pulse_paint") pub fn paint(at: u64, mut to: [ui.engine.TriInst]) -> u32 {
+    let p = std.hot.box_take<pulse.Pen>(at)
+    let n = p.out.len()
+    if to.len() >= n { for i in 0..n { to[i] = p.out[i] } }
+    std.hot.box_put<pulse.Pen>(at, move p)
+    n.to_u32()
+}
+
+@export("pulse_body") pub fn body(w: f32, h: f32, demo: bool) -> u64 {
+    std.hot.box_new<pulse.web.Body>(pulse.web.Body { slot: pulse.Slot.new(w, h, 0.0), demo })
+}
+@export("pulse_bury") pub fn bury(at: u64) -> bool { std.hot.try_box_drop<pulse.web.Body>(at) }
+
+@export("pulse_feel") pub fn touch(at: u64, kind: u32, x: f32, y: f32) {
+    let s = std.hot.box_take<pulse.web.Body>(at)
+    feel(mut s, kind, x, y)
+    std.hot.box_put<pulse.web.Body>(at, move s)
+}
+
+@export("pulse_size") pub fn size(at: u64, w: f32, h: f32) {
+    let s = std.hot.box_take<pulse.web.Body>(at)
+    s.slot.w = w
+    s.slot.h = h
+    std.hot.box_put<pulse.web.Body>(at, move s)
+}
+
+/// Colours, each `0xrrggbb`: accent, bright, glow, text, soft, muted, raised.
+@export("pulse_dress") pub fn dress(at: u64, c: [u32]) {
+    if c.len() < 7 { return }
+    let s = std.hot.box_take<pulse.web.Body>(at)
+    s.theme.accent = pulse.hex(c[0])
+    s.theme.bright = pulse.hex(c[1])
+    s.theme.glow = pulse.hex(c[2])
+    s.theme.text = pulse.hex(c[3])
+    s.theme.soft = pulse.hex(c[4])
+    s.theme.muted = pulse.hex(c[5])
+    s.theme.raised = pulse.hex(c[6])
+    std.hot.box_put<pulse.web.Body>(at, move s)
+}

@@ -1,0 +1,38 @@
+namespace pulse.charts
+
+const DAYS_DOWN: u64 = 10
+
+/// Heat calendar: warm a year with your hand.
+pub struct Heat {
+    /// 0..1 for each day, down then across. Left empty, it invents a year.
+    pub values: Vec<f32> = []
+    warm: Vec<f32> = []
+}
+
+impl pulse.Piece for Heat {
+    fn frame(mut s: Heat, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let across = pulse.max(1.0, (f.w - 40.0) / 19.0).to_u64()
+        let n = across * DAYS_DOWN
+        while s.warm.len() < n { s.warm.push(0.0) }
+        let left = (f.w - across.to_f32() * 19.0) * 0.5
+        let eye = f.eye()
+        let picked = n
+        for i in 0..across {
+            for j in 0..DAYS_DOWN {
+                let k = i * DAYS_DOWN + j
+                let x = left + i.to_f32() * 19.0 + 8.0
+                let y = 28.0 + j.to_f32() * 19.0
+                let dx = x - eye.x
+                let dy = y - eye.y
+                let base = if s.values.len() == 0 { pulse.pow(pulse.hash((i * 20 + j).to_f32()), 2.2) * 0.75 } else if k < s.values.len() { s.values[k] } else { 0.0 }
+                let q: f32 = if f.still { 0.0 } else { pulse.max(s.warm[k] - f.dt * 0.55, pulse.exp((dx * dx + dy * dy) / -1700.0)) }
+                s.warm[k] = q
+                let v = pulse.unit(base + q)
+                let size = 15.0 + q * 5.0
+                p.box(x - size * 0.5, y - size * 0.5, size, size, 4.5, if v < 0.5 { pulse.mix(p.theme.raised, p.theme.accent, v * 2.0) } else { pulse.mix(p.theme.accent, pulse.hex(0xffd3a8), v * 2.0 - 1.0) })
+                if f.click && f.key == .None && pulse.abs(f.x - x) < 9.5 && pulse.abs(f.y - y) < 9.5 { picked = k }
+            }
+        }
+        if picked < n { pulse.Out.Pick { ix: picked } } else { .Idle }
+    }
+}

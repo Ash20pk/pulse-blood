@@ -1,0 +1,57 @@
+namespace pulse.media
+
+/// Before and after: a liquid edge between two moments.
+pub struct Ba {
+    /// Which landscape is on each side.
+    pub left: u64 = 0
+    pub right: u64 = 1
+    pub value: f32 = 0.5
+    held: bool = false
+    u: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Ba {
+    fn frame(mut s: Ba, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let w = pulse.min(620.0, f.w - 40.0)
+        let x = f.cx - w * 0.5
+        let y = f.cy - 95.0
+        let was = s.value
+        s.value = f.slide(mut s.held, s.value, w, 190.0)
+        let moved = s.value != was
+        if f.cue { s.value = if f.beat % 3 == 0 { 0.5 } else if f.beat % 3 == 1 { 0.78 } else { 0.24 } }
+        let u = s.u.go(f, s.value, 90.0, 10.0)
+        let v = s.u.v
+        let edge: [pulse.Pt; 39] = [pulse.pt(0.0, 0.0); 39]
+        for i in 0..39u64 {
+            let q = i.to_f32() / 38.0
+            edge[i] = pulse.pt(x + u * w + pulse.sin(q * 7.0 + f.t * 3.0) * (4.0 + pulse.min(20.0, pulse.abs(v) * 12.0)) - v * 24.0 * pulse.sin(q * pulse.PI), y + q * 190.0)
+        }
+        p.save()
+        p.clip_box(x, y, w, 190.0, 22.0)
+        p.view(s.right, x, y, w, 190.0)
+        p.save()
+        p.start()
+        p.move_to(x - 40.0, y)
+        for i in 0..39u64 { p.line_to(pulse.max(x - 39.0, edge[i].x), edge[i].y) }
+        p.line_to(x - 40.0, y + 190.0)
+        p.close()
+        p.clip()
+        p.view(s.left, x, y, w, 190.0)
+        p.restore()
+        p.start()
+        for i in 0..39u64 { p.line_to(edge[i].x, edge[i].y) }
+        p.stroke_with(3.5, pulse.hex(0xffffff))
+        p.restore()
+        let c = edge[19]
+        p.dot(c.x, c.y, 21.0, pulse.hex(0xffffff))
+        for i in 0..2u64 {
+            let k: f32 = if i == 0 { -1.0 } else { 1.0 }
+            p.start()
+            p.move_to(c.x + k * 6.0, c.y - 6.0)
+            p.line_to(c.x + k * 11.0, c.y)
+            p.line_to(c.x + k * 6.0, c.y + 6.0)
+            p.stroke_with(2.6, p.theme.accent)
+        }
+        if moved { pulse.Out.Value { v: s.value } } else { .Idle }
+    }
+}

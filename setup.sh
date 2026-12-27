@@ -1,0 +1,41 @@
+#!/bin/sh
+# Fetches the pinned tools into .toolchain, checked against known hashes. Nothing is installed system-wide.
+#   ./setup.sh        Blood, enough for the kit
+#   ./setup.sh web    Blood and Binaryen, for the React package too
+set -e
+here="$(cd "$(dirname "$0")" && pwd)"
+home="${PULSE_BLOOD_HOME:-$here/.toolchain}"
+blood=0.0.24 binaryen=version_134.a
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64)
+    b_name=macos-arm64 b_sum=092cfc0b1a1b47b59e237d0ccf419a0c39ccc57e2f88b348fea947490574fac7
+    y_name=arm64-macos y_sum=59b85a599916ea2956cf2cd83d7daf26911b3aa695c2102bb1daf39b818d732c ;;
+  Linux-x86_64)
+    b_name=linux-x86_64 b_sum=e17a873659d8efbc8b772a50fdfda5d4caa34918f03d69b7bbc519028aceda94
+    y_name=x86_64-linux y_sum=1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd ;;
+  Linux-aarch64)
+    b_name=linux-arm64 b_sum=668b100fa33ad18a6ecd06977bf758c0c24eccdcdf2ea8f813d37d83c7f483d9
+    y_name=aarch64-linux y_sum=9dee1c7735f4aaff2a18bd62b6087147f49dff66e709de436ffa7560a208c4df ;;
+  *) echo "setup: no Blood build for $(uname -s) $(uname -m)" >&2; exit 1 ;;
+esac
+sum() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+# fetch URL SHA256 FOLDER: unpacks URL so that its single top folder becomes FOLDER.
+fetch() {
+  [ -d "$3" ] && { echo "have  $(basename "$3")"; return; }
+  tmp="$home/tmp.$$"; rm -rf "$tmp"; mkdir -p "$tmp/x"
+  echo "fetch $(basename "$1")"
+  curl -fsSL --retry 3 -o "$tmp/file" "$1"
+  [ "$(sum "$tmp/file")" = "$2" ] || { echo "setup: $1 is not the file we expected" >&2; rm -rf "$tmp"; exit 1; }
+  tar xzf "$tmp/file" -C "$tmp/x"
+  set -- "$1" "$2" "$3" "$tmp"/x/*
+  if [ $# -eq 4 ] && [ -d "$4" ]; then mv "$4" "$3"; else mv "$tmp/x" "$3"; fi
+  rm -rf "$tmp"
+}
+mkdir -p "$home"
+fetch "https://github.com/anomalyco/blood/releases/download/v$blood/blood-$blood-$b_name.tar.gz" $b_sum "$home/blood-$blood"
+"$home/blood-$blood/blood" -V
+(cd "$here/blood" && ./blood pkg fetch)
+[ "$1" = web ] || exit 0
+fetch "https://github.com/WebAssembly/binaryen/releases/download/$binaryen/binaryen-$binaryen-$y_name.tar.gz" $y_sum "$home/binaryen"
+"$home/binaryen/bin/wasm-opt" --version
+if ! "$here/web/wasm-ld.sh" >/dev/null; then exit 1; fi

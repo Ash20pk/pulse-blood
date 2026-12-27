@@ -1,0 +1,28 @@
+namespace pulse.loaders
+
+/// Molten bar: white hot at the tip.
+pub struct Molten {
+    /// 0..1, or below 0 to run by itself.
+    pub value: f32 = -1.0
+    pub text: str = "Forging your build"
+    u: pulse.Spring = pulse.Spring {}
+    bits: pulse.Burst = pulse.Burst {}
+    dice: pulse.Dice = pulse.Dice.new(31)
+}
+
+impl pulse.Piece for Molten {
+    fn frame(mut s: Molten, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let v = progress(f, s.value, 0.2, 1.12)
+        let u = if s.value < 0.0 { v } else { pulse.unit(s.u.go(f, v, 40.0, 11.0)) }
+        let x = f.cx - 130.0
+        let tip = x + u * 260.0
+        p.box(x, f.cy - 13.0, 260.0, 26.0, 13.0, p.theme.raised)
+        p.box_paint(x, f.cy - 13.0, pulse.max(26.0, u * 260.0), 26.0, 13.0, pulse.linear(x, 0.0, pulse.max(tip, x + 26.0) + 1.0, 0.0, pulse.ramp4(pulse.hex(0x5b0f1c), 0.6, p.theme.accent, 0.9, pulse.hex(0xff9a4a), pulse.hex(0xfff6d8))))
+        p.glow(tip, f.cy, 56.0, pulse.hexa(0xffaa50, 0.6))
+        if u < 0.99 && s.dice.roll() < f.dt * 40.0 { s.bits.boom(f, tip, f.cy - 6.0, 1, 130.0, 90.0) }
+        s.bits.paint(mut p, f, 420.0, pulse.hex(0xff9a4a))
+        p.tx("${pulse.whole(u * 100.0)}%", f.cx, f.cy - 46.0, 26.0, p.theme.text)
+        p.say(s.text, f.cx, f.cy + 42.0, 15.0, .Center, p.theme.soft)
+        .Idle
+    }
+}

@@ -1,0 +1,40 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Sections {
+    price_: pulse.sections.Price = pulse.sections.Price {}
+    bento_: pulse.sections.Bento = pulse.sections.Bento {}
+    quotes_: pulse.sections.Quotes = pulse.sections.Quotes {}
+    logos_: pulse.sections.Logos = pulse.sections.Logos {}
+    cta_: pulse.sections.Cta = pulse.sections.Cta {}
+    news_: pulse.sections.News = pulse.sections.News {}
+    stats_: pulse.sections.Stats = pulse.sections.Stats {}
+    foot_: pulse.sections.Foot = pulse.sections.Foot {}
+}
+
+pub fn Sections.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        wide("Pricing that weighs up", "Flip the switch, the digits roll")
+        wide("Breathing bento", "Tiles make room for the one you want")
+        wide("Testimonial orbit", "Voices circle, one steps forward")
+        wide("Logo wall", "A wave turns every tile over")
+        wide("Converging call to action", "Every line leads to the button")
+        wide("Flying newsletter", "Your address leaves in an envelope")
+        wide("Rolling stats", "Numbers land like dice")
+        wide("Rising footer", "The page ends in a tide")
+    ]
+}
+
+pub fn Sections.paint(mut s: pulse.gallery.Sections, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.price_.frame(mut p, f)
+        1 => s.bento_.frame(mut p, f)
+        2 => s.quotes_.frame(mut p, f)
+        3 => s.logos_.frame(mut p, f)
+        4 => s.cta_.frame(mut p, f)
+        5 => s.news_.frame(mut p, f)
+        6 => s.stats_.frame(mut p, f)
+        7 => s.foot_.frame(mut p, f)
+        _ => .Idle
+    }
+}

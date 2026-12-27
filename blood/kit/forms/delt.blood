@@ -1,0 +1,84 @@
+namespace pulse.forms
+
+/// Type to delete: every letter cracks it further, and the last one breaks it.
+pub struct Delt {
+    pub name: str = "Production"
+    pub kind: str = "database"
+    pub word: str = "DELETE"
+    pub hint: str = "Type DELETE"
+    pub done: str = "Gone."
+    /// Mends itself after a moment. An app that really deletes wants this off.
+    pub again: bool = true
+    text: pulse.Edit = pulse.Edit { max: 24 }
+    ghost: bool = false
+    k: u64 = 0
+    age: f32 = 9.0
+    jolt: pulse.Spring = pulse.Spring.at(0.0)
+    bits: pulse.Burst = pulse.Burst {}
+}
+
+/// How many letters of `word` have been typed right, in either case.
+priv fn right(text: str, word: str) -> u64 {
+    let n: u64 = 0
+    while n < text.len && n < word.len && (text.byte(n) | 32) == (word.byte(n) | 32) { n += 1 }
+    n
+}
+
+impl pulse.Piece for Delt {
+    fn frame(mut s: Delt, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        if s.ghost && f.mine {
+            s.ghost = false
+            s.text.set("")
+        }
+        if f.cue {
+            s.ghost = true
+            let n = f.beat % 9
+            s.text.set(if n < s.word.len { s.word[0..s.word.floor_char_boundary(n)] } else { s.word })
+        }
+        let whole = s.word.len
+        let gone = s.k == whole && whole > 0
+        if gone && s.again && !s.ghost && s.age > 2.5 { s.text.set("") }
+        let _ = s.text.feed(mut p, f)
+        let k = right(s.text.text(), s.word)
+        let broke = k == whole && s.k < whole
+        if k > s.k {
+            s.jolt.kick(120.0)
+            if broke {
+                s.age = 0.0
+                s.bits.boom(f, f.cx, f.cy - 42.0, 110, 360.0, 0.0)
+            }
+        }
+        s.k = k
+        gone = k == whole
+        let x = f.cx - 105.0 + s.jolt.go(f, 0.0, 900.0, 12.0)
+        let y = f.cy - 90.0
+        if !gone {
+            p.save()
+            p.clip_box(x, y, 210.0, 98.0, 22.0)
+            p.box(x, y, 210.0, 98.0, 0.0, pulse.mix(pulse.hex(0x3a3142), p.theme.accent, k.to_f32() / pulse.max(1.0, whole.to_f32())))
+            p.tx(s.name, x + 105.0, y + 35.0, 21.0, p.theme.text)
+            p.say(s.kind, x + 105.0, y + 61.0, 16.0, .Center, p.theme.text)
+            for i in 0..k * 3 {
+                let n = i.to_f32()
+                let a = pulse.hash(n) * pulse.TAU
+                let px = x + 105.0 + (pulse.hash(n + 9.0) - 0.5) * 80.0
+                let py = y + 49.0 + (pulse.hash(n + 19.0) - 0.5) * 40.0
+                p.start()
+                p.move_to(px, py)
+                for q in 0..6u64 {
+                    let b = a + (pulse.hash(n * 7.0 + q.to_f32()) - 0.5) * 1.6
+                    px += pulse.cos(b) * 24.0
+                    py += pulse.sin(b) * 18.0
+                    p.line_to(px, py)
+                }
+                p.stroke_with(2.6, p.theme.card)
+            }
+            p.restore()
+        } else { p.tx(s.done, f.cx, y + 49.0, 34.0, pulse.fade(p.theme.text, if f.still { 1.0 } else { pulse.unit((s.age - 0.4) * 3.0) })) }
+        s.bits.paint(mut p, f, 520.0, p.theme.glow)
+        p.panel(f.cx - 105.0, f.cy + 34.0, 210.0, 48.0, 15.0, p.theme.raised, 2.0, if f.focus { p.theme.accent } else { p.theme.raised })
+        let _ = s.text.paint(mut p, f, pulse.Line { x: f.cx - 85.0, y: f.cy + 58.0, w: 170.0, color: p.theme.text, hint: p.theme.muted }, s.hint)
+        if broke && !s.ghost { .Fired } else { .Idle }
+    }
+}

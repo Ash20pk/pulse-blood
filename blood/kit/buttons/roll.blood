@@ -1,0 +1,41 @@
+namespace pulse.buttons
+
+/// Letter roll: every letter turns over on its own spring.
+pub struct Roll {
+    pub label: str = "Launch project"
+    up: bool = false
+    /// Seconds since the last turn; each letter waits a little longer than the one before.
+    since: f32 = 9.0
+    was: bool = false
+    springs: Vec<pulse.Spring> = []
+}
+
+impl pulse.Piece for Roll {
+    fn frame(mut s: Roll, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let w = p.width(s.label, 20.0, .Semibold) + 56.0
+        let over = f.hit(w, 66.0)
+        if (over && !s.was) || (f.cue && f.beat % 2 == 1) {
+            s.up = !s.up
+            s.since = 0.0
+        }
+        s.was = over
+        s.since += f.dt
+        p.box(f.cx - w * 0.5, f.cy - 33.0, w, 66.0, 22.0, pulse.hex(0xf4eef0))
+        p.save()
+        p.clip_box(f.cx - w * 0.5, f.cy - 16.0, w, 32.0, 0.0)
+        let x = f.cx - w * 0.5 + 28.0
+        let i: u64 = 0
+        for c in s.label.chars() {
+            if s.springs.len() <= i { s.springs.push(pulse.Spring.at(0.0)) }
+            // Before its turn comes, a letter still holds the old side up.
+            let turned = f.still || s.since >= i.to_f32() * 0.024
+            let to: f32 = if s.up == turned { 30.0 } else { 0.0 }
+            let y = s.springs[i].go(f, to, 190.0, 15.0)
+            let _ = p.glyph(c, x, f.cy + 7.1 - y, 20.0, .Semibold, .Solid(pulse.hex(0x100e12)))
+            x += p.glyph(c, x, f.cy + 37.1 - y, 20.0, .Semibold, .Solid(pulse.hex(0xb81424)))
+            i += 1
+        }
+        p.restore()
+        if f.click && over { .Fired } else { .Idle }
+    }
+}

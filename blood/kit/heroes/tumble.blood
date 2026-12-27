@@ -1,0 +1,108 @@
+namespace pulse.heroes
+
+const R: f32 = 25.0
+
+@derive(Copy)
+struct Ball { code: u32, x: f32, y: f32, vx: f32, vy: f32 = 0.0, a: f32 = 0.0, va: f32 }
+
+/// Falling headline: kick the letters, and click to drop them again.
+pub struct Tumble {
+    pub text: str = "MAKE IT MOVE"
+    balls: Vec<pulse.heroes.Ball> = []
+    ready: bool = false
+}
+
+impl pulse.Piece for Tumble {
+    fn frame(mut s: Tumble, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let floor = f.h - 48.0 - R
+        if !s.ready || f.click || (f.cue && f.beat % 6 == 5) {
+            s.ready = true
+            s.balls.clear()
+            let n: f32 = 0.0
+            for _ in s.text.chars() { n += 1.0 }
+            let gap = pulse.min(48.0, f.w / (n + 1.0))
+            let i: f32 = 0.0
+            for c in s.text.chars() {
+                let code: u32 = c
+                if code != 32 {
+                    s.balls.push(pulse.heroes.Ball { code, x: f.cx + (i - (n - 1.0) * 0.5) * gap, y: if f.still { floor } else { 70.0 - pulse.hash(i) * 110.0 }, vx: (pulse.hash(i + 9.0) - 0.5) * 60.0, va: (pulse.hash(i + 5.0) - 0.5) * 5.0 })
+                }
+                i += 1.0
+            }
+        }
+        let n = s.balls.len()
+        let kick = f.over && f.key == .None
+        if !f.still {
+            let g = f.dt / 3.0
+            for _ in 0..3u64 {
+                for i in 0..n {
+                    let b = s.balls[i]
+                    b.vy += 900.0 * g
+                    if kick {
+                        let dx = b.x - f.x
+                        let dy = b.y - f.y
+                        let d = pulse.max(1.0, pulse.hypot(dx, dy))
+                        if d < 58.0 {
+                            b.vx += dx / d * 3400.0 * g
+                            b.vy += (dy / d * 3400.0 - 900.0) * g
+                            b.va += dx * 1.2 * g * 3.0
+                        }
+                    }
+                    b.x += b.vx * g
+                    b.y += b.vy * g
+                    b.a += b.va * g
+                    if b.y > floor {
+                        b.y = floor
+                        b.vy *= -0.42
+                        b.vx *= 0.985
+                        // On the floor it rolls: the spin catches up with the speed.
+                        b.va += (b.vx / R - b.va) * 0.12
+                    }
+                    if b.x < R || b.x > f.w - R {
+                        b.x = pulse.clamp(b.x, R, pulse.max(R, f.w - R))
+                        b.vx *= -0.6
+                    }
+                    if b.y < -300.0 { b.vy = 50.0 }
+                    s.balls[i] = b
+                }
+                for i in 0..n {
+                    for j in i + 1..n {
+                        let a = s.balls[i]
+                        let b = s.balls[j]
+                        let dx = b.x - a.x
+                        let dy = b.y - a.y
+                        let q = dx * dx + dy * dy
+                        if q >= R * R * 4.0 { continue }
+                        let d = pulse.max(0.01, pulse.sqrt(q))
+                        let nx = dx / d
+                        let ny = dy / d
+                        let o = (R * 2.0 - d) * 0.5
+                        a.x -= nx * o
+                        a.y -= ny * o
+                        b.x += nx * o
+                        b.y += ny * o
+                        let v = ((b.vx - a.vx) * nx + (b.vy - a.vy) * ny) * 0.8
+                        if v < 0.0 {
+                            a.vx += nx * v
+                            a.vy += ny * v
+                            b.vx -= nx * v
+                            b.vy -= ny * v
+                        }
+                        s.balls[i] = a
+                        s.balls[j] = b
+                    }
+                }
+            }
+        }
+        for i in 0..n {
+            let b = s.balls[i]
+            p.save()
+            p.shift(b.x, b.y)
+            p.spin(b.a)
+            p.dot(0.0, 0.0, R, if i % 3 == 0 { p.theme.accent } else if i % 3 == 1 { p.theme.raised } else { pulse.hex(0x8e1322) })
+            p.letter(b.code, 0.0, 10.6, 30.0, .Semibold, p.theme.text)
+            p.restore()
+        }
+        if f.click { .Fired } else { .Idle }
+    }
+}

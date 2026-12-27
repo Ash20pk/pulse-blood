@@ -1,0 +1,48 @@
+namespace pulse.text
+
+const PLACES: u64 = 5
+
+/// Live total: every digit has weight.
+pub struct Tickr {
+    /// Up to 99,999.
+    pub total: u64 = 48294
+    pub sign: str = "$"
+    /// The button that adds a made-up sale. Leave it empty for no button.
+    pub label: str = "Add a sale"
+    d: [pulse.Spring; 5] = [pulse.Spring {}; 5]
+    bits: pulse.Burst = pulse.Burst {}
+    dice: pulse.Dice = pulse.Dice.new(19)
+}
+
+impl pulse.Piece for Tickr {
+    fn frame(mut s: Tickr, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let bw = p.width(s.label, 15.0, .Semibold) + 40.0
+        let by = f.cy + 54.0
+        let button = !s.label.is_empty()
+        let over = button && f.key == .None && f.within(f.cx - bw * 0.5, by - 23.0, bw, 46.0)
+        let hit = button && f.click && (over || f.key != .None)
+        if hit || (f.cue && f.beat % 2 == 0) {
+            s.total = (s.total + s.dice.span(20.0, 400.0).to_u64()) % 100000
+            s.bits.boom(f, f.cx, f.cy - 20.0, 18, 200.0, 80.0)
+        }
+        let x = f.cx - 97.0
+        let y = f.cy - 66.0
+        p.say(s.sign, x, y + 38.0, 34.0, .Center, p.theme.muted)
+        x += 18.0
+        let unit: u64 = 10000
+        for k in 0..PLACES {
+            p.reel(x, y, 33.0, 76.0, s.d[k].go(f, (s.total / unit).to_f32(), 70.0, 11.0), 52.0, p.theme.text)
+            x += 33.0
+            if k == 1 {
+                p.tx(",", x + 4.0, y + 41.0, 46.0, p.theme.text)
+                x += 11.0
+            }
+            unit /= 10
+        }
+        s.bits.paint(mut p, f, 300.0, p.theme.good)
+        if !button { return .Idle }
+        p.box(f.cx - bw * 0.5, by - 23.0, bw, 46.0, 17.0, if over { pulse.hex(0xeadfe2) } else { pulse.hex(0xffffff) })
+        p.tx(s.label, f.cx, by, 15.0, pulse.hex(0x100e12))
+        if hit { .Fired } else { .Idle }
+    }
+}

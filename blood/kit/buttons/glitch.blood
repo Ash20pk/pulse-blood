@@ -1,0 +1,41 @@
+namespace pulse.buttons
+
+/// Glitch: the signal breaks up under the pointer.
+pub struct Glitch {
+    pub label: str = "Enter the void"
+    jam: f32 = 0.0
+    a: pulse.Spring = pulse.Spring {}
+}
+
+priv fn noise(i: u64, q: f32, k: f32) -> f32 { pulse.hash(i.to_f32() + q * 2.453 + k * 0.588) * 2.0 - 1.0 }
+
+impl pulse.Piece for Glitch {
+    fn frame(mut s: Glitch, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(230.0, 66.0)
+        if hit { s.jam = 0.8 }
+        s.jam -= f.dt
+        let on = !f.still && (s.jam > 0.0 || f.hit(230.0, 66.0) || (f.demo() && !f.over && pulse.sin(f.t * 1.4) > 0.2))
+        let a = s.a.go(f, if on { 1.0 } else { 0.0 }, 200.0, 22.0)
+        let q = pulse.floor(pulse.wrap(f.t, 60.0) * 9.0)
+        p.box(f.cx - 115.0, f.cy - 33.0, 230.0, 66.0, 10.0, pulse.hex(0x19141d))
+        p.stroke_with(1.5, pulse.hex(0x463b4c))
+        if a < 0.01 {
+            p.tx(s.label, f.cx, f.cy, 22.0, p.theme.text)
+        } else {
+            for i in 0..9u64 {
+                let y = f.cy - 33.0 + i.to_f32() * 7.4
+                let wild: f32 = if pulse.abs(noise(i, q, 1.0)) > 0.62 { 26.0 } else { 5.0 }
+                let off = noise(i, q, 2.0) * wild
+                p.save()
+                p.clip_box(f.cx - 150.0, y, 300.0, 7.4, 0.0)
+                p.add = true
+                p.tx(s.label, f.cx + a * (off - 4.0), f.cy, 22.0, pulse.hex(0xff2b45))
+                p.tx(s.label, f.cx + a * (off + 4.0), f.cy, 22.0, pulse.hex(0x1fd0ff))
+                p.add = false
+                p.tx(s.label, f.cx + a * off, f.cy, 22.0, pulse.hexa(0xffffff, 0.82))
+                p.restore()
+            }
+        }
+        if hit { .Fired } else { .Idle }
+    }
+}

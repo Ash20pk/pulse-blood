@@ -1,0 +1,50 @@
+namespace pulse.inputs
+
+/// Living email: the border runs round as the address takes shape, and closes green when it is one.
+pub struct Mail {
+    pub hint: str = "you@site.com"
+    pub text: pulse.Edit = pulse.Edit {}
+    /// Whether it looks like an address.
+    pub ok: bool = false
+    ghost: bool = false
+    run: pulse.Spring = pulse.Spring {}
+    mark: pulse.Spring = pulse.Spring {}
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Mail {
+    fn frame(mut s: Mail, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if s.ghost && f.mine {
+            s.ghost = false
+            s.text.set("")
+        }
+        if f.cue {
+            s.ghost = true
+            let k = f.beat % 6
+            s.text.set(if k == 0 { "" } else if k == 1 { "mira" } else if k == 2 { "mira@" } else if k == 3 { "mira@site" } else { "mira@site.com" })
+        }
+        let changed = s.text.feed(mut p, f)
+        let was = s.ok
+        s.ok = pulse.is_mail(s.text.text())
+        let n = s.text.len().to_f32()
+        let x = f.cx - 135.0
+        let y = f.cy - 31.0
+        let u = pulse.unit(s.run.go(f, if s.ok { 1.0 } else if n > 0.0 { 0.15 + pulse.min(0.6, n * 0.05) } else { 0.0 }, 90.0, 13.0))
+        let c = if s.ok { pulse.hex(0x3ddc91) } else { p.theme.bright }
+        p.panel(x, y, 270.0, 62.0, 18.0, pulse.hex(0x1d1822), 2.0, pulse.hex(0x4a4152))
+        if u > 0.01 {
+            p.rim_line(0.02, 0.02 + u, x, y, 270.0, 62.0, 18.0, 3.0, c)
+            if !s.ok {
+                let q = pulse.rim(0.02 + u, x, y, 270.0, 62.0, 18.0)
+                p.glow(q.x, q.y, 18.0, c)
+            }
+        }
+        let _ = s.text.paint(mut p, f, pulse.Line { x: x + 20.0, y: f.cy, w: 190.0, color: p.theme.text, hint: p.theme.muted }, s.hint)
+        let k = s.mark.go(f, if s.ok { 1.0 } else { 0.0 }, 190.0, 11.0)
+        p.dot(x + 238.0, f.cy, 16.0 * pulse.clamp(k, 0.0, 1.3), pulse.hex(0x16794a))
+        p.tick(x + 238.0, f.cy, 9.0, k, 3.0, pulse.hex(0xffffff))
+        if s.ok && !was { s.sparks.boom(f, x + 238.0, f.cy, 24, 180.0, 0.0) }
+        s.sparks.paint(mut p, f, 200.0, p.theme.good)
+        if f.key == .Enter { .Fired } else if changed && s.ok != was { pulse.Out.On { on: s.ok } } else { .Idle }
+    }
+}

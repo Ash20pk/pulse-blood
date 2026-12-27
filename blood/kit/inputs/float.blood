@@ -1,0 +1,32 @@
+namespace pulse.inputs
+
+/// Leaping label: its letters jump out of the way one by one.
+pub struct Float {
+    pub label: str = "Full name"
+    pub text: pulse.Edit = pulse.Edit {}
+    show: bool = false
+    hop: Vec<pulse.Spring> = []
+}
+
+impl pulse.Piece for Float {
+    fn frame(mut s: Float, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let _ = s.text.feed(mut p, f)
+        if f.cue { s.show = f.beat % 3 != 0 }
+        if f.mine { s.show = false }
+        let up = f.focus || s.text.len() > 0 || s.show
+        let x = f.cx - 135.0
+        p.panel(x, f.cy - 33.0, 270.0, 66.0, 18.0, pulse.hex(0x1d1822), 2.0, if up { p.theme.bright } else { pulse.hex(0x4a4152) })
+        let _ = s.text.paint(mut p, f, pulse.Line { x: x + 20.0, y: f.cy + 9.0, w: 230.0, color: p.theme.text, hint: p.theme.muted }, "")
+        let q: f32 = 0.0
+        let i: u64 = 0
+        for c in s.label.chars() {
+            if s.hop.len() <= i { s.hop.push(pulse.Spring {}) }
+            let u = s.hop[i].go(f, if up { 1.0 } else { 0.0 }, pulse.max(210.0 - i.to_f32() * 13.0, 60.0), 11.0)
+            let size = 17.0 * (1.0 - 0.24 * u)
+            let _ = p.glyph(c, x + 20.0 + q * (1.0 - 0.24 * u), f.cy - 19.0 * u + size * 0.355, size, .Regular, .Solid(if up { pulse.hex(0xff97a0) } else { pulse.hex(0xb7afbb) }))
+            q += p.fine.glyphs[pulse.font.Face.Regular.base() + pulse.font.slot(c)].advance * 17.0
+            i += 1
+        }
+        if f.key == .Enter { .Fired } else { .Idle }
+    }
+}

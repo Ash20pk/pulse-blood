@@ -1,0 +1,42 @@
+namespace pulse.cards
+
+const SUITS: [u32; 5] = [0x2b2530, 0x5b0f2e, 0x8e1322, 0xcf1b2b, 0xff5a4a]
+
+/// Card fan: click the deck and it opens in your hand, one card after another.
+pub struct Hand {
+    pub items: [str; 5] = ["A", "K", "Q", "J", "10"]
+    pub open: bool = true
+    /// Seconds since it last opened or closed.
+    age: f32 = 9.0
+    u: [pulse.Spring; 5] = [pulse.Spring {}; 5]
+}
+
+impl pulse.Piece for Hand {
+    fn frame(mut s: Hand, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let hit = f.click && f.hit(if s.open { 250.0 } else { 140.0 }, 180.0)
+        if hit || (f.cue && f.beat % 3 == 2) {
+            s.open = !s.open
+            s.age = 0.0
+        }
+        let x = f.cx - 58.0
+        let y = f.cy - 71.0
+        for i in 0..5u64 {
+            let n = i.to_f32()
+            let turned = f.still || s.age >= n * 0.035
+            let to: f32 = if s.open == turned { 1.0 } else { 0.0 }
+            let u = s.u[i].go(f, to, 130.0, 13.0)
+            let side = n - 2.0
+            p.save()
+            p.about(f.cx, y + 202.8, side * (2.0 + 9.0 * u) * 0.01745, 1.0)
+            p.shift(side * 3.0 * (1.0 - u), -4.0 * u)
+            p.about(f.cx, y + 202.8, 0.0, 1.0 - 0.06 * u)
+            p.shadow(x + 10.0, y + 26.0, 96.0, 136.0, 16.0, 16.0, pulse.hexa(0x000000, 0.65))
+            p.box(x, y, 116.0, 156.0, 16.0, pulse.hex(SUITS[i]))
+            p.box_line(x + 0.5, y + 0.5, 115.0, 155.0, 16.0, 1.0, pulse.hexa(0xffffff, 0.11))
+            p.bold(s.items[i], x + 11.0, y + 26.0, 22.0, .Left, p.theme.text)
+            p.restore()
+        }
+        if hit { pulse.Out.On { on: s.open } } else { .Idle }
+    }
+}

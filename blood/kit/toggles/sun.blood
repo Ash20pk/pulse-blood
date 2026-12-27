@@ -1,0 +1,44 @@
+namespace pulse.toggles
+
+/// Day and night: the moon slides across the sun and the stars come up.
+pub struct Sun { pub night: bool = false, u: pulse.Spring = pulse.Spring {} }
+
+impl pulse.Piece for Sun {
+    fn frame(mut s: Sun, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(300.0, 130.0)
+        if hit || (f.cue && f.beat % 2 == 1) { s.night = !s.night }
+        let u = s.u.go(f, if s.night { 1.0 } else { 0.0 }, 60.0, 11.0)
+        let q = pulse.unit(u)
+        let x = f.cx - 150.0
+        let y = f.cy - 65.0
+        p.save()
+        p.clip_box(x, y, 300.0, 130.0, 65.0)
+        p.box(x, y, 300.0, 130.0, 0.0, pulse.mix(pulse.hex(0x58a6e8), pulse.hex(0x0c0a24), q))
+        if q > 0.01 {
+            for i in 0..26u64 {
+                let n = i.to_f32()
+                p.dot(x + 20.0 + pulse.hash(n) * 170.0, y + 10.0 + pulse.hash(n + 40.0) * 100.0 - (1.0 - q) * 40.0, 1.0 + pulse.hash(n + 80.0) * 1.4, pulse.hexa(0xffffff, q * (0.4 + 0.6 * pulse.abs(pulse.sin(f.t * 2.0 + n)))))
+            }
+        }
+        if q < 0.99 {
+            for i in 0..7u64 {
+                let n = i.to_f32()
+                p.dot(x + 110.0 + n * 34.0, y + 122.0 + pulse.sin(n * 2.0 + f.t) * 5.0 + q * 70.0, 30.0, if i % 2 == 1 { pulse.hex(0xeaf4fc) } else { pulse.hex(0xffffff) })
+            }
+        }
+        let sx = x + 65.0 + u * 170.0
+        p.glow(sx, f.cy, 110.0, pulse.mix(pulse.hexa(0xffe68c, 0.8), pulse.hexa(0xc8beff, 0.35), q))
+        p.dot(sx, f.cy, 50.0, pulse.mix(pulse.hex(0xffc53d), pulse.hex(0xe6e0ee), q))
+        p.start()
+        p.arc_to(sx, f.cy, 50.0, 0.0, pulse.TAU)
+        p.close()
+        p.clip()
+        p.dot(sx + 100.0 - q * 72.0, f.cy - 12.0, 46.0, pulse.mix(pulse.hex(0xffc53d), pulse.hex(0x1b1638), q))
+        let pit = pulse.hexa(0xb9b0c8, q)
+        p.dot(sx - 24.0, f.cy + 14.0, 9.0, pit)
+        p.dot(sx - 6.0, f.cy + 32.0, 6.0, pit)
+        p.dot(sx - 34.0, f.cy - 12.0, 5.0, pit)
+        p.restore()
+        if hit { pulse.Out.On { on: s.night } } else { .Idle }
+    }
+}

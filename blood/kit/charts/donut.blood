@@ -1,0 +1,62 @@
+namespace pulse.charts
+
+pub struct Slice { pub share: f32, pub color: u32, pub label: str }
+
+/// Breathing donut: slices step forward as you pass. Up to eight.
+pub struct Donut {
+    pub items: Vec<pulse.charts.Slice> = [
+        pulse.charts.Slice { share: 0.38, color: 0xcf1b2b, label: "Direct" }
+        pulse.charts.Slice { share: 0.27, color: 0xff8a5c, label: "Search" }
+        pulse.charts.Slice { share: 0.21, color: 0x7a2bd0, label: "Social" }
+        pulse.charts.Slice { share: 0.14, color: 0xd9ccd2, label: "Email" }
+    ]
+    pub at: u64 = 0
+    lift: [pulse.Spring; 8] = [pulse.Spring {}; 8]
+    value: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Donut {
+    fn frame(mut s: Donut, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = if s.items.len() > 8 { 8 } else { s.items.len() }
+        let sum: f32 = 0.0
+        for i in 0..n { sum += pulse.max(0.0, s.items[i].share) }
+        if n == 0 || sum <= 0.0 { return .Idle }
+        let was = s.at
+        let far = pulse.hypot(f.x - f.cx, f.y - f.cy)
+        let over = f.over && f.key == .None && far < 112.0 && far > 20.0
+        if over {
+            let q = pulse.wrap(pulse.atan2(f.y - f.cy, f.x - f.cx) / pulse.TAU + 1.25, 1.0)
+            let from: f32 = 0.0
+            for i in 0..n {
+                let to = from + pulse.max(0.0, s.items[i].share) / sum
+                if q >= from && q < to { s.at = i }
+                from = to
+            }
+        }
+        if f.key == .Right || (f.click && f.key != .None) { s.at = (s.at + 1) % n }
+        if f.key == .Left { s.at = (s.at + n - 1) % n }
+        let picked = s.at != was || (f.click && over)
+        if f.cue { s.at = f.beat % n }
+        s.at = s.at % n
+        let a: f32 = pulse.PI * -0.5
+        for i in 0..n {
+            let b = a + pulse.max(0.0, s.items[i].share) / sum * pulse.TAU
+            let u = s.lift[i].go(f, if i == s.at { 1.0 } else { 0.0 }, 190.0, 10.0)
+            let mid = (a + b) * 0.5
+            let x = f.cx + pulse.cos(mid) * u * 8.0
+            let y = f.cy + pulse.sin(mid) * u * 8.0
+            if b - a > 0.11 {
+                p.start()
+                p.arc_to(x, y, 76.0 + u * 7.0 + pulse.sin(f.t * 2.0 + i.to_f32()) * 1.6, a + 0.035, b - 0.035)
+                p.arc_to(x, y, 49.0, b - 0.05, a + 0.05)
+                p.close()
+                p.fill_with(pulse.hex(s.items[i].color))
+            }
+            a = b
+        }
+        let v = s.value.go(f, s.items[s.at].share / sum * 100.0, 90.0, 14.0)
+        p.tx("${pulse.whole(v)}%", f.cx, f.cy - 6.0, 32.0, p.theme.text)
+        p.say(s.items[s.at].label, f.cx, f.cy + 20.0, 15.0, .Center, p.theme.soft)
+        if picked { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

@@ -1,0 +1,41 @@
+namespace pulse.toggles
+
+/// Ink checkbox: ink floods the box, then the tick is drawn through it.
+pub struct Inkb {
+    pub on: bool = true
+    u: pulse.Spring = pulse.Spring {}
+    k: pulse.Spring = pulse.Spring {}
+    popped: bool = true
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Inkb {
+    fn frame(mut s: Inkb, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(110.0, 110.0)
+        if hit || (f.cue && f.beat % 3 == 1) { s.on = !s.on }
+        let u = s.u.go(f, if s.on { 1.0 } else { 0.0 }, 50.0, 12.0)
+        let k = s.k.go(f, if s.on && u > 0.75 { 1.0 } else { 0.0 }, 190.0, 13.0)
+        p.box(f.cx - 48.0, f.cy - 48.0, 96.0, 96.0, 28.0, pulse.hex(0x1d1822))
+        p.save()
+        p.clip()
+        for i in 0..7u64 {
+            let n = i.to_f32()
+            let a = n * 0.9 + 0.4
+            let r = pulse.hash(n) * 40.0
+            p.dot(f.cx + pulse.cos(a) * r, f.cy + pulse.sin(a) * r, u * (62.0 + n * 4.0) - n * 11.0, if i % 2 == 1 { p.theme.accent } else { pulse.mix(p.theme.accent, pulse.hex(0x000000), 0.06) })
+        }
+        p.restore()
+        p.box_line(f.cx - 48.0, f.cy - 48.0, 96.0, 96.0, 28.0, 3.0, if s.on { p.theme.bright } else { pulse.hex(0x6b5f72) })
+        p.tick(f.cx, f.cy, 27.0, k, 9.0, pulse.hex(0xffffff))
+        if s.on && k > 0.9 && !s.popped {
+            s.popped = true
+            for i in 0..10u64 {
+                let a = i.to_f32() / 10.0 * pulse.TAU
+                s.sparks.boom(f, f.cx + pulse.cos(a) * 52.0, f.cy + pulse.sin(a) * 52.0, 3, 170.0, 0.0)
+            }
+        }
+        if !s.on { s.popped = false }
+        s.sparks.paint(mut p, f, 200.0, p.theme.bright)
+        if hit { pulse.Out.On { on: s.on } } else { .Idle }
+    }
+}

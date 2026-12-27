@@ -1,0 +1,51 @@
+namespace pulse.avatars
+
+/// Swinging price tag: flick it.
+pub struct Swing {
+    pub price: str = "$24"
+    pub was: str = "was $40"
+    last: f32 = 0.0
+    over: bool = false
+    a: pulse.Spring = pulse.Spring.at(0.0)
+    b: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Swing {
+    fn frame(mut s: Swing, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.within(f.cx - 80.0, 20.0, 160.0, 200.0)
+        if hit || (f.cue && f.beat % 4 == 1) { s.a.kick(5.5) }
+        if f.over && f.key == .None {
+            if s.over && f.y > 60.0 { s.a.kick(pulse.clamp((s.last - f.x) * 0.05, -1.2, 1.2)) }
+            s.last = f.x
+        }
+        s.over = f.over
+        let a = s.a.go(f, if f.demo() { pulse.sin(f.t * 1.4) * 0.12 } else { 0.0 }, 26.0, 0.9)
+        let b = s.b.go(f, a * 1.5, 60.0, 4.0)
+        p.save()
+        p.shift(f.cx, 6.0)
+        p.dot(0.0, 0.0, 5.0, pulse.hex(0xd9ccd2))
+        p.spin(0.0 - a)
+        p.seg(0.0, 0.0, 0.0, 52.0, 2.0, pulse.hex(0xd9ccd2))
+        p.shift(0.0, 52.0)
+        p.spin(a - b)
+        p.start()
+        p.move_to(0.0, -6.0)
+        p.line_to(46.0, 28.0)
+        p.line_to(46.0, 142.0)
+        p.line_to(-46.0, 142.0)
+        p.line_to(-46.0, 28.0)
+        p.close()
+        p.fill_with(p.theme.accent)
+        p.stroke_with(12.0, p.theme.accent)
+        p.dot(0.0, 16.0, 8.0, p.theme.card)
+        p.ring(0.0, 16.0, 8.0, 2.0, pulse.hex(0xffb3ba))
+        p.tx(s.price, 0.0, 80.0, 34.0, p.theme.text)
+        if s.was.len > 0 {
+            let w = p.width(s.was, 15.0, .Regular) * 0.5 + 2.0
+            p.say(s.was, 0.0, 110.0, 15.0, .Center, p.theme.text)
+            p.seg(0.0 - w, 111.0, w, 109.0, 1.8, p.theme.text)
+        }
+        p.restore()
+        if hit { .Fired } else { .Idle }
+    }
+}

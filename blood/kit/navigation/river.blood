@@ -1,0 +1,58 @@
+namespace pulse.navigation
+
+/// Scroll river: reading progress that flows past each stop. Up to eight stops.
+pub struct River {
+    pub items: Vec<str> = ["Start", "Idea", "Build", "Test", "Ship"]
+    /// 0..1.
+    pub value: f32 = 0.35
+    held: bool = false
+    u: pulse.Spring = pulse.Spring {}
+    lit: [pulse.Spring; 8] = [pulse.Spring {}; 8]
+}
+
+priv fn bank(f: pulse.Frame, q: f32) -> f32 { f.cy + pulse.sin(q * 9.4) * 44.0 }
+/// The river from its start to `to`, as a path.
+priv fn course(mut p: pulse.Pen, f: pulse.Frame, x: f32, w: f32, to: f32) {
+    let n = (to * 90.0).to_u64() + 2
+    p.start()
+    for i in 0..n + 1 {
+        let q = to * i.to_f32() / n.to_f32()
+        p.line_to(x + q * w, bank(f, q))
+    }
+}
+
+impl pulse.Piece for River {
+    fn frame(mut s: River, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let w = pulse.min(600.0, f.w - 40.0)
+        let was = s.value
+        s.value = f.slide(mut s.held, s.value, w, 170.0)
+        let moved = s.value != was
+        if f.cue {
+            let k = f.beat % 4
+            s.value = if k == 0 { 0.35 } else if k == 1 { 0.7 } else if k == 2 { 0.92 } else { 0.15 }
+        }
+        let x = f.cx - w * 0.5
+        let u = s.u.go(f, s.value, 60.0, 11.0)
+        let k = pulse.unit(u)
+        course(mut p, f, x, w, 1.0)
+        p.stroke_with(20.0, pulse.hex(0x2a2130))
+        if k > 0.005 {
+            course(mut p, f, x, w, k)
+            p.stroke_with(20.0, p.theme.accent)
+            p.dash(16.0, 26.0, f.t * -70.0)
+            p.stroke_with(3.0, pulse.hexa(0xffbec3, 0.4))
+            p.dash(0.0, 0.0, 0.0)
+        }
+        let n = if s.items.len() > 8 { 8 } else { s.items.len() }
+        for i in 0..n {
+            let q: f32 = if n > 1 { i.to_f32() / (n - 1).to_f32() } else { 0.0 }
+            let on = s.lit[i].go(f, if u >= q - 0.01 { 1.0 } else { 0.0 }, 220.0, 10.0)
+            let y = bank(f, q)
+            p.dot(x + q * w, y, 13.0 + on * 5.0, if on > 0.5 { pulse.hex(0xffffff) } else { pulse.hex(0x4a4152) })
+            if on > 0.0 { p.dot(x + q * w, y, 7.0 * on, p.theme.accent) }
+            p.say(s.items[i], x + pulse.clamp(q, 0.03, 0.97) * w, y + (if y > f.cy { 38.0 } else { -36.0 }), 15.0, .Center, if on > 0.5 { p.theme.text } else { pulse.hex(0xb7afbb) })
+        }
+        p.glow(x + k * w, bank(f, k), 40.0, pulse.hexa(0xff7878, 0.8))
+        if moved { pulse.Out.Value { v: s.value } } else { .Idle }
+    }
+}

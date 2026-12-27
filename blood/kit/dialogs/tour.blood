@@ -1,0 +1,62 @@
+namespace pulse.dialogs
+
+/// One stop: where the light stands (`x` as a share of the width), how wide it is, what it says and on which side.
+pub struct Stop { pub x: f32, pub y: f32, pub r: f32, pub text: str, pub right: bool = true }
+
+/// Spotlight tour: the light walks you through. Left goes back.
+pub struct Tour {
+    pub items: Vec<pulse.dialogs.Stop> = [
+        pulse.dialogs.Stop { x: 0.09, y: 26.0, r: 34.0, text: "Your workspace" }
+        pulse.dialogs.Stop { x: 0.5, y: 34.0, r: 62.0, text: "Search everything" }
+        pulse.dialogs.Stop { x: 0.93, y: 26.0, r: 30.0, text: "Your account", right: false }
+        pulse.dialogs.Stop { x: 0.3, y: 140.0, r: 74.0, text: "Live results" }
+    ]
+    pub at: u64 = 0
+    x: pulse.Spring = pulse.Spring {}
+    y: pulse.Spring = pulse.Spring {}
+    r: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Tour {
+    fn frame(mut s: Tour, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = s.items.len()
+        if n == 0 { return .Idle }
+        let was = s.at
+        if f.click || f.key == .Right { s.at = (s.at + 1) % n }
+        if f.key == .Left { s.at = (s.at + n - 1) % n }
+        let picked = s.at != was
+        if f.cue && f.beat % 2 == 1 { s.at = (s.at + 1) % n }
+        let w = pulse.min(600.0, f.w - 32.0)
+        let x = f.cx - w * 0.5
+        let y = f.cy - 100.0
+        let k = s.at % n
+        let a = s.x.go(f, x + s.items[k].x * w, 50.0, 10.0)
+        let b = s.y.go(f, y + s.items[k].y, 50.0, 10.0)
+        let r = pulse.max(1.0, s.r.go(f, s.items[k].r, 70.0, 9.0) + pulse.sin(f.t * 4.0) * 2.0)
+        let grey = pulse.hex(0x37303e)
+        p.box(x, y, w, 200.0, 20.0, pulse.hex(0x1d1822))
+        p.dot(x + 0.09 * w, y + 28.0, 15.0, p.theme.accent)
+        p.box(x + 0.28 * w, y + 14.0, w * 0.44, 28.0, 14.0, grey)
+        p.dot(x + 0.93 * w, y + 28.0, 15.0, pulse.hex(0x7a2bd0))
+        for i in 0..12u64 {
+            let q = i.to_f32()
+            let h = 28.0 + 60.0 * pulse.abs(pulse.sin(q * 0.7 + f.t))
+            p.box(x + (0.04 + q * 0.043) * w, y + 176.0 - h, w * 0.03, h, 5.0, p.theme.bright)
+        }
+        for i in 0..4u64 { p.box(x + 0.6 * w, y + 64.0 + i.to_f32() * 29.0, w * 0.36, 20.0, 8.0, grey) }
+        // The dark is one very thick ring round the light, cut to the screen's shape.
+        p.save()
+        p.clip_box(x, y, w, 200.0, 20.0)
+        p.ring(a, b, r + 400.0, 800.0, pulse.fade(p.theme.page, 0.9))
+        p.restore()
+        p.ring(a, b, r, 2.5, pulse.hex(0xffffff))
+        let age = pulse.wrap(f.t, 1.4)
+        if !f.still && age < 1.0 { p.ring(a, b, r + age * 22.0, 2.0, pulse.fade(p.theme.bright, 1.0 - age)) }
+        let half = p.width(s.items[k].text, 16.0, .Semibold) * 0.5 + 18.0
+        let lx = pulse.clamp(a + (if s.items[k].right { r + half + 14.0 } else { 0.0 - r - half - 14.0 }), x + half + 10.0, x + w - half - 10.0)
+        let ly = pulse.clamp(b + 32.0, y + 40.0, y + 160.0)
+        p.box(lx - half, ly - 21.0, half * 2.0, 42.0, 15.0, pulse.hex(0xffffff))
+        p.tx(s.items[k].text, lx, ly, 16.0, pulse.hex(0x100e12))
+        if picked { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

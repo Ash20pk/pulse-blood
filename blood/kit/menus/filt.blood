@@ -1,0 +1,61 @@
+namespace pulse.menus
+
+/// Melting filters: chosen ones pool together with their neighbours.
+pub struct Filt {
+    pub items: [str; 8] = ["New", "Sale", "Vintage", "Wool", "Linen", "Blue", "Large", "Gift"]
+    pub on: [bool; 8] = [true, false, true, true, false, false, true, false]
+    at: u64 = 0
+    u: [pulse.Spring; 8] = [pulse.Spring {}; 8]
+}
+
+impl pulse.Piece for Filt {
+    fn frame(mut s: Filt, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit: u64 = 8
+        if f.key == .Right { s.at = (s.at + 1) % 8 }
+        if f.key == .Left { s.at = (s.at + 7) % 8 }
+        if f.key == .Up || f.key == .Down { s.at = (s.at + 4) % 8 }
+        if f.click && f.key != .None { hit = s.at } else if f.tapped(f.cx - 260.0, f.cy - 65.0, 520.0, 130.0) { hit = pulse.min((f.x - f.cx + 260.0) / 130.0, 3.99).to_u64() + pulse.min((f.y - f.cy + 65.0) / 65.0, 1.99).to_u64() * 4 }
+        if hit < 8 {
+            s.on[hit] = !s.on[hit]
+            s.at = hit
+        }
+        if f.cue { s.on[(f.beat * 3) % 8] = !s.on[(f.beat * 3) % 8] }
+        for i in 0..8u64 { let _ = s.u[i].go(f, if s.on[i] { 1.0 } else { 0.0 }, 130.0, 11.0) }
+        for i in 0..8u64 {
+            for down in 0..2u64 {
+                if (down == 0 && i % 4 == 3) || (down == 1 && i > 3) { continue }
+                let j = if down == 1 { i + 4 } else { i + 1 }
+                let u = pulse.unit(pulse.min(s.u[i].x, s.u[j].x))
+                if u < 0.05 { continue }
+                let a = spot(f, i)
+                let b = spot(f, j)
+                let t = 22.0 * u + pulse.sin(f.t * 3.0 + i.to_f32()) * 1.5
+                p.start()
+                if down == 1 {
+                    let m = (a.y + b.y) * 0.5
+                    p.move_to(a.x - 44.0, a.y)
+                    p.quad_to(a.x - t, m, b.x - 44.0, b.y)
+                    p.line_to(b.x + 44.0, b.y)
+                    p.quad_to(a.x + t, m, a.x + 44.0, a.y)
+                } else {
+                    let m = (a.x + b.x) * 0.5
+                    p.move_to(a.x + 30.0, a.y - 22.0)
+                    p.quad_to(m, a.y - t * 0.7, b.x - 30.0, b.y - 22.0)
+                    p.line_to(b.x - 30.0, b.y + 22.0)
+                    p.quad_to(m, a.y + t * 0.7, a.x + 30.0, a.y + 22.0)
+                }
+                p.close()
+                p.fill_with(p.theme.accent)
+            }
+        }
+        for i in 0..8u64 {
+            let a = spot(f, i)
+            let k = 1.0 + s.u[i].x * 0.06
+            p.box(a.x - 52.0 * k, a.y - 23.0 * k, 104.0 * k, 46.0 * k, 23.0, pulse.mix(pulse.hex(0x2a2130), p.theme.accent, pulse.unit(s.u[i].x)))
+            if f.focus && f.key == .None && i == s.at && !f.over { p.stroke_with(1.5, pulse.hexa(0xffffff, 0.35)) }
+            if s.on[i] { p.tx(s.items[i], a.x, a.y, 16.0, p.theme.text) } else { p.say(s.items[i], a.x, a.y, 16.0, .Center, pulse.hex(0xd5ccd8)) }
+        }
+        if hit < 8 { pulse.Out.Pick { ix: hit } } else { .Idle }
+    }
+}
+priv fn spot(f: pulse.Frame, i: u64) -> pulse.Pt { pulse.pt(f.cx - 195.0 + (i % 4).to_f32() * 130.0, f.cy - 33.0 + (i / 4).to_f32() * 65.0) }

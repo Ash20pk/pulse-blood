@@ -1,0 +1,30 @@
+namespace pulse.pickers
+
+const NOTCHES: u64 = 54
+
+/// Dial: drag sideways to turn; the notches lean toward the mark.
+pub struct Dial { pub value: f32 = 0.68, held: bool = false, u: pulse.Spring = pulse.Spring {} }
+
+impl pulse.Piece for Dial {
+    fn frame(mut s: Dial, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.value
+        s.value = f.slide(mut s.held, s.value, 180.0, 190.0)
+        let moved = s.value != was
+        if f.demo() { s.value = 0.5 + 0.45 * pulse.sin(f.t * 0.7) }
+        let u = s.u.go(f, s.value, 150.0, 11.0)
+        let y = f.cy + 6.0
+        for i in 0..NOTCHES {
+            let q = i.to_f32() / 53.0
+            let e = pulse.exp((q - u) * (q - u) * -260.0)
+            let a = (0.75 + q * 1.5) * pulse.PI
+            let r = 79.0 + e * 14.0
+            p.seg(f.cx + pulse.cos(a) * 70.0, y + pulse.sin(a) * 70.0, f.cx + pulse.cos(a) * r, y + pulse.sin(a) * r, 2.6 + e, if q <= u { pulse.mix(p.theme.accent, pulse.hex(0xffd9dc), e) } else { pulse.hex(0x3a3240) })
+        }
+        p.shadow(f.cx - 54.0, y - 54.0, 108.0, 108.0, 54.0, 14.0, pulse.fade(p.theme.accent, u * 0.9))
+        p.dot_paint(f.cx, y, 54.0, pulse.down(f.cy - 50.0, f.cy + 60.0, pulse.hex(0x3b3342), pulse.hex(0x17131b)))
+        let a = (0.75 + u * 1.5) * pulse.PI
+        p.dot(f.cx + pulse.cos(a) * 41.0, y + pulse.sin(a) * 41.0, 5.0, p.theme.bright)
+        p.tx("${pulse.whole(s.value * 100.0)}", f.cx, y + 2.0, 28.0, p.theme.text)
+        if moved { pulse.Out.Value { v: s.value } } else { .Idle }
+    }
+}

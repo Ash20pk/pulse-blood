@@ -1,0 +1,53 @@
+namespace pulse.cards
+
+const DRIPS: u64 = 9
+
+/// Melting card: it drips while you hover.
+pub struct Melt {
+    pub title: str = "Too hot"
+    pub about: str = "Limited drop"
+    u: pulse.Spring = pulse.Spring {}
+    /// Seconds each drop has been falling, or below 0 while it hangs on.
+    fall: [f32; 9] = [-1.0; 9]
+    dice: pulse.Dice = pulse.Dice.new(21)
+}
+
+/// How long drip `i` grows, 0.4 to 1.
+priv fn reach(i: u64) -> f32 { 0.4 + pulse.hash(i.to_f32()) * 0.6 }
+
+impl pulse.Piece for Melt {
+    fn frame(mut s: Melt, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let on = f.over || f.focus || (f.demo() && pulse.sin(f.t * 0.7) > -0.2)
+        let u = pulse.max(0.0, s.u.go(f, if on { 1.0 } else { 0.0 }, 5.0, 4.5))
+        let x = f.cx - 96.0
+        let y = f.cy - 92.0
+        let low = y + 126.0
+        p.start()
+        p.move_to(x, y + 22.0)
+        p.quad_to(x, y, x + 22.0, y)
+        p.line_to(x + 170.0, y)
+        p.quad_to(x + 192.0, y, x + 192.0, y + 22.0)
+        for k in 0..DRIPS {
+            let i = DRIPS - 1 - k
+            let long = reach(i) * 56.0 * u * (1.0 + 0.12 * pulse.sin(f.t * 1.4 + i.to_f32()))
+            for j in 0..8u64 {
+                let q = 1.0 - j.to_f32() / 8.0
+                p.line_to(x + (i.to_f32() + q) / 9.0 * 192.0, low + pulse.pow(pulse.max(0.0, pulse.sin(q * pulse.PI)), 0.8) * long)
+            }
+        }
+        p.line_to(x, low)
+        p.close()
+        p.fill(pulse.down(y, y + 180.0, pulse.hex(0xff5a4a), pulse.hex(0xb81424)))
+        for i in 0..DRIPS {
+            if s.fall[i] < 0.0 && u > 0.8 && !f.still && s.dice.roll() < f.dt * 0.5 { s.fall[i] = 0.0 }
+            if s.fall[i] < 0.0 { continue }
+            s.fall[i] += f.dt
+            let at = low + reach(i) * 56.0 + s.fall[i] * s.fall[i] * 300.0
+            p.dot(x + (i.to_f32() + 0.5) * 21.33, at, 4.5, p.theme.accent)
+            if at > f.h { s.fall[i] = -1.0 }
+        }
+        p.bold(s.title, x + 20.0, y + 36.0, 24.0, .Left, p.theme.text)
+        p.say(s.about, x + 20.0, y + 66.0, 15.0, .Left, p.theme.text)
+        if f.click && f.hit(192.0, 190.0) { .Fired } else { .Idle }
+    }
+}

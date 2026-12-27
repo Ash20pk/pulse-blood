@@ -1,0 +1,40 @@
+namespace pulse.buttons
+
+/// Real key: it has travel, weight and a landing.
+pub struct Key {
+    pub label: str = "Enter"
+    y: pulse.Spring = pulse.Spring {}
+    /// Seconds left of a press that came from the keyboard or the demo.
+    tap: f32 = 0.0
+    held: bool = false
+    rings: Vec<f32> = []
+}
+
+impl pulse.Piece for Key {
+    fn frame(mut s: Key, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.press && (f.key != .None || f.hit(150.0, 100.0))
+        if hit { s.held = f.key == .None }
+        if f.release { s.held = false }
+        if f.cue || (hit && f.key != .None) { s.tap = 0.26 }
+        if (hit || f.cue) && !f.still { s.rings.push(0.0) }
+        s.tap -= f.dt
+        let y = s.y.go(f, if s.held || s.tap > 0.0 { 15.0 } else { 0.0 }, 900.0, 26.0)
+        let keep: u64 = 0
+        for i in 0..s.rings.len() {
+            let r = s.rings[i] + f.dt
+            if r >= 1.1 { continue }
+            p.oval_line(f.cx, f.cy + 40.0, 78.0 + r * 150.0, 26.0 + r * 62.0, 0.0, 0.0, pulse.TAU, 3.0 * (1.0 - r / 1.2), pulse.fade(p.theme.bright, 1.0 - r / 1.1))
+            s.rings[keep] = r
+            keep += 1
+        }
+        s.rings.truncate(keep)
+        let x = f.cx - 75.0
+        let top = f.cy - 50.0 + y
+        p.shadow(x, top + 26.0 - y, 150.0, 84.0, 20.0, pulse.max(34.0 - y, 1.0), pulse.fade(p.theme.accent, 0.45))
+        p.box(x, top + 18.0 - y, 150.0, 84.0, 20.0, pulse.hex(0x730d19))
+        p.box(x, top, 150.0, 84.0, 20.0, pulse.hex(0xf08a94))
+        p.box_paint(x, top + 1.8, 150.0, 82.2, 20.0, pulse.linear(0.0, top, 0.0, top + 84.0, pulse.ramp3(pulse.hex(0xe63345), 0.72, pulse.hex(0xd22031), pulse.hex(0x9c1220))))
+        p.tx(s.label, f.cx, top + 42.0, 20.0, p.theme.text)
+        if f.click && (f.key != .None || f.hit(150.0, 100.0)) { .Fired } else { .Idle }
+    }
+}

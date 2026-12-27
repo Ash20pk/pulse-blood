@@ -1,0 +1,36 @@
+namespace pulse.toggles
+
+/// Padlock: the shackle has a real spring in it.
+pub struct Lock { pub on: bool = false, u: pulse.Spring = pulse.Spring {}, snap: f32 = -1.0, sparks: pulse.Burst = pulse.Burst {} }
+
+impl pulse.Piece for Lock {
+    fn frame(mut s: Lock, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(130.0, 160.0)
+        if hit || (f.cue && f.beat % 2 == 1) {
+            s.on = !s.on
+            if s.on { s.snap = 0.16 }
+        }
+        if s.snap > 0.0 {
+            s.snap -= f.dt
+            if s.snap <= 0.0 { s.sparks.boom(f, f.cx, f.cy - 4.0, 18, 180.0, 0.0) }
+        }
+        let u = s.u.go(f, if s.on { 1.0 } else { 0.0 }, 260.0, 10.0)
+        let q = pulse.unit(u)
+        let sink = if s.on { pulse.max(0.0, u - 1.0) * 18.0 } else { 0.0 }
+        p.save()
+        p.shift(f.cx - 25.0, f.cy - 6.0 - (1.0 - u) * 22.0)
+        p.zoom(1.0 - (1.0 - q) * 0.12, 1.0)
+        p.start()
+        p.line_to(0.0, 14.0 + (1.0 - q) * 6.0)
+        p.line_to(0.0, -16.0)
+        p.arc_to(25.0, -16.0, 25.0, pulse.PI, pulse.TAU)
+        p.line_to(50.0, pulse.lerp(-2.0, 14.0, pulse.unit(q * 2.0 - 0.5)))
+        p.stroke_with(11.0, pulse.hex(0xd9ccd2))
+        p.restore()
+        p.box(f.cx - 46.0, f.cy - 6.0 + sink, 92.0, 74.0, 22.0, if s.on { p.theme.accent } else { pulse.hex(0x3a3142) })
+        p.dot(f.cx, f.cy + 24.0 + sink, 9.0, pulse.hex(0xffffff))
+        p.box(f.cx - 3.5, f.cy + 26.0 + sink, 7.0, 21.0, 3.0, pulse.hex(0xffffff))
+        s.sparks.paint(mut p, f, 300.0, pulse.hex(0xffd9a0))
+        if hit { pulse.Out.On { on: s.on } } else { .Idle }
+    }
+}

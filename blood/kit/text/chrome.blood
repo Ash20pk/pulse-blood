@@ -1,0 +1,46 @@
+namespace pulse.text
+
+/// Liquid chrome: metal that will not sit still.
+pub struct Chrome { pub text: str = "Mercury", a: pulse.Spring = pulse.Spring {} }
+
+/// How far band `j` has rippled at `x`.
+priv fn ripple(x: f32, j: f32, t: f32, a: f32) -> f32 { j * 5.0 + pulse.sin(x * 0.03 + j * 0.35 + t * 1.6 + a * 6.0) * 9.0 + pulse.sin(x * 0.011 - t) * 8.0 }
+
+impl pulse.Piece for Chrome {
+    fn frame(mut s: Chrome, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let a = s.a.go(f, (f.eye().x - f.cx) / f.w, 40.0, 8.0)
+        let size: f32 = 70.0
+        let long = p.run(s.text, size, .Semibold)
+        if long > f.w - 30.0 {
+            size *= (f.w - 30.0) / long
+            long = f.w - 30.0
+        }
+        let base = f.cy + size * 0.355
+        let x0 = f.cx - long * 0.5 - 2.0
+        let n = (long / 14.0).to_u64() + 1
+        let top = 75.0 - size * 0.45
+        let low = 75.0 + size * 0.65
+        p.save()
+        p.clip_text(s.text, f.cx, base, size, .Semibold, .Center)
+        for j in 0..34u64 {
+            let q = j.to_f32() - 2.0
+            // Bands that cannot reach the letters are not worth cutting to shape.
+            if q * 5.0 + 22.0 < top || q * 5.0 - 17.0 > low { continue }
+            let k = pulse.sin(q * 0.75 + f.t * 0.8 + a * 9.0)
+            let grey = pulse.hex(0x8a7d90)
+            let c = if k > 0.7 { pulse.hex(0xffffff) } else if k > 0.0 { pulse.mix(grey, pulse.hex(0xe9dfe6), k * 1.4) } else { pulse.mix(grey, pulse.hex(0x5b0f2e), 0.0 - k) }
+            let u0 = ripple(0.0, q, f.t, a)
+            let v0 = ripple(0.0, q + 1.0, f.t, a)
+            for i in 1..n + 1 {
+                let x = i.to_f32() * 14.0
+                let u1 = ripple(x, q, f.t, a)
+                let v1 = ripple(x, q + 1.0, f.t, a)
+                p.slab(x0 + x - 14.0, x0 + x, f.cy - 75.0 + u0, f.cy - 75.0 + u1, f.cy - 75.0 + v0, f.cy - 75.0 + v1, c)
+                u0 = u1
+                v0 = v1
+            }
+        }
+        p.restore()
+        .Idle
+    }
+}

@@ -1,0 +1,32 @@
+namespace pulse.avatars
+
+const HEADS: u64 = 10
+const SKINS: [u32; 10] = [0xcf1b2b, 0x7a2bd0, 0x2f62c4, 0x16794a, 0xa3441a, 0x8a2a6d, 0x5b0f2e, 0x5a4f5e, 0xb0304a, 0x31506e]
+
+/// Magnetic avatars: push the crowd around.
+pub struct Cluster {
+    pub names: [str; 10] = ["AR", "MK", "LN", "JO", "ST", "EV", "TI", "BO", "KY", "ZA"]
+    pub sizes: [f32; 10] = [30.0, 25.0, 27.0, 21.0, 23.0, 19.0, 26.0, 20.0, 22.0, 18.0]
+    all: [pulse.Body; 10] = [pulse.Body {}; 10]
+    set: bool = false
+}
+
+impl pulse.Piece for Cluster {
+    fn frame(mut s: Cluster, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let fresh = !s.set
+        s.set = true
+        if fresh { pulse.scatter(mut s.all, 70.0) }
+        let eye = if f.over { pulse.pt(f.x, f.y) } else { pulse.pt(f.cx + pulse.cos(f.t * 0.9) * 130.0, f.cy + pulse.sin(f.t * 1.7) * 60.0) }
+        pulse.pack(mut s.all, s.sizes, f, 26.0, 4.0, eye, f.over || f.demo(), fresh)
+        let picked = HEADS
+        for i in 0..HEADS {
+            let x = f.cx + s.all[i].x
+            let y = f.cy + s.all[i].y
+            p.dot(x, y, s.sizes[i], pulse.hex(SKINS[i]))
+            p.ring(x, y, s.sizes[i], 1.5, pulse.hexa(0xffffff, 0.2))
+            p.tx(s.names[i], x, y, s.sizes[i] * 0.62, p.theme.text)
+            if f.click && f.key == .None && pulse.hypot(f.x - x, f.y - y) < s.sizes[i] { picked = i }
+        }
+        if picked < HEADS { pulse.Out.Pick { ix: picked } } else { .Idle }
+    }
+}

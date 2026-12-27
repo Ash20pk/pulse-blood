@@ -1,0 +1,38 @@
+namespace pulse.inputs
+
+/// Aurora prompt: northern lights wake up behind the box when you do.
+pub struct Ask {
+    pub hint: str = "Ask for anything"
+    pub text: pulse.Edit = pulse.Edit { max: 2000 }
+    pub tints: [u32; 5] = [0xcf1b2b, 0xff8a5c, 0x7a2bd0, 0xff3d8b, 0x2f62ff]
+    glow: pulse.Spring = pulse.Spring {}
+    age: f32 = 99.0
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Ask {
+    fn frame(mut s: Ask, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let w = pulse.min(520.0, f.w * 0.9)
+        let x = f.cx - w * 0.5
+        let y = f.cy - 36.0
+        s.age += f.dt
+        let _ = s.text.feed(mut p, f)
+        let send = f.key == .Enter || (f.key == .None && f.tapped(x + w - 60.0, y + 12.0, 48.0, 48.0))
+        if send {
+            s.age = 0.0
+            s.sparks.boom(f, x + w - 36.0, f.cy, 40, 300.0, 60.0)
+        }
+        let a = s.glow.go(f, if f.focus || f.hit(w, 90.0) || !f.mine { 1.0 } else { 0.25 }, 40.0, 10.0)
+        let b: f32 = if f.still || s.age > 1.2 { 0.0 } else { pulse.exp(s.age * -3.0) }
+        for i in 0..5u64 {
+            let q = pulse.rim(f.t * 0.13 + i.to_f32() / 5.0, x, y, w, 72.0, 26.0)
+            p.haze(q.x, q.y, 112.0 + 20.0 * pulse.sin(f.t * 2.0 + i.to_f32()) + b * 60.0, 44.0 + b * 26.0, pulse.fade(pulse.hex(s.tints[i]), a * 0.85 + b))
+        }
+        p.panel(x, y, w, 72.0, 26.0, pulse.hex(0x17121a), 1.5, pulse.hexa(0xffffff, 0.2))
+        let _ = s.text.paint(mut p, f, pulse.Line { x: x + 26.0, y: f.cy, w: w - 104.0, size: 19.0, color: p.theme.text, hint: p.theme.muted }, s.hint)
+        p.box(x + w - 60.0, y + 12.0, 48.0, 48.0, 17.0, pulse.hex(0xffffff))
+        p.icon(pulse.icons.UP, x + w - 36.0, f.cy, 22.0, 16.0, 1.5, pulse.hex(0x100e12))
+        s.sparks.paint(mut p, f, 300.0, p.theme.bright)
+        if send { .Fired } else { .Idle }
+    }
+}

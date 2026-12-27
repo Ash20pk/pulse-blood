@@ -1,0 +1,84 @@
+/// Every piece in the kit, driven the four ways people meet it.
+namespace pulse.gallery
+
+/// Frames each piece runs in each way, at sixty a second.
+const FRAMES: u64 = 240
+
+@derive(Copy, Eq, Show)
+priv enum Way { Still, Alone, Mouse, Keys }
+
+/// The input for frame `i`.
+priv fn moment(way: pulse.gallery.Way, i: u64, w: f32) -> pulse.Frame {
+    let t = i.to_f32() / 60.0
+    let f = pulse.Frame { w, cx: w * 0.5, t, clock: t, dt: 1.0 / 60.0, cue: i % 90 == 0, beat: i / 90 }
+    match way {
+        .Still => {
+            f.still = true
+            f.t = 3.0
+        }
+        .Alone => {}
+        .Mouse => {
+            // Wanders over everything, pressing for ten frames in every thirty.
+            f.over = i % 200 < 180
+            f.x = f.cx + pulse.sin(t * 1.7) * w * 0.55
+            f.y = f.cy + pulse.cos(t * 2.3) * 135.0
+            f.down = f.over && i % 30 < 10
+            f.press = f.over && i % 30 == 0
+            f.release = i % 30 == 10
+            f.click = f.over && i % 30 == 10
+            f.wheel = if i % 50 < 5 { 12.0 } else { 0.0 }
+            f.focus = i > 30
+            f.mine = true
+            f.cue = false
+        }
+        .Keys => {
+            f.focus = true
+            f.mine = true
+            f.cue = false
+            if i % 6 == 0 {
+                let k = i / 6 % 9
+                f.key = if k == 0 { .Tab } else if k == 1 { .Right } else if k == 2 { .Down } else if k == 3 { .Enter } else if k == 4 { .Left } else if k == 5 { .Up } else if k == 6 { .Space } else if k == 7 { .Back } else { .Escape }
+                f.click = k == 3 || k == 6
+                f.strokes.push(pulse.Stroke.Text { text: if k % 2 == 0 { "a@b.co" } else { "42" } })
+            }
+        }
+    }
+    f
+}
+
+/// A number that is a number, and somewhere near the screen.
+priv fn sound(v: f32) -> bool { v > -100000.0 && v < 100000.0 }
+
+/// Runs every piece one way. Answers a line for each that drew nothing or drew nonsense.
+priv fn drive(way: pulse.gallery.Way) -> str {
+    let bad = ""
+    let all = pulse.gallery.Pages {}
+    let p = pulse.Pen.new()
+    for page in 0..pulse.gallery.PAGE_COUNT {
+        let cells = pulse.gallery.cells_of(page)
+        for ix in 0..cells.len() {
+            let w: f32 = if cells[ix].wide { 672.0 } else { 328.0 }
+            let most: u64 = 0
+            let broken = false
+            for i in 0..FRAMES {
+                p.begin()
+                let _ = pulse.gallery.paint_of(mut all, page, ix, mut p, moment(way, i, w))
+                if p.out.len() > most { most = p.out.len() }
+                for k in 0..p.out.len() {
+                    let t = p.out[k]
+                    for v in t.a.to_array() { if !sound(v) { broken = true } }
+                    for v in t.b.to_array() { if !sound(v) { broken = true } }
+                    for v in t.c.to_array() { if !sound(v) { broken = true } }
+                }
+            }
+            if broken { bad = "${bad}${pulse.gallery.slug_of(page)}/${cells[ix].name}: broken coordinate\n" }
+            if most == 0 { bad = "${bad}${pulse.gallery.slug_of(page)}/${cells[ix].name}: drew nothing\n" }
+        }
+    }
+    bad
+}
+
+test "every piece holds up with reduced motion" { assert drive(.Still) == "" }
+test "every piece holds up on its own" { assert drive(.Alone) == "" }
+test "every piece holds up under a mouse" { assert drive(.Mouse) == "" }
+test "every piece holds up under a keyboard" { assert drive(.Keys) == "" }

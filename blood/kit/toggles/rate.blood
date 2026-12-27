@@ -1,0 +1,46 @@
+namespace pulse.toggles
+
+/// Drop rating: it fills drop by drop as you run along it.
+pub struct Rate {
+    pub at: u64 = 3
+    fill: [pulse.Spring; 5] = [pulse.Spring {}; 5]
+    lift: [pulse.Spring; 5] = [pulse.Spring {}; 5]
+}
+
+impl pulse.Piece for Rate {
+    fn frame(mut s: Rate, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let under: u64 = if f.key == .None && f.hit(260.0, 80.0) { pulse.clamp((f.x - f.cx + 130.0) / 52.0, 0.0, 4.99).to_u64() + 1 } else { 0 }
+        let was = s.at
+        if f.click && under > 0 { s.at = under }
+        if f.key == .Right && s.at < 5 { s.at += 1 }
+        if f.key == .Left && s.at > 0 { s.at -= 1 }
+        let picked = s.at != was
+        if f.cue { s.at = f.beat % 5 + 1 }
+        for i in 0..5u64 {
+            let n = i.to_f32()
+            let u = s.fill[i].go(f, if i < (if under > 0 { under } else { s.at }) { 1.0 } else { 0.0 }, 90.0 - n * 9.0, 9.0)
+            let z = 1.0 + s.lift[i].go(f, if under == i + 1 { 0.24 } else { 0.0 }, 260.0, 11.0)
+            p.save()
+            p.shift(f.cx - 104.0 + n * 52.0, f.cy)
+            p.zoom(z, z)
+            p.start()
+            p.svg("M0-25C11-10 18-1 18 9A18 18 0 0 1-18 9C-18-1-11-10 0-25Z")
+            p.fill_with(pulse.hex(0x2a2430))
+            if u > 0.01 {
+                p.clip()
+                p.start()
+                p.line_to(-24.0, 34.0)
+                for j in 0..13u64 {
+                    let x = j.to_f32() * 4.0 - 24.0
+                    p.line_to(x, 29.0 - u * 58.0 + pulse.sin(x * 0.2 + f.t * 5.0 + n) * 3.0)
+                }
+                p.line_to(24.0, 34.0)
+                p.close()
+                p.fill_with(p.theme.accent)
+                if u > 0.3 { p.dot(-7.0, 8.0, 3.5, pulse.hexa(0xffffff, pulse.min(1.0, u) * 0.7)) }
+            }
+            p.restore()
+        }
+        if picked { pulse.Out.Value { v: s.at.to_f32() } } else { .Idle }
+    }
+}

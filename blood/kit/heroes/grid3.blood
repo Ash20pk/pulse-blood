@@ -1,0 +1,47 @@
+namespace pulse.heroes
+
+/// Pulse horizon: a road that beats like a heart.
+pub struct Grid3 { x: pulse.Spring = pulse.Spring {} }
+
+priv fn thump(t: f32) -> f32 { pulse.pow(pulse.max(0.0, pulse.sin(t)), 12.0) }
+
+impl pulse.Piece for Grid3 {
+    fn frame(mut s: Grid3, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let far = f.h * 0.42
+        let x = s.x.go(f, f.cx + (f.eye().x - f.cx) * 0.4, 50.0, 12.0)
+        let beat = thump(f.t * 3.2) + 0.6 * thump(f.t * 3.2 - 0.7)
+        p.glow(x, far, 150.0 + beat * 40.0, pulse.fade(p.theme.accent, 0.5))
+        p.save()
+        p.clip_box(0.0, 0.0, f.w, far, 0.0)
+        p.dot(x, far, 58.0 + beat * 8.0, pulse.hex(0xff5262))
+        for i in 0..6u64 { p.box(x - 90.0, far - 8.0 - i.to_f32() * 10.0, 180.0, 5.0 - i.to_f32() * 0.7, 0.0, p.theme.card) }
+        p.restore()
+        p.save()
+        p.clip_box(0.0, far, f.w, f.h - far, 0.0)
+        p.box(0.0, far, f.w, f.h - far, 0.0, pulse.hex(0x0c0a0e))
+        for i in 0..33u64 {
+            let n = i.to_f32() - 16.0
+            p.seg(x + n * 9.0, far, f.cx + n * 92.0, f.h + 10.0, 1.4, pulse.hexa(0x8e1322, 0.75))
+        }
+        p.restore()
+        let wave = pulse.wrap(f.t * 0.51, 1.0)
+        for i in 0..12u64 {
+            let u = (i.to_f32() + pulse.wrap(f.t * 1.6, 1.0)) / 12.0
+            let y = far + pulse.pow(u, 2.4) * (f.h - far)
+            let q = pulse.exp((u - wave) * (u - wave) * -90.0)
+            p.start()
+            if q < 0.02 {
+                // Too calm to see: one straight line.
+                p.move_to(0.0, y)
+                p.line_to(f.w, y)
+            } else {
+                for k in 0..41u64 {
+                    let a = k.to_f32() / 40.0 - 0.5
+                    p.line_to(f.cx + a * f.w, y - q * 26.0 * pulse.exp(a * a * -60.0) * (if k % 2 == 1 { 1.0 } else { 0.2 }))
+                }
+            }
+            p.stroke_with(1.4 + q * 1.4, pulse.fade(if q > 0.3 { pulse.hex(0xffb3ba) } else { p.theme.accent }, 0.2 + u * 0.8))
+        }
+        if f.click { .Fired } else { .Idle }
+    }
+}

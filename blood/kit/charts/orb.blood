@@ -1,0 +1,35 @@
+namespace pulse.charts
+
+/// Liquid gauge: click to pour in more.
+pub struct Orb {
+    /// 0..1.
+    pub value: f32 = 0.64
+    u: pulse.Spring = pulse.Spring {}
+    dice: pulse.Dice = pulse.Dice.new(41)
+}
+
+impl pulse.Piece for Orb {
+    fn frame(mut s: Orb, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(170.0, 170.0)
+        if hit || f.key == .Up || f.key == .Right { s.value = if s.value > 0.85 && hit { 0.15 } else { pulse.min(1.0, s.value + 0.2) } }
+        if f.key == .Down || f.key == .Left { s.value = pulse.max(0.0, s.value - 0.2) }
+        let moved = hit || f.key == .Up || f.key == .Down || f.key == .Left || f.key == .Right
+        if f.cue && f.beat % 3 == 1 { s.value = s.dice.span(0.2, 0.9) }
+        let u = s.u.go(f, s.value, 26.0, 4.0)
+        p.glow(f.cx, f.cy, 122.0, pulse.fade(p.theme.accent, 0.8))
+        p.dot(f.cx, f.cy, 80.0, pulse.hex(0x1e1420))
+        p.liquid(f, f.cx - 80.0, f.cy - 80.0, 160.0, 160.0, 80.0, u, 4.0 + pulse.min(12.0, pulse.abs(s.u.v) * 14.0), 0.0, p.theme.accent)
+        for i in 0..9u64 {
+            let n = i.to_f32()
+            let rise = pulse.wrap(f.t * (0.16 + n * 0.02) + n * 0.37, 1.0)
+            let x = -58.0 + pulse.wrap(n * 37.0, 116.0) + pulse.sin(f.t * 2.0 + n) * 5.0
+            let y = 80.0 - rise * u * 160.0
+            // Bubbles live inside the glass.
+            if x * x + y * y < 5700.0 { p.dot(f.cx + x, f.cy + y, 2.0 + (i % 4).to_f32(), pulse.hexa(0xffd9dc, 0.4 * (1.0 - rise))) }
+        }
+        p.arc(f.cx, f.cy, 68.0, 3.6, 4.4, 5.0, pulse.hexa(0xffffff, 0.3))
+        p.ring(f.cx, f.cy, 81.0, 2.0, pulse.hex(0x5a3a48))
+        p.tx("${pulse.whole(pulse.unit(u) * 100.0)}%", f.cx, f.cy, 40.0, p.theme.text)
+        if moved { pulse.Out.Value { v: s.value } } else { .Idle }
+    }
+}

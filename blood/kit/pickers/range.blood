@@ -1,0 +1,55 @@
+namespace pulse.pickers
+
+/// Membrane range: two thumbs in one skin that thins as they part. Left and Right move the low end, Up and Down the high end.
+pub struct Range {
+    pub low: f32 = 0.25
+    pub high: f32 = 0.7
+    pub unit: str = "$"
+    /// What the far end is worth.
+    pub top: f32 = 500.0
+    /// 0 nothing, 1 the low thumb, 2 the high one.
+    held: u8 = 0
+    a: pulse.Spring = pulse.Spring {}
+    b: pulse.Spring = pulse.Spring {}
+    dice: pulse.Dice = pulse.Dice.new(6)
+}
+
+impl pulse.Piece for Range {
+    fn frame(mut s: Range, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let v = pulse.unit((f.x - f.cx) / 260.0 + 0.5)
+        let (l0, h0) = (s.low, s.high)
+        if f.key == .None && f.press && f.hit(300.0, 110.0) { s.held = if pulse.abs(v - s.low) < pulse.abs(v - s.high) { 1 } else { 2 } }
+        if s.held == 1 { s.low = pulse.min(v, s.high - 0.08) }
+        if s.held == 2 { s.high = pulse.max(v, s.low + 0.08) }
+        if !f.down { s.held = 0 }
+        if f.key == .Left { s.low = pulse.max(0.0, s.low - 0.05) }
+        if f.key == .Right { s.low = pulse.min(s.low + 0.05, s.high - 0.08) }
+        if f.key == .Up { s.high = pulse.min(1.0, s.high + 0.05) }
+        if f.key == .Down { s.high = pulse.max(s.high - 0.05, s.low + 0.08) }
+        let moved = s.low != l0 || s.high != h0
+        if f.cue {
+            s.low = s.dice.span(0.08, 0.42)
+            s.high = s.dice.span(0.55, 0.93)
+        }
+        let x0 = f.cx - 130.0
+        let a = x0 + s.a.go(f, s.low, 260.0, 15.0) * 260.0
+        let b = x0 + s.b.go(f, s.high, 260.0, 15.0) * 260.0
+        let y = f.cy + 6.0
+        let q = pulse.max(5.0, 24.0 - (b - a) * 0.075)
+        p.box(x0, y - 3.0, 260.0, 6.0, 3.0, pulse.hex(0x37303e))
+        p.start()
+        p.move_to(a, y - 24.0)
+        p.quad_to((a + b) * 0.5, y - q, b, y - 24.0)
+        p.line_to(b, y + 24.0)
+        p.quad_to((a + b) * 0.5, y + q, a, y + 24.0)
+        p.close()
+        p.fill_with(p.theme.accent)
+        for x in [a, b] {
+            p.dot(x, y, 25.0, p.theme.accent)
+            p.dot(x, y, 13.0, pulse.hex(0xffffff))
+        }
+        p.tx("${s.unit}${pulse.whole(s.low * s.top)}", a, f.cy - 38.0, 17.0, p.theme.text)
+        p.tx("${s.unit}${pulse.whole(s.high * s.top)}", b, f.cy - 38.0, 17.0, p.theme.text)
+        if moved { pulse.Out.Value { v: if s.low != l0 { s.low } else { s.high } } } else { .Idle }
+    }
+}

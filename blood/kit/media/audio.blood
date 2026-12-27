@@ -1,0 +1,37 @@
+namespace pulse.media
+
+/// Audio scrubber: the wave swells at the playhead.
+pub struct Audio {
+    /// 0..1 of the way through. Move it along as your player plays.
+    pub value: f32 = 0.35
+    pub seconds: u64 = 214
+    /// How loud each bar is, 0..1. Left empty, it makes up a tune.
+    pub levels: Vec<f32> = []
+    held: bool = false
+    u: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Audio {
+    fn frame(mut s: Audio, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let w = pulse.min(620.0, f.w - 40.0)
+        let x = f.cx - w * 0.5
+        let was = s.value
+        s.value = f.slide(mut s.held, s.value, w, 170.0)
+        let moved = s.value != was
+        if f.demo() { s.value = pulse.wrap(s.value + f.dt * 0.05, 1.0) }
+        let u = s.u.go(f, s.value, 110.0, 14.0)
+        let n = (w / 8.0).to_u64()
+        for i in 0..n {
+            let v = i.to_f32()
+            let q = v / (n - 1).to_f32()
+            let d = (q - u) * w
+            let e = pulse.exp(d * d / -2600.0)
+            let level = if s.levels.len() == 0 { 12.0 + 52.0 * pulse.abs(pulse.sin(v * 0.31) * pulse.sin(v * 0.13 + 1.0)) + 14.0 * pulse.hash(v) } else { 8.0 + 70.0 * pulse.unit(s.levels[i * s.levels.len() / n]) }
+            let h = level * (1.0 + e * (0.9 + 0.25 * pulse.sin(f.t * 11.0 + v)))
+            p.box(x + v * 8.0 + 1.0, f.cy - h * 0.5 - e * 6.0, 5.0, h, 2.5, if q <= u { pulse.mix(p.theme.accent, pulse.hex(0xffe1e3), e) } else { pulse.mix(pulse.hex(0x5a4f62), pulse.hex(0xff97a0), e) })
+        }
+        p.bold(pulse.minutes((pulse.unit(u) * s.seconds.to_f32() + 0.5).to_u64()), x, f.cy + 81.0, 14.0, .Left, p.theme.text)
+        p.say(pulse.minutes(s.seconds), x + w, f.cy + 81.0, 14.0, .Right, pulse.hex(0xb7afbb))
+        if moved { pulse.Out.Value { v: s.value } } else { .Idle }
+    }
+}

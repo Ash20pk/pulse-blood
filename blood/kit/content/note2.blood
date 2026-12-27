@@ -1,0 +1,48 @@
+namespace pulse.content
+
+const STRIPS: u64 = 22
+
+/// Peeling note: its corner lifts in the draught. Click to stick it down.
+pub struct Note2 {
+    pub first: str = "Call Mira"
+    pub second: str = "about the"
+    pub third: str = "red one"
+    age: f32 = 9.0
+    u: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Note2 {
+    fn frame(mut s: Note2, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let over = f.hit(180.0, 190.0)
+        let hit = f.click && over
+        if hit || (f.cue && f.beat % 3 == 1) { s.age = 0.0 }
+        let u = s.u.go(f, if s.age < 0.5 { 1.0 } else if over { 0.35 } else { 0.18 + 0.1 * pulse.sin(f.t * 1.5) }, 60.0, 7.0)
+        let y = f.cy - 88.0
+        p.save()
+        p.about(f.cx, y, -0.04 + pulse.sin(f.t) * 0.01, 1.0)
+        p.box(f.cx - 78.0 + u * 10.0, y + 12.0 + u * 22.0, 156.0, 158.0, 8.0, pulse.hexa(0x000000, 0.5))
+        // The paper is a stack of strips; the lower ones curl toward you.
+        let y0 = y
+        let w0: f32 = 84.0
+        let c0 = pulse.hex(0xffc14a)
+        for i in 1..STRIPS + 1 {
+            let q = i.to_f32() / 22.0
+            let c = u * q * q
+            let y1 = y + q * 168.0 - c * 34.0
+            let w1 = 84.0 * (1.0 + c * 0.13)
+            let c1 = pulse.mix(pulse.hex(0xffc14a), pulse.hex(0xfff0c4), pulse.unit(c * 1.5))
+            p.tri3(pulse.pt(f.cx - w0, y0), pulse.pt(f.cx + w0, y0), pulse.pt(f.cx + w1, y1), c0, c0, c1, false)
+            p.tri3(pulse.pt(f.cx - w0, y0), pulse.pt(f.cx + w1, y1), pulse.pt(f.cx - w1, y1), c0, c1, c1, false)
+            y0 = y1
+            w0 = w1
+            c0 = c1
+        }
+        p.tx(s.first, f.cx, y + 45.0, 24.0, pulse.hex(0x3c1b0b))
+        p.say(s.second, f.cx, y + 77.0, 21.0, .Center, pulse.hex(0x3c1b0b))
+        p.tx(s.third, f.cx, y + 107.0 - u * 8.0, 21.0, pulse.hex(0xb81424))
+        p.box(f.cx - 34.0, y - 11.0, 68.0, 24.0, 0.0, pulse.hexa(0xffffff, 0.3))
+        p.restore()
+        if hit { .Fired } else { .Idle }
+    }
+}

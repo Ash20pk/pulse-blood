@@ -1,0 +1,37 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Forms {
+    ccard_: pulse.forms.Ccard = pulse.forms.Ccard {}
+    owl_: pulse.forms.Owl = pulse.forms.Owl {}
+    sign_: pulse.forms.Sign = pulse.forms.Sign {}
+    seats_: pulse.forms.Seats = pulse.forms.Seats {}
+    puzz_: pulse.forms.Puzz = pulse.forms.Puzz {}
+    delt_: pulse.forms.Delt = pulse.forms.Delt {}
+    ship_: pulse.forms.Ship = pulse.forms.Ship {}
+}
+
+pub fn Forms.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        wide("Card that fills itself in", "Type and it writes. The code field flips it over")
+        wide("Shy sign-in", "It reads along, and covers its eyes for the password")
+        wide("Living signature", "Sign with your pointer, the ink pools and dries")
+        wide("Seat picker", "Your row feels you sit down")
+        cell("Prove you are human", "Slide the piece home")
+        cell("Type to delete", "Every letter cracks it further")
+        wide("Parcel tracker", "It rides through every stop")
+    ]
+}
+
+pub fn Forms.paint(mut s: pulse.gallery.Forms, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.ccard_.frame(mut p, f)
+        1 => s.owl_.frame(mut p, f)
+        2 => s.sign_.frame(mut p, f)
+        3 => s.seats_.frame(mut p, f)
+        4 => s.puzz_.frame(mut p, f)
+        5 => s.delt_.frame(mut p, f)
+        6 => s.ship_.frame(mut p, f)
+        _ => .Idle
+    }
+}

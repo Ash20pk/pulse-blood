@@ -1,0 +1,62 @@
+namespace pulse.menus
+
+const SPOTS: [pulse.Pt; 5] = [pulse.Pt { x: -108.0, y: -28.0 }, pulse.Pt { x: -44.0, y: -97.0 }, pulse.Pt { x: 44.0, y: -97.0 }, pulse.Pt { x: 108.0, y: -28.0 }, pulse.Pt { x: 0.0, y: 0.0 }]
+
+/// Liquid menu: one drop splits into five. Left and Right choose while it is open.
+pub struct Drops {
+    pub icons: [str; 4] = [pulse.icons.HEART, pulse.icons.MAIL, pulse.icons.CAMERA, pulse.icons.NOTE]
+    pub open: bool = true
+    at: u64 = 0
+    age: f32 = 9.0
+    u: [pulse.Spring; 5] = [pulse.Spring {}; 5]
+}
+
+impl pulse.Piece for Drops {
+    fn frame(mut s: Drops, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let y0 = f.cy + 49.0
+        let picked: u64 = 4
+        let flip = false
+        if f.click && f.key == .None {
+            for i in 0..5u64 {
+                let k = 4 - i
+                if picked < 4 || flip { break }
+                if pulse.hypot(f.x - f.cx - SPOTS[k].x * s.u[k].x, f.y - y0 - SPOTS[k].y * s.u[k].x) < 33.0 { if k == 4 || !s.open { flip = true } else { picked = k } }
+            }
+        } else if f.click { if s.open && f.key == .Enter { picked = s.at } else { flip = true } }
+        if f.key == .Escape && s.open { flip = true }
+        if s.open && f.key == .Right { s.at = (s.at + 1) % 4 }
+        if s.open && f.key == .Left { s.at = (s.at + 3) % 4 }
+        let mine = flip
+        if f.cue && f.beat % 3 == 1 { flip = true }
+        if flip || picked < 4 {
+            s.open = !s.open
+            s.age = 0.0
+        }
+        let blobs: [pulse.Blob; 5] = [pulse.ball(f.cx, y0, 33.0); 5]
+        for i in 0..4u64 {
+            let ready = f.still || s.age > i.to_f32() * 0.04
+            let to: f32 = if s.open == ready { 1.0 } else { 0.0 }
+            let u = s.u[i].go(f, to, 95.0, 11.0)
+            blobs[i] = pulse.ball(f.cx + SPOTS[i].x * u, y0 + SPOTS[i].y * u, 33.0)
+        }
+        let turn = s.u[4].go(f, if s.open { 1.0 } else { 0.0 }, 120.0, 11.0)
+        p.goo(blobs, 24.0, .Solid(p.theme.accent))
+        for i in 0..4u64 {
+            let u = pulse.unit(s.u[i].x)
+            if u < 0.05 { continue }
+            if (f.focus && s.open && i == s.at) || (s.open && f.over && pulse.hypot(f.x - blobs[i].x, f.y - blobs[i].y) < 33.0) { p.dot(blobs[i].x, blobs[i].y, 30.0, pulse.hexa(0xffffff, 0.1 * u)) }
+            p.save()
+            p.shift(blobs[i].x, blobs[i].y)
+            p.spin((1.0 - u) * -1.6)
+            p.icon(s.icons[i], 0.0, 0.0, 24.0, 16.0, 1.6, pulse.fade(p.theme.text, u))
+            p.restore()
+        }
+        p.save()
+        p.shift(f.cx, y0)
+        p.spin(turn * pulse.PI * 0.25)
+        p.icon(pulse.icons.PLUS, 0.0, 0.0, 24.0, 16.0, 1.6, p.theme.text)
+        p.restore()
+        if picked < 4 { pulse.Out.Pick { ix: picked } } else if mine { pulse.Out.On { on: s.open } } else { .Idle }
+    }
+}

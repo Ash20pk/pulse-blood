@@ -1,0 +1,51 @@
+namespace pulse.media
+
+/// Cover flow: slide through, and the middle one steps out.
+pub struct Cover {
+    pub titles: [str; 5] = ["Red dunes", "Cold coast", "Wet forest", "Dry season", "Last light"]
+    /// The cover in front, 0..4.
+    pub at: u64 = 2
+    v: f32 = 0.5
+    held: bool = false
+    u: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Cover {
+    fn frame(mut s: Cover, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.at
+        if f.key == .Right || f.key == .Up { if s.at < 4 { s.at += 1 } } else if f.key == .Left || f.key == .Down { if s.at > 0 { s.at -= 1 } } else {
+            let v = f.slide(mut s.held, s.v, 430.0, 200.0)
+            if s.held || v != s.v { s.at = (v * 4.0 + 0.5).to_u64() }
+            s.v = v
+        }
+        let moved = s.at != was
+        if f.cue { s.at = STOPS[f.beat % 8] }
+        if !s.held { s.v = s.at.to_f32() / 4.0 }
+        let u = s.u.go(f, s.v * 4.0, 90.0, 13.0)
+        // The farthest go down first.
+        let drawn: [bool; 5] = [false; 5]
+        for _ in 0..5u64 {
+            let i: u64 = 5
+            for j in 0..5u64 { if !drawn[j] && (i == 5 || pulse.abs(j.to_f32() - u) > pulse.abs(i.to_f32() - u)) { i = j } }
+            drawn[i] = true
+            let d = i.to_f32() - u
+            let a = pulse.min(1.0, pulse.abs(d))
+            let x = f.cx + pulse.sign(d) * (a * 108.0 + pulse.max(0.0, pulse.abs(d) - 1.0) * 70.0)
+            p.save()
+            p.shift(x, f.cy)
+            p.zoom(1.0 - a * 0.18, 1.0 - a * 0.18)
+            p.tilt(0.0, 0.0, 0.0, pulse.sign(d) * a * -1.02, 520.0, 0.0)
+            p.clip_box(-88.0, -88.0, 176.0, 176.0, 14.0)
+            p.view(i, -88.0, -88.0, 176.0, 176.0)
+            if a > 0.01 { p.box(-88.0, -88.0, 176.0, 176.0, 0.0, pulse.fade(p.theme.card, a * 0.5)) }
+            p.restore()
+        }
+        let title = s.titles[pulse.clamp(u + 0.5, 0.0, 4.0).to_u64()]
+        let w = p.width(title, 15.0, .Semibold) + 38.0
+        p.box(f.cx - w * 0.5, f.cy + 52.0, w, 32.0, 12.0, pulse.hexa(0x0c080e, 0.8))
+        p.tx(title, f.cx, f.cy + 68.0, 15.0, p.theme.text)
+        if moved { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}
+/// Where it goes when it shows itself off.
+const STOPS: [u64; 8] = [2, 3, 4, 3, 2, 1, 0, 1]

@@ -1,0 +1,78 @@
+namespace pulse.inputs
+
+/// Upload vortex: it swallows the file, then shows how far it has got.
+/// Set `progress` from the real upload, or leave `auto` on to pretend.
+pub struct Drop {
+    pub label: str = "Upload"
+    pub done: str = "Done"
+    pub auto: bool = true
+    pub progress: f32 = 0.0
+    age: f32 = 0.0
+    /// 0 waiting, 1 taking it in, 2 finished.
+    stage: u8 = 0
+    pull: pulse.Spring = pulse.Spring {}
+    dust: Vec<pulse.Pt> = []
+    dice: pulse.Dice = pulse.Dice.new(21)
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Drop {
+    fn frame(mut s: Drop, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let out: pulse.Out = .Idle
+        while s.dust.len() < 210 {
+            let a = s.dice.roll() * pulse.TAU
+            let r = s.dice.span(30.0, 106.0)
+            s.dust.push(pulse.pt(a, r))
+        }
+        s.age += f.dt
+        if s.stage == 0 && ((f.click && f.hit(150.0, 150.0)) || (f.cue && f.beat % 3 == 0)) {
+            s.stage = 1
+            s.age = 0.0
+            s.progress = 0.0
+            if f.click { out = .Fired }
+        }
+        if s.stage == 1 {
+            if s.auto { s.progress = pulse.unit(s.age / 2.2) }
+            if s.progress >= 1.0 {
+                s.stage = 2
+                s.age = 0.0
+                s.sparks.boom(f, f.cx, f.cy, 50, 260.0, 0.0)
+            }
+        }
+        if s.stage == 2 && s.age > 1.4 { s.stage = 0 }
+        let busy = s.stage == 1
+        let u = s.pull.go(f, if busy { 1.0 } else { 0.0 }, 12.0, 6.0)
+        for i in 0..s.dust.len() {
+            // `x` is the angle, `y` the distance out.
+            let q = s.dust[i]
+            if !f.still {
+                q.x += f.dt * (0.5 + 60.0 / q.y) * (1.0 + u * 1.6)
+                q.y -= f.dt * (9.0 + u * 90.0)
+                if q.y < 14.0 { q.y = s.dice.span(78.0, 106.0) }
+                s.dust[i] = q
+            }
+            let e = 1.0 - q.y / 108.0
+            if q.y > 40.0 { p.arc(f.cx, f.cy, q.y, q.x - 0.14 - e * 0.45, q.x, 1.0 + e * 1.8, pulse.fade(if e > 0.6 { pulse.hex(0xffb0b6) } else { p.theme.accent }, 0.2 + e * 0.8)) }
+        }
+        if busy {
+            let q: f32 = if f.still { 1.0 } else { pulse.min(1.0, s.age / 1.1) }
+            if q < 1.0 {
+                let r = (1.0 - q) * 125.0
+                p.save()
+                p.shift(f.cx + pulse.cos(q * 9.0) * r, f.cy + pulse.sin(q * 9.0) * r * 0.8)
+                p.spin(q * 11.0)
+                p.zoom(1.0 - q, 1.0 - q)
+                p.box(-20.0, -26.0, 40.0, 52.0, 7.0, pulse.hex(0xffffff))
+                p.box(-11.0, -12.0, 22.0, 4.0, 2.0, p.theme.accent)
+                p.box(-11.0, -2.0, 22.0, 4.0, 2.0, p.theme.accent)
+                p.restore()
+            }
+            if s.progress > 0.005 { p.arc(f.cx, f.cy, 74.0, pulse.PI * -0.5, pulse.PI * -0.5 + s.progress * pulse.TAU, 5.0, pulse.hex(0xffffff)) }
+        }
+        p.dot(f.cx, f.cy, 44.0, p.theme.card)
+        let pct = (s.progress * 100.0 + 0.5).to_u64()
+        if busy { p.tx("${pct}%", f.cx, f.cy, 16.0, p.theme.text) } else { p.tx(if s.stage == 2 { s.done } else { s.label }, f.cx, f.cy, 16.0, p.theme.text) }
+        s.sparks.paint(mut p, f, 120.0, p.theme.bright)
+        out
+    }
+}

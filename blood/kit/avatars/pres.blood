@@ -1,0 +1,63 @@
+namespace pulse.avatars
+
+const TAIL: u64 = 24
+const TINT: [u32; 4] = [0xcf1b2b, 0x7a2bd0, 0x2f62c4, 0x16794a]
+
+/// Live presence: everyone in the room, moving. Set `places` from your own server and turn `wander` off.
+pub struct Pres {
+    pub names: [str; 4] = ["Mira", "Kofi", "Jun", "Sana"]
+    /// Where each pointer is, 0..1 across and down.
+    pub places: [pulse.Pt; 4] = [pulse.Pt { x: 0.5, y: 0.5 }; 4]
+    pub wander: bool = true
+    x: [pulse.Spring; 4] = [pulse.Spring {}; 4]
+    y: [pulse.Spring; 4] = [pulse.Spring {}; 4]
+    /// The last places of all four, `TAIL` to each, newest at `head`.
+    trail: [pulse.Pt; 96] = [pulse.Pt { x: 0.0, y: 0.0 }; 96]
+    head: u64 = 0
+    kept: u64 = 0
+}
+
+impl pulse.Piece for Pres {
+    fn frame(mut s: Pres, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let w = (f.w - 48.0) / 5.0
+        for i in 0..5u64 { p.box(24.0 + i.to_f32() * w, 24.0 + (i % 2).to_f32() * 26.0, w - 12.0, 140.0, 18.0, pulse.hex(0x19141d)) }
+        s.head = (s.head + TAIL - 1) % TAIL
+        if s.kept < TAIL { s.kept += 1 }
+        for i in 0..4u64 {
+            let n = i.to_f32()
+            let x = if s.wander { f.cx + pulse.sin(f.t * (0.5 + n * 0.13) + n * 1.9) * f.w * 0.33 } else { s.places[i].x * f.w }
+            let y = if s.wander { f.cy + pulse.sin(f.t * (0.8 + n * 0.17) + n * 2.7) * 68.0 } else { s.places[i].y * f.h }
+            if s.wander && f.over {
+                let dx = f.x - x
+                let dy = f.y - y
+                let k = pulse.exp((dx * dx + dy * dy) / -16000.0) * 0.5
+                x += dx * k
+                y += dy * k
+            }
+            x = s.x[i].go(f, x, 60.0, 11.0)
+            y = s.y[i].go(f, y, 60.0, 11.0)
+            s.trail[i * TAIL + s.head] = pulse.pt(x, y)
+            let c = pulse.hex(TINT[i])
+            if !f.still {
+                for k in 1..s.kept {
+                    let a = s.trail[i * TAIL + (s.head + k - 1) % TAIL]
+                    let b = s.trail[i * TAIL + (s.head + k) % TAIL]
+                    let left = 1.0 - k.to_f32() / 24.0
+                    p.seg(a.x, a.y, b.x, b.y, 6.0 * left, pulse.fade(c, 0.45 * left))
+                }
+            }
+            p.start()
+            p.move_to(x, y)
+            p.line_to(x + 5.0, y + 20.0)
+            p.line_to(x + 10.0, y + 12.0)
+            p.line_to(x + 19.0, y + 11.0)
+            p.close()
+            p.fill_with(c)
+            p.stroke_with(1.6, pulse.hex(0xffffff))
+            let long = p.width(s.names[i], 15.0, .Semibold) + 30.0
+            p.box(x + 15.0, y + 17.0, long, 30.0, 11.0, c)
+            p.tx(s.names[i], x + 15.0 + long * 0.5, y + 32.0, 15.0, p.theme.text)
+        }
+        .Idle
+    }
+}

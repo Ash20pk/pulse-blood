@@ -1,0 +1,82 @@
+namespace pulse.lists
+
+/// Swipe to delete: liquid gives, then goes.
+pub struct Swipe {
+    pub title: str = "Old draft"
+    pub about: str = "Edited in spring"
+    /// Comes back after a moment. An app that really deletes wants this off.
+    pub again: bool = true
+    v: f32 = 0.0
+    held: bool = false
+    from: f32 = 0.0
+    gone: bool = false
+    age: f32 = 0.0
+    u: pulse.Spring = pulse.Spring {}
+    bits: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Swipe {
+    fn frame(mut s: Swipe, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let x = f.cx - 140.0
+        let fired = false
+        s.age += f.dt
+        if s.gone {
+            if s.again && s.age > 0.9 {
+                s.gone = false
+                s.v = 0.0
+            }
+        } else {
+            if f.press && f.key == .None && f.hit(280.0, 76.0) {
+                s.held = true
+                s.from = f.x - s.v * 280.0
+            }
+            if s.held { s.v = pulse.unit((f.x - s.from) / 280.0) }
+            if f.key == .Right { s.v = pulse.min(1.0, s.v + 0.2) }
+            if f.key == .Left || f.key == .Escape { s.v = 0.0 }
+            if f.key == .Enter || f.key == .Back { s.v = 1.0 }
+            if f.demo() { s.v = pulse.max(0.0, pulse.sin(f.t * 1.1)) * 0.4 }
+            if s.v > 0.96 || (s.held && !f.down && s.v > 0.7) {
+                s.v = 1.0
+                s.gone = true
+                s.age = 0.0
+                fired = true
+                s.bits.boom(f, f.cx, f.cy, 60, 300.0, 0.0)
+            } else if s.held && !f.down { s.v = 0.0 }
+            if !f.down { s.held = false }
+        }
+        let u = s.u.go(f, s.v, if s.held { 500.0 } else { 150.0 }, if s.held { 38.0 } else { 13.0 })
+        let d = u * 280.0
+        p.save()
+        p.clip_box(x, f.cy - 36.0, 280.0, 72.0, 22.0)
+        p.box(x, f.cy - 36.0, 280.0, 72.0, 0.0, p.theme.accent)
+        let k = 1.0 + pulse.unit(u * 1.4) * 0.35
+        p.save()
+        p.shift(x + pulse.min(d * 0.5, 34.0), f.cy)
+        p.zoom(k, k)
+        p.spin(u * -0.5)
+        let white = pulse.hex(0xffffff)
+        p.seg(-8.0, -5.0, -6.0, 11.0, 2.4, white)
+        p.seg(-6.0, 11.0, 6.0, 11.0, 2.4, white)
+        p.seg(6.0, 11.0, 8.0, -5.0, 2.4, white)
+        p.spin(u * -0.6)
+        p.seg(-11.0, -9.0, 11.0, -9.0, 2.4, white)
+        p.seg(-4.0, -12.0, 4.0, -12.0, 2.4, white)
+        p.restore()
+        let give = pulse.max(0.0, pulse.min(46.0, d * 0.45) * (if u > 0.75 { 1.0 - (u - 0.75) * 4.0 } else { 1.0 }))
+        p.start()
+        p.move_to(x + 300.0, f.cy - 40.0)
+        for i in 0..19u64 {
+            let q = i.to_f32() / 18.0
+            p.line_to(pulse.min(x + 299.0, x + d + pulse.sin(q * pulse.PI) * give), f.cy - 40.0 + q * 80.0)
+        }
+        p.line_to(x + 300.0, f.cy + 40.0)
+        p.close()
+        p.fill_with(pulse.hex(0x2a2130))
+        p.dot(x + d + 34.0, f.cy, 15.0, pulse.hex(0x7a2bd0))
+        p.bold(s.title, x + d + 62.0, f.cy - 10.0, 16.0, .Left, p.theme.text)
+        p.say(s.about, x + d + 62.0, f.cy + 11.0, 14.0, .Left, pulse.hex(0xc3bbc7))
+        p.restore()
+        s.bits.paint(mut p, f, 300.0, p.theme.glow)
+        if fired { .Fired } else { .Idle }
+    }
+}

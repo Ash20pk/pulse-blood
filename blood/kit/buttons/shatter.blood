@@ -1,0 +1,104 @@
+namespace pulse.buttons
+
+const SHARDS: u64 = 54
+
+@derive(Copy)
+struct Shard { a: pulse.Pt, b: pulse.Pt, c: pulse.Pt, m: pulse.Pt, x: f32 = 0.0, y: f32 = 0.0, r: f32 = 0.0, vx: f32 = 0.0, vy: f32 = 0.0, vr: f32 = 0.0 }
+
+/// Shatter: a click breaks it where you hit it, then it pulls itself together.
+pub struct Shatter {
+    pub label: str = "Delete forever"
+    shards: Vec<pulse.buttons.Shard> = []
+    dice: pulse.Dice = pulse.Dice.new(7)
+    /// Seconds since the blow, or below 0 when whole.
+    age: f32 = -1.0
+}
+
+priv fn cast(mut s: pulse.buttons.Shatter) {
+    let v: Vec<pulse.Pt> = []
+    for j in 0..4u64 {
+        for i in 0..10u64 {
+            let x = i.to_f32() / 9.0 * 200.0 + (if i % 9 == 0 { 0.0 } else { s.dice.span(-6.5, 6.5) })
+            let y = j.to_f32() / 3.0 * 64.0 + (if j % 3 == 0 { 0.0 } else { s.dice.span(-6.0, 6.0) })
+            v.push(pulse.pt(x, y))
+        }
+    }
+    for j in 0..3u64 {
+        for i in 0..9u64 {
+            let k = j * 10 + i
+            s.shards.push(shard(v[k], v[k + 1], v[k + 10]))
+            s.shards.push(shard(v[k + 1], v[k + 11], v[k + 10]))
+        }
+    }
+}
+priv fn shard(a: pulse.Pt, b: pulse.Pt, c: pulse.Pt) -> pulse.buttons.Shard { Shard { a, b, c, m: pulse.pt((a.x + b.x + c.x) / 3.0, (a.y + b.y + c.y) / 3.0) } }
+
+priv fn smash(mut s: pulse.buttons.Shatter, x: f32, y: f32) {
+    for i in 0..SHARDS {
+        let q = s.shards[i]
+        let dx = q.m.x - x
+        let dy = q.m.y - y
+        let d = pulse.hypot(dx, dy) + 12.0
+        let k = (130.0 + 5200.0 / d) / d
+        s.shards[i].vx = dx * k * s.dice.span(0.6, 1.6)
+        s.shards[i].vy = dy * k * s.dice.span(0.6, 1.6) - 60.0
+        s.shards[i].vr = s.dice.span(-7.0, 7.0)
+    }
+    s.age = 0.0
+}
+
+priv fn face(s: pulse.buttons.Shatter, mut p: pulse.Pen) {
+    p.box(0.0, 0.0, 200.0, 64.0, 20.0, p.theme.accent)
+    p.tx(s.label, 100.0, 32.0, 16.0, p.theme.text)
+}
+
+impl pulse.Piece for Shatter {
+    fn frame(mut s: Shatter, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if s.shards.len() == 0 { cast(mut s) }
+        let hit = f.click && s.age < 0.0 && f.hit(200.0, 64.0)
+        if hit && !f.still { smash(mut s, f.x - f.cx + 100.0, f.y - f.cy + 32.0) }
+        if f.cue && f.beat % 4 == 1 && s.age < 0.0 {
+            let x = s.dice.span(60.0, 140.0)
+            smash(mut s, x, 32.0)
+        }
+        p.save()
+        p.shift(f.cx - 100.0, f.cy - 32.0)
+        if s.age < 0.0 {
+            face(s, mut p)
+        } else {
+            s.age += f.dt
+            let fly = s.age < 0.8
+            for i in 0..SHARDS {
+                let q = s.shards[i]
+                if fly {
+                    q.vy += 420.0 * f.dt
+                } else {
+                    q.vx += (-90.0 * q.x - 15.0 * q.vx) * f.dt
+                    q.vy += (-90.0 * q.y - 15.0 * q.vy) * f.dt
+                    q.vr += (-90.0 * q.r - 15.0 * q.vr) * f.dt
+                }
+                q.x += q.vx * f.dt
+                q.y += q.vy * f.dt
+                q.r += q.vr * f.dt
+                s.shards[i] = q
+                p.save()
+                p.shift(q.x, q.y)
+                p.about(q.m.x, q.m.y, q.r, 1.0)
+                p.start()
+                p.loop_path([q.a, q.b, q.c], true)
+                p.clip()
+                face(s, mut p)
+                p.restore()
+            }
+            if s.age > 2.2 {
+                s.age = -1.0
+                for i in 0..SHARDS {
+                    let q = s.shards[i]
+                    s.shards[i] = shard(q.a, q.b, q.c)
+                }
+            }
+        }
+        p.restore()
+        if hit { .Fired } else { .Idle }
+    }
+}

@@ -1,0 +1,49 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Loaders {
+    ecg_: pulse.loaders.Ecg = pulse.loaders.Ecg {}
+    newton_: pulse.loaders.Newton = pulse.loaders.Newton {}
+    boil_: pulse.loaders.Boil = pulse.loaders.Boil {}
+    metab_: pulse.loaders.Metab = pulse.loaders.Metab {}
+    hourg_: pulse.loaders.Hourg = pulse.loaders.Hourg {}
+    helix_: pulse.loaders.Helix = pulse.loaders.Helix {}
+    molten_: pulse.loaders.Molten = pulse.loaders.Molten {}
+    atom_: pulse.loaders.Atom = pulse.loaders.Atom {}
+    skel_: pulse.loaders.Skel = pulse.loaders.Skel {}
+    tumbl_: pulse.loaders.Tumbl = pulse.loaders.Tumbl {}
+    done_: pulse.loaders.Done = pulse.loaders.Done {}
+}
+
+pub fn Loaders.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        cell("Pulse loader", "For anything still working")
+        cell("Newton loader", "Energy in, energy out")
+        cell("Boiling percent", "The number fills itself")
+        cell("Merging drops", "They meet, melt and part")
+        cell("Falling time", "It turns itself over")
+        cell("Helix loader", "For the long waits")
+        cell("Molten bar", "White hot at the tip")
+        cell("Atom loader", "Three orbits, one core")
+        wide("Scanning skeleton", "Content appears under the beam")
+        cell("Tumbling block", "It walks while you wait")
+        cell("Particle success", "A tick made of sparks")
+    ]
+}
+
+pub fn Loaders.paint(mut s: pulse.gallery.Loaders, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.ecg_.frame(mut p, f)
+        1 => s.newton_.frame(mut p, f)
+        2 => s.boil_.frame(mut p, f)
+        3 => s.metab_.frame(mut p, f)
+        4 => s.hourg_.frame(mut p, f)
+        5 => s.helix_.frame(mut p, f)
+        6 => s.molten_.frame(mut p, f)
+        7 => s.atom_.frame(mut p, f)
+        8 => s.skel_.frame(mut p, f)
+        9 => s.tumbl_.frame(mut p, f)
+        10 => s.done_.frame(mut p, f)
+        _ => .Idle
+    }
+}

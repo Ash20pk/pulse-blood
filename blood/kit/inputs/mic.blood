@@ -1,0 +1,31 @@
+namespace pulse.inputs
+
+/// Voice field: tap to talk. Feed `level` with the real loudness, 0..1, or leave it to pretend.
+pub struct Mic {
+    pub talking: bool = false
+    pub level: f32 = 1.0
+    a: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Mic {
+    fn frame(mut s: Mic, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let y = f.cy + 46.0
+        let hit = f.click && (f.key != .None || pulse.hypot(f.x - f.cx, f.y - y) < 34.0)
+        if hit || (f.cue && f.beat % 2 == 1) { s.talking = !s.talking }
+        let a = s.a.go(f, if s.talking { pulse.max(s.level, 0.04) } else { 0.04 }, 60.0, 10.0)
+        let w = pulse.min(270.0, f.w - 40.0)
+        for i in 0..46u64 {
+            let q = i.to_f32()
+            let u = q / 45.0 * 2.0 - 1.0
+            let e = pulse.exp(u * u * -3.0)
+            let l = 3.0 + a * e * (30.0 + 26.0 * pulse.sin(f.t * 9.0 + q * 0.7) * pulse.sin(f.t * 3.1 + q * 0.23) + 18.0 * pulse.sin(f.t * 5.0 - q * 1.1))
+            let half = pulse.max(1.0, pulse.abs(l) * 0.72)
+            let x = f.cx + u * w * 0.5
+            p.seg(x, f.cy - 38.0 - half, x, f.cy - 38.0 + half, 3.4, pulse.mix(pulse.hex(0x7a1420), pulse.hex(0xff97a0), e * a))
+        }
+        p.dot(f.cx, y, 36.0 + a * (6.0 + 5.0 * pulse.sin(f.t * 7.0)), pulse.fade(p.theme.accent, 0.3 * a))
+        p.dot(f.cx, y, 28.0, if s.talking { p.theme.accent } else { pulse.hex(0x2a2430) })
+        p.icon(pulse.icons.MIC, f.cx, y, 24.0, 16.0, 1.5, p.theme.text)
+        if hit { pulse.Out.On { on: s.talking } } else { .Idle }
+    }
+}

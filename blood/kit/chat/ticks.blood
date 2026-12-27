@@ -1,0 +1,42 @@
+namespace pulse.chat
+
+/// Read receipts: sent, delivered, seen. Your server moves `at`; with `play` on it acts the three out.
+pub struct Ticks {
+    pub text: str = "See you there"
+    pub items: [str; 3] = ["Sent", "Delivered", "Seen"]
+    /// 0 sent, 1 delivered, 2 seen.
+    pub at: u64 = 0
+    pub play: bool = true
+    /// Seconds in each state.
+    age: [f32; 3] = [0.0; 3]
+    whole: f32 = 0.0
+}
+
+impl pulse.Piece for Ticks {
+    fn frame(mut s: Ticks, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.whole += f.dt
+        let hit = f.click && f.hit(250.0, 90.0)
+        if hit || (f.cue && f.beat % 3 == 0) {
+            s.whole = 0.0
+            s.at = 0
+            s.age = [0.0; 3]
+        }
+        if s.play { s.at = if f.still || s.whole > 1.7 { 2 } else if s.whole > 0.8 { 1 } else { 0 } }
+        for i in 0..3u64 { s.age[i] = if i <= s.at { if f.still { 9.0 } else { s.age[i] + f.dt } } else { 0.0 } }
+        let seen = pulse.ease(s.age[2] / 0.35)
+        let k: f32 = 1.0 + (if seen > 0.0 && s.age[2] < 0.7 { pulse.exp(s.age[2] * -8.0) * 0.3 } else { 0.0 })
+        let w = pulse.max(236.0, p.width(s.text, 18.0, .Regular) + 110.0)
+        let x = f.cx - w * 0.5
+        p.box(x, f.cy - 34.0, w, 68.0, 28.0, p.theme.accent)
+        p.say(s.text, x + 24.0, f.cy, 18.0, .Left, p.theme.text)
+        let c = pulse.mix(pulse.hex(0xffb3ba), pulse.hex(0xffffff), seen)
+        p.save()
+        p.about(x + w - 40.0, f.cy + 2.0, 0.0, k)
+        p.tick(x + w - 44.0, f.cy + 2.0, 10.0, pulse.ease(s.age[0] / 0.3), 3.4, c)
+        p.tick(x + w - 33.0, f.cy + 2.0, 10.0, pulse.ease(s.age[1] / 0.3), 3.4, c)
+        p.restore()
+        if seen > 0.0 && s.age[2] < 1.3 { p.ring(x + w - 38.0, f.cy + 2.0, 18.0 + s.age[2] * 36.0, 2.0, pulse.hexa(0xffffff, pulse.unit(1.3 - s.age[2]) * seen)) }
+        p.say(s.items[if s.at > 2 { 2 } else { s.at }], x + w - 28.0, f.cy + 54.0, 14.0, .Center, pulse.hex(0xd5ccd8))
+        if hit { .Fired } else { .Idle }
+    }
+}

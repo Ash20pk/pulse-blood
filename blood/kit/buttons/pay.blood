@@ -1,0 +1,58 @@
+namespace pulse.buttons
+
+@derive(Copy, Eq)
+pub enum Stage { Ready, Busy, Done }
+
+/// Shape shifter: button, then loader, then tick, without ever leaving its place.
+/// It finishes by itself; set `auto` to false and call `finish` when the real work is done.
+pub struct Pay {
+    pub label: str = "Pay $24"
+    pub auto: bool = true
+    stage: pulse.buttons.Stage = .Ready
+    since: f32 = 0.0
+    wide: pulse.Spring = pulse.Spring {}
+    tick: pulse.Spring = pulse.Spring {}
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+pub fn Pay.finish(mut s: pulse.buttons.Pay) {
+    if s.stage == .Busy {
+        s.stage = .Done
+        s.since = 0.0
+    }
+}
+
+/// The work failed: back to the start, ready to try again.
+pub fn Pay.reset(mut s: pulse.buttons.Pay) { s.stage = .Ready }
+
+impl pulse.Piece for Pay {
+    fn frame(mut s: Pay, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let out: pulse.Out = .Idle
+        s.since += f.dt
+        if s.stage == .Ready && ((f.click && f.hit(200.0, 66.0)) || (f.cue && f.beat % 5 == 1)) {
+            s.stage = .Busy
+            s.since = 0.0
+            if f.click { out = .Fired }
+        }
+        if s.stage == .Busy && s.auto && s.since > 1.7 { s.finish() }
+        if s.stage == .Done {
+            if s.since == 0.0 { s.sparks.boom(f, f.cx, f.cy, 50, 280.0, 0.0) }
+            if s.since > 1.6 { s.stage = .Ready }
+        }
+        let w = s.wide.go(f, if s.stage == .Ready { 200.0 } else { 68.0 }, 130.0, 13.0)
+        let c = s.tick.go(f, if s.stage == .Done { 1.0 } else { 0.0 }, 120.0, 14.0)
+        let z: f32 = if s.stage == .Done && !f.still { 1.0 + 0.12 * pulse.exp(-3.0 * pulse.max(0.0, 1.0 - c)) } else { 1.0 }
+        p.box(f.cx - w * 0.5 * z, f.cy - 33.0 * z, w * z, 66.0 * z, 34.0, if s.stage == .Done { pulse.hex(0x16794a) } else { p.theme.accent })
+        if s.stage == .Ready { p.tx(s.label, f.cx, f.cy, 16.0, pulse.fade(p.theme.text, (w - 120.0) / 60.0)) }
+        if s.stage == .Busy {
+            for i in 0..30u64 {
+                let q = i.to_f32()
+                let a = f.t * 7.0 - q * 0.075
+                p.dot(f.cx + pulse.cos(a) * 45.0, f.cy + pulse.sin(a) * 45.0, 3.4 - q * 0.09, pulse.fade(if i < 4 { pulse.hex(0xffffff) } else { p.theme.bright }, 1.0 - q / 30.0))
+            }
+        }
+        p.tick(f.cx, f.cy + 1.0, 17.0, c, 4.5, p.theme.text)
+        s.sparks.paint(mut p, f, 200.0, p.theme.good)
+        out
+    }
+}

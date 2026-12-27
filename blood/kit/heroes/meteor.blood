@@ -1,0 +1,74 @@
+namespace pulse.heroes
+
+const TRAIL: u64 = 10
+
+@derive(Copy)
+struct Streak { x: f32, y: f32, z: f32, vx: f32, vy: f32, tail: [pulse.Pt; 10] }
+
+/// A streak that has been flying straight, so its tail is there from the start.
+priv fn streak(x: f32, y: f32, z: f32) -> pulse.heroes.Streak {
+    let s = pulse.heroes.Streak { x, y, z, vx: -210.0 * z, vy: 125.0 * z, tail: [pulse.pt(x, y); 10] }
+    for i in 0..TRAIL { s.tail[i] = pulse.pt(x - s.vx * (i.to_f32() + 1.0) / 30.0, y - s.vy * (i.to_f32() + 1.0) / 30.0) }
+    s
+}
+
+/// Meteor shower: they bend toward you.
+pub struct Meteor {
+    pub text: str = "Ship at night"
+    pub count: u64 = 46
+    all: Vec<pulse.heroes.Streak> = []
+    /// Time since the tails last took a step, thirty a second.
+    since: f32 = 0.0
+    dice: pulse.Dice = pulse.Dice.new(19)
+}
+
+impl pulse.Piece for Meteor {
+    fn frame(mut s: Meteor, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        while s.all.len() < s.count {
+            let i = s.all.len().to_f32()
+            s.all.push(streak(pulse.hash(i) * f.w, pulse.hash(i + 50.0) * f.h, 0.3 + pulse.hash(i + 99.0) * 0.7))
+        }
+        s.since += f.dt
+        let step = s.since >= 1.0 / 30.0
+        if step { s.since = pulse.wrap(s.since, 1.0 / 30.0) }
+        let turn = 1.0 - pulse.exp(f.dt * -4.0)
+        for i in 0..s.all.len() {
+            let m = s.all[i]
+            if !f.still {
+                let vx = -210.0 * m.z
+                let vy = 125.0 * m.z
+                if f.over && f.key == .None {
+                    let dx = f.x - m.x
+                    let dy = f.y - m.y
+                    let d = pulse.hypot(dx, dy) + 20.0
+                    if d < 170.0 {
+                        vx += dx / d * 260.0 * m.z
+                        vy += dy / d * 260.0 * m.z
+                    }
+                }
+                if step {
+                    for j in 1..TRAIL { m.tail[TRAIL - j] = m.tail[TRAIL - j - 1] }
+                    m.tail[0] = pulse.pt(m.x, m.y)
+                }
+                m.vx += (vx - m.vx) * turn
+                m.vy += (vy - m.vy) * turn
+                m.x += m.vx * f.dt
+                m.y += m.vy * f.dt
+                if m.y > f.h + 40.0 || m.x < -90.0 { m = streak(s.dice.span(0.0, f.w + 260.0), -20.0, m.z) }
+                s.all[i] = m
+            }
+            let x = m.x
+            let y = m.y
+            for j in 0..TRAIL {
+                let left = 1.0 - (j.to_f32() + 1.0) / 11.0
+                let q = m.tail[j]
+                p.seg(x, y, q.x, q.y, 2.6 * m.z * left + 0.4, pulse.fade(if j < 2 { pulse.hex(0xffffff) } else if j < 4 { pulse.hex(0xff7a5c) } else { p.theme.accent }, left * m.z))
+                x = q.x
+                y = q.y
+            }
+            p.dot(m.x, m.y, 2.0 * m.z, pulse.hex(0xffffff))
+        }
+        p.tx(s.text, f.cx, f.cy, pulse.min(60.0, f.w * 0.1), p.theme.text)
+        if f.click { .Fired } else { .Idle }
+    }
+}

@@ -1,0 +1,37 @@
+namespace pulse.loaders
+
+/// Pulse loader: a heartbeat for anything still working.
+pub struct Ecg { pub beats: f32 = 2.2 }
+
+priv fn bump(u: f32, c: f32, s: f32, a: f32) -> f32 {
+    let d = (u - c) * (u - c) / s
+    if d > 9.0 { 0.0 } else { a * pulse.exp(0.0 - d) }
+}
+/// One heartbeat, `u` of the way through.
+priv fn beat(u: f32) -> f32 { bump(u, 0.3, 0.0012, 9.0) + bump(u, 0.44, 0.00012, -14.0) + bump(u, 0.475, 0.00016, 78.0) + bump(u, 0.51, 0.00016, -30.0) + bump(u, 0.68, 0.003, 14.0) }
+
+impl pulse.Piece for Ecg {
+    fn frame(mut s: Ecg, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let w = f.w - 40.0
+        let head: f32 = if f.still { 1.0 } else { pulse.wrap(f.t * 0.62, 1.15) }
+        let q = pulse.wrap(head * s.beats, 1.0) - 0.475
+        let loud = pulse.exp(q * q / -0.004)
+        p.glow(f.cx, f.cy, 160.0, pulse.fade(p.theme.accent, 0.08 + loud * 0.2))
+        let n = (w / 2.0).to_u64()
+        let y0 = f.cy - beat(0.0)
+        for i in 0..n {
+            let u1 = (i + 1).to_f32() / n.to_f32()
+            let y1 = f.cy - beat(pulse.wrap(u1 * s.beats, 1.0))
+            let behind = pulse.wrap(head - u1 + 1.15, 1.15)
+            let a = 1.0 - behind * 1.15
+            if a > 0.03 { p.seg(20.0 + u1 * w - 2.0, y0, 20.0 + u1 * w, y1, 2.0 + a * 1.8, if a > 0.9 { pulse.hexa(0xffffff, a) } else { pulse.fade(p.theme.bright, a) }) }
+            y0 = y1
+        }
+        if head < 1.0 {
+            let y = f.cy - beat(pulse.wrap(head * s.beats, 1.0))
+            p.glow(20.0 + head * w, y, 24.0, pulse.fade(p.theme.bright, 0.8))
+            p.dot(20.0 + head * w, y, 5.5, pulse.hex(0xffffff))
+        }
+        .Idle
+    }
+}

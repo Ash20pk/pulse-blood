@@ -1,0 +1,265 @@
+/// Moves shared by many pieces: liquid, a light running round a border, a rolling counter, a stretchy link.
+namespace pulse
+
+/// Liquid filling a rounded box to `level` (0 empty, 1 full), with waves `amp` high and `lean` points of tilt.
+pub fn Pen.liquid(mut p: pulse.Pen, f: pulse.Frame, x: f32, y: f32, w: f32, h: f32, r: f32, level: f32, amp: f32, lean: f32, c: ui.Color) {
+    if level <= 0.0 && amp <= 0.0 { return }
+    p.save()
+    p.clip_box(x, y, w, h, r)
+    for j in 0..2u64 {
+        let front = j == 1
+        let speed: f32 = if front { 4.0 } else { -3.0 }
+        let back: f32 = if front { 0.0 } else { 5.0 * pulse.min(1.0, level * 4.0) }
+        let n = (w / 7.0).to_u64() + 1
+        p.start()
+        p.line_to(x - 2.0, y + h + 3.0)
+        for i in 0..n + 1 {
+            let u = i.to_f32() / n.to_f32() * w
+            p.line_to(x + u, y + h - level * h + pulse.sin(u * 0.045 + f.t * speed + j.to_f32() * 2.0) * amp + lean * (u / w - 0.5) - back)
+        }
+        p.line_to(x + w + 2.0, y + h + 3.0)
+        p.close()
+        p.fill_with(if front { c } else { pulse.fade(c, 0.45) })
+    }
+    p.restore()
+}
+
+/// The point `u` turns of the way round a rounded box, clockwise from its top left.
+pub fn rim(u: f32, x: f32, y: f32, w: f32, h: f32, r: f32) -> pulse.Pt {
+    let a = w - 2.0 * r
+    let b = h - 2.0 * r
+    let c = r * pulse.PI * 0.5
+    let d = pulse.wrap(u, 1.0) * (2.0 * (a + b) + 4.0 * c)
+    if d <= a { return pulse.pt(x + r + d, y) }
+    d -= a
+    if d <= c { return bend(x + w - r, y + r, r, d, -0.5) }
+    d -= c
+    if d <= b { return pulse.pt(x + w, y + r + d) }
+    d -= b
+    if d <= c { return bend(x + w - r, y + h - r, r, d, 0.0) }
+    d -= c
+    if d <= a { return pulse.pt(x + w - r - d, y + h) }
+    d -= a
+    if d <= c { return bend(x + r, y + h - r, r, d, 0.5) }
+    d -= c
+    if d <= b { return pulse.pt(x, y + h - r - d) }
+    d -= b
+    bend(x + r, y + r, r, d, 1.0)
+}
+priv fn bend(cx: f32, cy: f32, r: f32, d: f32, from: f32) -> pulse.Pt {
+    let q = from * pulse.PI + d / pulse.max(r, 0.001)
+    pulse.pt(cx + pulse.cos(q) * r, cy + pulse.sin(q) * r)
+}
+
+/// One digit of a counter, rolled to `at`: 3.5 shows 3 leaving and 4 arriving.
+pub fn Pen.reel(mut p: pulse.Pen, x: f32, y: f32, w: f32, h: f32, at: f32, size: f32, c: ui.Color) {
+    p.save()
+    p.clip_box(x, y, w, h, 0.0)
+    let base = pulse.floor(at)
+    for k in 0..2u64 {
+        let n = base + k.to_f32()
+        let dy = (n - at) * h
+        let digit = pulse.wrap(n + 0.5, 10.0).to_u64()
+        let show = pulse.unit(1.0 - pulse.abs(dy) / h)
+        p.tx(DIGITS[digit..digit + 1], x + w * 0.5, y + h * 0.5 + dy, size, pulse.fade(c, show))
+    }
+    p.restore()
+}
+const DIGITS: str = "0123456789"
+
+/// Two drops joined by a neck that thins as they part.
+pub fn Pen.link(mut p: pulse.Pen, a: pulse.Pt, b: pulse.Pt, r: f32, c: ui.Color) {
+    let d = pulse.hypot(b.x - a.x, b.y - a.y)
+    let q = pulse.max(0.25, 1.0 - d / 150.0)
+    let s = r * (0.72 + 0.28 * q)
+    p.dot(a.x, a.y, r, c)
+    p.dot(b.x, b.y, s, c)
+    if d < 1.0 { return }
+    let nx = (a.y - b.y) / d
+    let ny = (b.x - a.x) / d
+    let mx = (a.x + b.x) * 0.5
+    let my = (a.y + b.y) * 0.5
+    let k = r * q
+    p.start()
+    p.line_to(a.x + nx * r, a.y + ny * r)
+    p.quad_to(mx + nx * k, my + ny * k, b.x + nx * s, b.y + ny * s)
+    p.line_to(b.x - nx * s, b.y - ny * s)
+    p.quad_to(mx - nx * k, my - ny * k, a.x - nx * r, a.y - ny * r)
+    p.close()
+    p.fill_with(c)
+}
+
+/// A small sunset, for wherever a picture goes.
+pub fn Pen.scene(mut p: pulse.Pen, x: f32, y: f32, w: f32, h: f32, top: ui.Color, mid: ui.Color, low: ui.Color, land: ui.Color) {
+    p.save()
+    p.clip_box(x, y, w, h, 0.0)
+    p.box_paint(x, y, w, h, 0.0, pulse.linear(0.0, y, 0.0, y + h, pulse.ramp3(top, 0.62, mid, low)))
+    p.dot(x + w * 0.64, y + h * 0.5, h * 0.17, low)
+    for j in 0..3u64 {
+        let q = j.to_f32()
+        p.start()
+        p.line_to(x, y + h)
+        for i in 0..25u64 {
+            let u = i.to_f32()
+            p.line_to(x + w * u / 24.0, y + h * pulse.hill(q, u))
+        }
+        p.line_to(x + w, y + h)
+        p.close()
+        p.fill_with(pulse.fade(land, 0.45 + q * 0.275))
+    }
+    p.restore()
+}
+
+/// A bump that rings and dies: `age` seconds since the knock.
+pub fn thud(age: f32, decay: f32, speed: f32) -> f32 {
+    if age < 0.0 || age * decay > 7.0 { 0.0 } else { pulse.exp(0.0 - age * decay) * pulse.sin(age * speed) }
+}
+
+/// A filled box with an edge: the body of most fields.
+pub fn Pen.panel(mut p: pulse.Pen, x: f32, y: f32, w: f32, h: f32, r: f32, fill: ui.Color, lw: f32, edge: ui.Color) {
+    p.box(x, y, w, h, r, fill)
+    p.stroke_with(lw, edge)
+}
+/// A stretched glow, for blurred light that is wider than it is tall.
+pub fn Pen.haze(mut p: pulse.Pen, x: f32, y: f32, rx: f32, ry: f32, c: ui.Color) {
+    if rx < 1.0 || ry < 1.0 { return }
+    p.save()
+    p.shift(x, y)
+    p.zoom(1.0, ry / rx)
+    p.glow(0.0, 0.0, rx, c)
+    p.restore()
+}
+/// Part of a rounded border, from `from` to `to` turns clockwise.
+pub fn Pen.rim_line(mut p: pulse.Pen, from: f32, to: f32, x: f32, y: f32, w: f32, h: f32, r: f32, lw: f32, c: ui.Color) {
+    if to <= from { return }
+    let n = ((to - from) * 96.0).to_u64() + 2
+    p.start()
+    for i in 0..n + 1 {
+        let q = pulse.rim(pulse.lerp(from, to, i.to_f32() / n.to_f32()), x, y, w, h, r)
+        p.line_to(q.x, q.y)
+    }
+    p.stroke_with(lw, c)
+}
+/// A box whose top and bottom corners round differently: the first and last rows of a list.
+pub fn Pen.box_ends(mut p: pulse.Pen, x: f32, y: f32, w: f32, h: f32, top: f32, low: f32, c: ui.Color) {
+    let q = pulse.PI * 0.5
+    p.start()
+    if top > 0.0 {
+        p.arc_to(x + top, y + top, top, pulse.PI, pulse.PI + q)
+        p.arc_to(x + w - top, y + top, top, pulse.PI + q, pulse.TAU)
+    } else {
+        p.line_to(x, y)
+        p.line_to(x + w, y)
+    }
+    if low > 0.0 {
+        p.arc_to(x + w - low, y + h - low, low, 0.0, q)
+        p.arc_to(x + low, y + h - low, low, q, pulse.PI)
+    } else {
+        p.line_to(x + w, y + h)
+        p.line_to(x, y + h)
+    }
+    p.close()
+    p.fill_with(c)
+}
+/// A shaded ball: light from the top left.
+pub fn Pen.orb(mut p: pulse.Pen, x: f32, y: f32, r: f32, c: ui.Color) {
+    p.dot_paint(x, y, r, pulse.radial(x - r * 0.35, y - r * 0.4, r * 1.6, pulse.ramp3(pulse.mix(c, pulse.hex(0xffffff), 0.18), 0.45, c, pulse.mix(c, pulse.hex(0x000000), 0.6))))
+}
+/// A number with two places after the point, as prices are written.
+pub fn cents(v: f32) -> str {
+    let n = pulse.whole(pulse.abs(v) * 100.0)
+    let sign = if v < 0.0 && n > 0 { "-" } else { "" }
+    let low = n % 100
+    if low < 10 { "${sign}${n / 100}.0${low}" } else { "${sign}${n / 100}.${low}" }
+}
+
+const FACES: [(u32, u32); 6] = [(0xff8a5c, 0xcf1b2b), (0x7a2bd0, 0x3a1470), (0x2f62c4, 0x16306b), (0x16794a, 0x0a3d25), (0x8a2a6d, 0x431035), (0xa3441a, 0x55200a)]
+
+/// A person with no photo: their initial on colour number `i`.
+pub fn Pen.face(mut p: pulse.Pen, x: f32, y: f32, r: f32, i: u64, letter: str) {
+    let (a, b) = FACES[i % 6]
+    p.dot_paint(x, y, r, pulse.linear(x - r, y - r, x + r, y + r, pulse.ramp2(pulse.hex(a), pulse.hex(b))))
+    p.tx(letter, x, y, r * 0.78, p.theme.text)
+}
+
+/// One letter with its middle at `x`, standing on `y`.
+pub fn Pen.letter(mut p: pulse.Pen, code: u32, x: f32, y: f32, size: f32, face: pulse.font.Face, c: ui.Color) {
+    let _ = p.glyph(code, x - p.advance(code, size, face) * 0.5, y, size, face, .Solid(c))
+}
+/// How far one letter moves the next one along.
+pub fn Pen.advance(p: pulse.Pen, code: u32, size: f32, face: pulse.font.Face) -> f32 { p.fine.glyphs[face.base() + pulse.font.slot(code)].advance * size }
+/// A four-sided patch between a sloping top edge and a sloping bottom one, `x0` to `x1`. Its sides are left
+/// hard, so patches laid edge to edge show no seams.
+pub fn Pen.slab(mut p: pulse.Pen, x0: f32, x1: f32, top0: f32, top1: f32, low0: f32, low1: f32, c: ui.Color) {
+    p.tri3(pulse.pt(x0, top0), pulse.pt(x1, top1), pulse.pt(x1, low1), c, c, c, false)
+    p.tri3(pulse.pt(x0, top0), pulse.pt(x1, low1), pulse.pt(x0, low0), c, c, c, false)
+}
+/// A light running round a border, its head `at` turns from the start.
+pub fn Pen.beam(mut p: pulse.Pen, x: f32, y: f32, w: f32, h: f32, r: f32, at: f32, lw: f32) {
+    p.box_line(x, y, w, h, r, lw, pulse.fade(p.theme.accent, 0.25))
+    for i in 0..14u64 {
+        let u = i.to_f32() / 14.0
+        p.rim_line(at + 1.0 + u * 0.24, at + 1.0 + (u + 0.08) * 0.24, x, y, w, h, r, lw, if u > 0.8 { pulse.hex(0xffffff) } else { pulse.fade(p.theme.bright, u) })
+    }
+}
+/// A line of text whose letters come up one by one, `gap` seconds apart, from `drop` points below.
+pub fn Pen.rise(mut p: pulse.Pen, f: pulse.Frame, s: str, x: f32, y: f32, size: f32, age: f32, gap: f32, drop: f32, c: ui.Color) {
+    let long = 0.0
+    for q in s.chars() { long += p.advance(q, size, .Semibold) }
+    let at = x - p.width(s, size, .Semibold) * 0.5
+    let tight = if long > 0.0 { p.width(s, size, .Semibold) / long } else { 1.0 }
+    let i: f32 = 0.0
+    for q in s.chars() {
+        let k: f32 = if f.still { 1.0 } else { pulse.ease((age - i * gap) / 0.35) }
+        if k <= 0.0 { break }
+        let _ = p.glyph(q, at, y + size * 0.355 + (1.0 - k) * drop, size, .Semibold, .Solid(pulse.fade(c, k)))
+        at += p.advance(q, size, .Semibold) * tight
+        i += 1.0
+    }
+}
+/// Seconds written as minutes and seconds.
+pub fn minutes(n: u64) -> str {
+    let low = n % 60
+    if low < 10 { "${n / 60}:0${low}" } else { "${n / 60}:${low}" }
+}
+/// The points of a grid, `gap` apart, that fall inside `s` set in Semibold and centred on `x`, `y`:
+/// the grains to build a word out of. Work it out once and keep it.
+pub fn Pen.grains(p: pulse.Pen, s: str, x: f32, y: f32, size: f32, gap: f32) -> Vec<pulse.Pt> {
+    let all: Vec<pulse.Pt> = []
+    if gap <= 0.0 || size <= 0.0 { return all }
+    let long = p.run(s, size, .Semibold)
+    let left = x - long * 0.5
+    let top = y - size
+    let across = (long / gap).to_u64() + 2
+    let down = (size * 2.0 / gap).to_u64() + 2
+    // Neighbouring triangles share edges, so a grain is marked, not added, when it is found.
+    let on = Vec.filled<bool>(across * down, false)
+    let at = left
+    for q in s.chars() {
+        let g = p.fine.glyphs[pulse.font.Face.Semibold.base() + pulse.font.slot(q)]
+        for i in g.ears_from..g.ears_to {
+            let e = p.fine.ears[i]
+            let a = on_page(p.fine.pts[e.a], at, y + size * 0.355, size)
+            let b = on_page(p.fine.pts[e.b], at, y + size * 0.355, size)
+            let c = on_page(p.fine.pts[e.c], at, y + size * 0.355, size)
+            let i0 = pulse.max(0.0, pulse.ceil((pulse.min(a.x, pulse.min(b.x, c.x)) - left) / gap)).to_u64()
+            let j0 = pulse.max(0.0, pulse.ceil((pulse.min(a.y, pulse.min(b.y, c.y)) - top) / gap)).to_u64()
+            let i1 = pulse.max(0.0, pulse.floor((pulse.max(a.x, pulse.max(b.x, c.x)) - left) / gap) + 1.0).to_u64()
+            let j1 = pulse.max(0.0, pulse.floor((pulse.max(a.y, pulse.max(b.y, c.y)) - top) / gap) + 1.0).to_u64()
+            for j in j0..(if j1 < down { j1 } else { down }) {
+                for k in i0..(if i1 < across { i1 } else { across }) {
+                    let o = pulse.pt(left + k.to_f32() * gap, top + j.to_f32() * gap)
+                    let u = turn_of(a, b, o)
+                    let v = turn_of(b, c, o)
+                    let w = turn_of(c, a, o)
+                    if (u >= 0.0 && v >= 0.0 && w >= 0.0) || (u <= 0.0 && v <= 0.0 && w <= 0.0) { on[j * across + k] = true }
+                }
+            }
+        }
+        at += (g.advance + track(size, .Semibold)) * size
+    }
+    for j in 0..down { for k in 0..across { if on[j * across + k] { all.push(pulse.pt(left + k.to_f32() * gap, top + j.to_f32() * gap)) } } }
+    all
+}
+priv fn on_page(q: pulse.Pt, x: f32, y: f32, size: f32) -> pulse.Pt { pulse.pt(x + q.x * size, y + q.y * size) }
+priv fn turn_of(a: pulse.Pt, b: pulse.Pt, o: pulse.Pt) -> f32 { (b.x - a.x) * (o.y - a.y) - (b.y - a.y) * (o.x - a.x) }

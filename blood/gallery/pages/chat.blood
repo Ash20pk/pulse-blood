@@ -1,0 +1,46 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Chat {
+    think_: pulse.chat.Think = pulse.chat.Think {}
+    typing_: pulse.chat.Typing = pulse.chat.Typing {}
+    voice_: pulse.chat.Voice = pulse.chat.Voice {}
+    bubb_: pulse.chat.Bubb = pulse.chat.Bubb {}
+    react_: pulse.chat.React = pulse.chat.React {}
+    compose_: pulse.chat.Compose = pulse.chat.Compose {}
+    vnote_: pulse.chat.Vnote = pulse.chat.Vnote {}
+    calls_: pulse.chat.Calls = pulse.chat.Calls {}
+    ticks_: pulse.chat.Ticks = pulse.chat.Ticks {}
+    trans_: pulse.chat.Trans = pulse.chat.Trans {}
+}
+
+pub fn Chat.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        wide("Thinking stream", "Words condense out of thought")
+        cell("Typing blob", "Three dots become a message")
+        cell("Voice orb", "Tap to wake it")
+        cell("Bouncing messages", "New ones push up")
+        cell("Reaction fountain", "Let a feeling fly")
+        wide("Launching composer", "Type, send, and watch it become a bubble")
+        cell("Voice note", "Hold the wave in your hand")
+        cell("Living call", "Whoever speaks gets the room")
+        cell("Read receipts", "Sent, delivered, seen")
+        cell("Live translation", "Words swap live")
+    ]
+}
+
+pub fn Chat.paint(mut s: pulse.gallery.Chat, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.think_.frame(mut p, f)
+        1 => s.typing_.frame(mut p, f)
+        2 => s.voice_.frame(mut p, f)
+        3 => s.bubb_.frame(mut p, f)
+        4 => s.react_.frame(mut p, f)
+        5 => s.compose_.frame(mut p, f)
+        6 => s.vnote_.frame(mut p, f)
+        7 => s.calls_.frame(mut p, f)
+        8 => s.ticks_.frame(mut p, f)
+        9 => s.trans_.frame(mut p, f)
+        _ => .Idle
+    }
+}

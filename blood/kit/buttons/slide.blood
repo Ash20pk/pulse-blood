@@ -1,0 +1,72 @@
+namespace pulse.buttons
+
+/// Slide to pay: drag the knob across. It springs back unless you make it to the end.
+pub struct Slide {
+    pub label: str = "Slide to pay"
+    pub done: str = "Paid"
+    to: f32 = 0.0
+    x: pulse.Spring = pulse.Spring {}
+    drag: bool = false
+    grab: f32 = 0.0
+    paid: bool = false
+    rest: f32 = 0.0
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Slide {
+    fn frame(mut s: Slide, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let left = f.cx - 93.0
+        if f.key == .Right { s.to = pulse.min(100.0, s.to + 20.0) }
+        if f.key == .Left { s.to = pulse.max(0.0, s.to - 20.0) }
+        // Enter and Space do the whole slide, for people who cannot drag.
+        if (f.key == .Enter || f.key == .Space) && s.rest <= 0.0 { s.to = 100.0 }
+        if f.press && f.key == .None && pulse.hypot(f.x - left - s.to * 1.86, f.y - f.cy) < 36.0 && s.rest <= 0.0 {
+            s.drag = true
+            s.grab = f.x - s.to * 1.86
+        }
+        if s.drag { s.to = pulse.clamp((f.x - s.grab) / 1.86, 0.0, 100.0) }
+        if f.release && s.drag {
+            s.drag = false
+            if s.to < 96.0 { s.to = 0.0 }
+        }
+        if f.demo() { s.to = 50.0 - 50.0 * pulse.cos(f.t * 0.9) }
+        let u = pulse.clamp(s.x.go(f, s.to, 260.0, 24.0), 0.0, 100.0)
+        let x = left + u * 1.86
+        let out: pulse.Out = .Idle
+        if u > 97.0 && !s.paid {
+            s.paid = true
+            if f.mine { s.rest = 1.3 }
+            s.sparks.boom(f, x, f.cy, 46, 260.0, 0.0)
+            out = .Fired
+        }
+        if u < 60.0 { s.paid = false }
+        if s.rest > 0.0 && !s.drag {
+            s.rest -= f.dt
+            if s.rest <= 0.0 { s.to = 0.0 }
+        }
+        p.box(f.cx - 125.0, f.cy - 32.0, 250.0, 64.0, 32.0, p.theme.raised)
+        p.save()
+        p.clip()
+        p.start()
+        p.line_to(f.cx - 126.0, f.cy - 33.0)
+        for j in 0..17u64 {
+            let y = j.to_f32() * 4.125 - 33.0
+            p.line_to(x + 14.0 + pulse.sin(y * 0.13 + f.t * 7.0) * 6.0, f.cy + y)
+        }
+        p.line_to(f.cx - 126.0, f.cy + 33.0)
+        p.close()
+        p.fill_with(p.theme.accent)
+        p.restore()
+        p.tx(s.label, f.cx + 16.0, f.cy, 16.0, pulse.fade(p.theme.text, 1.0 - u / 45.0))
+        p.tx(s.done, f.cx - 16.0, f.cy, 16.0, pulse.fade(p.theme.text, (u - 88.0) / 12.0))
+        p.dot(x, f.cy, 26.0, pulse.hex(0xffffff))
+        if u > 96.0 {
+            p.tick(x, f.cy, 11.0, 1.0, 3.0, p.theme.accent)
+        } else {
+            p.seg(x - 7.0, f.cy, x + 8.0, f.cy, 3.0, p.theme.accent)
+            p.poly_line([pulse.pt(x + 2.0, f.cy - 6.0), pulse.pt(x + 8.0, f.cy), pulse.pt(x + 2.0, f.cy + 6.0)], 3.0, p.theme.accent)
+        }
+        s.sparks.paint(mut p, f, 420.0, p.theme.bright)
+        if s.drag && out == .Idle { pulse.Out.Value { v: u / 100.0 } } else { out }
+    }
+}

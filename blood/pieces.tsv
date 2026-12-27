@@ -1,0 +1,219 @@
+heroes	word	Word	Particle type	Push it. Click to blow it apart	wide
+heroes	field	Field	Shockwave field	Click anywhere	wide
+heroes	silk	Silk	Silk ribbons	They part around your pointer	wide
+heroes	torch	Torch	Torch reveal	Sweep the light across the headline	wide
+heroes	tumble	Tumble	Falling headline	Kick the letters. Click to drop them again	wide
+heroes	meteor	Meteor	Meteor shower	They bend toward you	wide
+heroes	rings	Rings	Ripple tunnel	Depth that follows you	wide
+heroes	grid3	Grid3	Pulse horizon	A road that beats like a heart	wide
+buttons	flood	Flood	Flood	Liquid enters where you do	-
+buttons	magnet	Magnet	Magnet	It leans toward you	-
+buttons	shatter	Shatter	Shatter	Click to break it	-
+buttons	plane	Plane	Paper plane	Click to send it	-
+buttons	hole	Hole	Black hole	Hold, then let go	-
+buttons	slide	Slide	Slide to pay	Drag it across	-
+buttons	jelly	Jelly	Jelly	Poke it	-
+buttons	load	Load	Gravity download	The arrow has weight	-
+buttons	volt	Volt	High voltage	Touch it to draw the current	-
+buttons	fuse	Fuse	Lit fuse	Click to light it	-
+buttons	playb	Playb	Play and pause	The shape never breaks	-
+buttons	scan	Scan	Touch to verify	Press and hold	-
+buttons	split	Split	Cell division	One button becomes two	-
+buttons	pay	Pay	Shape shifter	Button, loader, done	-
+buttons	love	Love	Heartburst	Tap it a lot	-
+buttons	burst	Hold	Hold to launch	Fills with liquid, then bursts	-
+buttons	zip	Zip	Zipper	Run along it to open	-
+buttons	domino	Domino	Domino	The label tumbles over	-
+buttons	comet	Comet	Comet border	It speeds up near you	-
+buttons	ink	Ink	Ink drop	Recolours the room	-
+buttons	key	Key	Real key	It has weight	-
+buttons	roll	Roll	Letter roll	Every letter has its own spring	-
+buttons	glass	Glass	Living glass	Light bends behind it	-
+buttons	glitch	Glitch	Glitch	Signal lost on hover	-
+inputs	askf	Ask	Aurora prompt	It wakes up when you do	wide
+inputs	float	Float	Leaping label	Letters jump aside	-
+inputs	mailf	Mail	Living email	The border reads along	-
+inputs	area	Area	Rising note	It fills as you write	-
+inputs	pass	Pass	Password strength	Fills as it gets safer	-
+inputs	spark	Spark	Spark field	Type and it throws sparks	wide
+inputs	chips	Chips	Popping chips	Type a word and press Enter. Click a chip to pop it	wide
+inputs	seek	Seek	Sonar search	Click the icon	-
+inputs	mic	Mic	Voice field	Tap to talk	-
+inputs	echo	Echo	Echo field	Your words leave a trail	-
+inputs	otp	Otp	Code entry	Each digit lands with a thud	wide
+inputs	drop	Drop	Upload vortex	Click to feed it	-
+toggles	sun	Sun	Day and night	The moon slides over the sun	wide
+toggles	tog	Tog	Liquid switch	It stretches, then snaps	-
+toggles	lever	Lever	Breaker	Throw it and the lamp wakes	-
+toggles	orad	Orad	Orbit radio	The dot leaps between options	-
+toggles	inkb	Inkb	Ink checkbox	The ink floods in, then ticks	-
+toggles	eye	Eye	Watchful eye	It looks back	-
+toggles	lock	Lock	Padlock	The shackle has a spring	-
+toggles	fader	Fader	Mode ribbon	It twists through every state	wide
+toggles	power	Power	Power core	Press to bring it alive	-
+toggles	tilt	Tilt	Seesaw choice	The ball rolls to your pick	-
+toggles	rate	Rate	Drop rating	Fills drop by drop	-
+toggles	cord	Cord	Pull cord	Tug it for light	-
+toggles	mute	Mute	Sound toggle	The waves snap flat	-
+toggles	check	Check	Splash checklist	Tick them off	-
+pickers	bend	Bend	Elastic slider	The track gives way	-
+pickers	dial	Dial	Dial	Drag sideways to turn	-
+pickers	range	Range	Membrane range	Two thumbs, one skin	-
+pickers	mood	Mood	Mood slider	From bad day to best day	-
+pickers	hue	Hue	Colour ring	Drag for a new blood type	-
+pickers	pad	Pad	Gravity pad	One drag, two values	-
+pickers	clock	Clock	Sweep clock	Drag around the hour	-
+pickers	count	Count	Rolling stepper	Digits spin like a counter	-
+pickers	dates	Dates	Ripple calendar	The month feels your pick	-
+pickers	wheel	Wheel	Momentum wheel	Drag it or use the arrows	-
+pickers	eq	Eq	Shape the sound	Paint across the bars	wide
+cards	foil	Foil	Foil card	Tilt it to catch the light	-
+cards	ticket	Ticket	Tear-off ticket	Click to tear it	-
+cards	open	Open	Card to screen	One piece, two sizes	-
+cards	throw	Throw	Throw stack	Fling the top card away	-
+cards	edge	Edge	Edge light	Borders glow near your pointer	wide
+cards	xray	Xray	X-ray card	See the build underneath	-
+cards	cube	Cube	Cube card	Four cards in one	-
+cards	melt	Melt	Melting card	It drips while you hover	-
+cards	deep	Deep	Depth card	A small world behind glass	-
+cards	hand	Hand	Card fan	Click the deck	-
+cards	flip	Flip	Flip card	It turns with a spring	-
+navigation	tab	Tab	Liquid tab bar	The bar catches the drop	-
+navigation	pill	Pill	Stretch tabs	The pill pulls itself across	-
+navigation	crumb	Crumb	Elastic breadcrumbs	They make room	-
+navigation	dock	Dock	Magnetic dock	Slide across the icons	-
+navigation	stars	Stars	Constellation menu	Pages drift, links hold them together	wide
+navigation	side	Side	Flow sidebar	The marker pours itself down	-
+navigation	header	Header	Shrinking header	Scroll the page inside	-
+navigation	drawer	Drawer	Elastic drawer	The edge overshoots	-
+navigation	foota	Foota	Tide bar	The active tab rides the wave	-
+navigation	page	Page	Leaping dots	It jumps to the next page	-
+navigation	peel	Peel	Page peel	Lift the corner, click to turn	-
+navigation	river	River	Scroll river	Reading progress that flows	wide
+navigation	step	Step	Current stepper	Energy races to the next step	wide
+menus	orbit	Orbit	Orbit menu	Click a planet to bring it forward	wide
+menus	drops	Drops	Liquid menu	It splits like a droplet	-
+menus	radial	Radial	Radial menu	Slices reach for your pointer	-
+menus	unfurl	Unfurl	Unfurling select	Opens like a folded map	-
+menus	cmd	Cmd	Spotlight commands	The light follows you	-
+menus	sphere	Sphere	Tag sphere	Spin a whole menu	wide
+menus	filt	Filt	Melting filters	Chosen filters pool together	wide
+menus	rubber	Rubber	Rubber list	Items bulge under your pointer	-
+menus	az	Az	Letter wave	Slide down the alphabet	-
+dialogs	portal	Portal	Portal dialog	It tears open from the button	wide
+dialogs	knob	Knob	Unscrew to dismiss	Click to take it off	-
+dialogs	balloon	Balloon	Balloon popover	Click to pop it	-
+dialogs	drape	Drape	Curtain dialog	For the big reveal	wide
+dialogs	sheet	Sheet	Elastic sheet	Pull it up, or tap	-
+dialogs	drip	Drip	Dripping tooltip	A drop breaks free	-
+dialogs	tour	Tour	Spotlight tour	The light walks you through	wide
+dialogs	cookie	Cookie	Honest cookie	Every click takes a bite	-
+dialogs	confirm2	Confirm2	Tug of war	Yes and no pull on each other	-
+dialogs	frost	Frost	Frosted lightbox	Wipe the glass with your pointer	wide
+dialogs	warp	Warp	Warp transition	Between any two screens	wide
+alerts	toast	Toast	Dust toasts	Click one and it turns to dust	-
+alerts	bell	Bell	Ringing bell	Click to ring it	-
+alerts	badge	Badge	Sticky badge	Drag it until it snaps	-
+alerts	beacon	Beacon	Status beacon	Each state has a rhythm	-
+alerts	quake	Quake	Seismic alert	The needle jumps when something breaks	wide
+alerts	strip	Strip	Ribbon banner	Announcements that wave	wide
+alerts	undo	Undo	Burning undo	The fuse is your time left	-
+alerts	pile	Pile	Notification pile	Open the pile with a click	-
+alerts	isle	Isle	Morphing island	One shape, many states	-
+alerts	bubs	Bubs	Rising bubbles	Pop them to clear	-
+loaders	ecg	Ecg	Pulse loader	For anything still working	-
+loaders	newton	Newton	Newton loader	Energy in, energy out	-
+loaders	boil	Boil	Boiling percent	The number fills itself	-
+loaders	metab	Metab	Merging drops	They meet, melt and part	-
+loaders	hourg	Hourg	Falling time	It turns itself over	-
+loaders	helix	Helix	Helix loader	For the long waits	-
+loaders	molten	Molten	Molten bar	White hot at the tip	-
+loaders	atom	Atom	Atom loader	Three orbits, one core	-
+loaders	skel	Skel	Scanning skeleton	Content appears under the beam	wide
+loaders	tumbl	Tumbl	Tumbling block	It walks while you wait	-
+loaders	done	Done	Particle success	A tick made of sparks	-
+charts	terra	Terra	Data terrain	Your pointer raises the ground	wide
+charts	donut	Donut	Breathing donut	Slices step forward	-
+charts	orb	Orb	Liquid gauge	Click to refill	-
+charts	candle	Candle	Live candles	Prices arrive while you watch	wide
+charts	slosh	Slosh	Liquid bars	Swipe across to make them slosh	wide
+charts	globe	Globe	Signal globe	Drag to spin it	-
+charts	radarc	Radarc	Skill web	The shape has skin, not lines	-
+charts	rope	Rope	Elastic chart	Pull the line, let it ring	wide
+charts	heat	Heat	Heat calendar	Warm a year with your hand	wide
+charts	bubblec	Bubblec	Bubble pack	Shove them around	-
+charts	gauge	Gauge	Needle gauge	Click for a new reading	-
+lists	sortr	Sortr	Flying table	Click a column and every row finds its place	wide
+lists	dragl	Dragl	Weighty list	Drag a row, the rest make way	-
+lists	swipe	Swipe	Swipe to delete	Liquid gives, then goes	-
+lists	lensr	Lensr	Fisheye rows	The row under your pointer grows	wide
+lists	tree	Tree	Living file tree	Open one, watch it grow	-
+lists	race	Race	Leaderboard race	They overtake live	-
+lists	kanban	Kanban	Tossed cards	Click a card to throw it to the next column	wide
+lists	times	Times	Charged timeline	Energy jumps between moments	wide
+avatars	story	Story	Story rings	Tap one and it spins open	-
+avatars	crowd	Crowd	Elastic crowd	It fans out for you	-
+avatars	verif	Verif	Verified seal	Tap to stamp it	-
+avatars	level	Level	Level crest	Tap for experience	-
+avatars	tags	Tags	Tag pile	Real weight. Click to pour them again	wide
+avatars	pres	Pres	Live presence	Everyone in the room, moving	wide
+avatars	cluster	Cluster	Magnetic avatars	Push the crowd around	-
+avatars	blob	Blob	Living avatar	It never holds the same shape	-
+avatars	flame	Flame	Streak flame	Tap to keep it alive	-
+avatars	swing	Swing	Swinging price tag	Flick it	-
+text	fillt	Fillt	Filling headline	Words with a tide inside	wide
+text	flap	Flap	Split-flap	Every letter clatters into place	wide
+text	tall	Tall	Tall letters	They stretch up to meet you	wide
+text	mark	Mark	Highlighter	It underlines what matters	-
+text	tickr	Tickr	Live total	Every digit has weight	-
+text	stackt	Stackt	Echo headline	Layers that follow with a delay	wide
+text	marq	Marq	Speed marquee	Push it and it leans into the wind	wide
+text	blurw	Blurw	Word by word	Each word comes into focus	-
+text	hammer	Hammer	Typewriter	Each key hits the page	-
+text	code	Code	Decoding text and light borders	For headlines and key actions	wide
+text	ringt	Ringt	Spinning seal text	Faster up close	-
+text	chrome	Chrome	Liquid chrome	Metal that will not sit still	-
+text	neon	Neon	Neon sign	Click to flick the switch	wide
+content	liqacc	Liqacc	Liquid accordion	They squeeze apart	-
+content	fold	Fold	Paper accordion	It folds like a letter	-
+content	codeb	Codeb	Living code	It types itself, then lights the line that matters	wide
+content	more	More	Dissolving read more	It forms from dust	-
+content	harp	Harp	Plucked dividers	Run through them	-
+content	keys	Keys	Shortcut keys	They really travel	-
+content	empty	Empty	Empty state	The box is lonely. Tap it	-
+content	steps2	Steps2	Growing steps	Each step builds on the last	wide
+content	tabsc	Tabsc	Sliding panels	Tabs pull content	-
+content	note2	Note2	Peeling note	Click to stick it down	-
+media	cover	Cover	Cover flow	Slide through, the middle one steps out	wide
+media	ba	Ba	Before and after	A liquid edge between two moments	wide
+media	lensz	Lensz	Liquid lens	Glass that magnifies	-
+media	audio	Audio	Audio scrubber	The wave swells at the playhead	wide
+media	vinyl	Vinyl	Vinyl player	Lift the arm to play	-
+media	pix	Pix	Pixel reveal	Detail arrives in waves	-
+media	ripp	Ripp	Rippling photo	Touch the water	-
+media	tape	Tape	Film strip	Drag the reel, it keeps rolling	wide
+sections	price	Price	Pricing that weighs up	Flip the switch, the digits roll	wide
+sections	bento	Bento	Breathing bento	Tiles make room for the one you want	wide
+sections	quotes	Quotes	Testimonial orbit	Voices circle, one steps forward	wide
+sections	logos	Logos	Logo wall	A wave turns every tile over	wide
+sections	cta	Cta	Converging call to action	Every line leads to the button	wide
+sections	news	News	Flying newsletter	Your address leaves in an envelope	wide
+sections	stats	Stats	Rolling stats	Numbers land like dice	wide
+sections	foot	Foot	Rising footer	The page ends in a tide	wide
+chat	think	Think	Thinking stream	Words condense out of thought	wide
+chat	typing	Typing	Typing blob	Three dots become a message	-
+chat	voice	Voice	Voice orb	Tap to wake it	-
+chat	bubb	Bubb	Bouncing messages	New ones push up	-
+chat	react	React	Reaction fountain	Let a feeling fly	-
+chat	compose	Compose	Launching composer	Type, send, and watch it become a bubble	wide
+chat	vnote	Vnote	Voice note	Hold the wave in your hand	-
+chat	calls	Calls	Living call	Whoever speaks gets the room	-
+chat	ticks	Ticks	Read receipts	Sent, delivered, seen	-
+chat	trans	Trans	Live translation	Words swap live	-
+forms	ccard	Ccard	Card that fills itself in	Type and it writes. The code field flips it over	wide
+forms	owl	Owl	Shy sign-in	It reads along, and covers its eyes for the password	wide
+forms	sign	Sign	Living signature	Sign with your pointer, the ink pools and dries	wide
+forms	seats	Seats	Seat picker	Your row feels you sit down	wide
+forms	puzz	Puzz	Prove you are human	Slide the piece home	-
+forms	delt	Delt	Type to delete	Every letter cracks it further	-
+forms	ship	Ship	Parcel tracker	It rides through every stop	wide

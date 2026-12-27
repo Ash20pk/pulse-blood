@@ -1,0 +1,56 @@
+namespace pulse.content
+
+const STRINGS: u64 = 5
+
+@derive(Copy)
+struct Chord { a: f32 = 0.0, v: f32 = 0.0, x: f32 = 0.5, held: bool = false }
+
+/// Plucked dividers: run through them. Answers with the string that was let go, for apps that want a note.
+pub struct Harp { all: [pulse.content.Chord; 5] = [pulse.content.Chord {}; 5], y: f32 = 0.0, over: bool = false }
+
+impl pulse.Piece for Harp {
+    fn frame(mut s: Harp, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let out = STRINGS
+        let near = f.over && f.key == .None
+        for i in 0..STRINGS {
+            let c = s.all[i]
+            let n = i.to_f32()
+            let y = f.h * (0.15 + n * 0.1435)
+            let at = pulse.clamp((f.x - 24.0) / pulse.max(1.0, f.w - 48.0), 0.06, 0.94)
+            if near && s.over && !c.held && (s.y - y) * (f.y - y) <= 0.0 && s.y != f.y { c.held = true }
+            if c.held {
+                let d = f.y - y
+                c.v = 0.0
+                if !near || pulse.abs(d) > 28.0 {
+                    c.held = false
+                    c.a = pulse.clamp(d, -25.0, 25.0)
+                    out = i
+                } else {
+                    c.a = d
+                    c.x = at
+                }
+            }
+            if (f.cue && f.beat % 5 == i) || (f.click && f.key != .None) {
+                c.a = 22.0
+                c.x = 0.35
+            }
+            if f.still { c.a = 0.0 } else if !c.held {
+                // Sixteen steps: the shortest string turns over ten times a second.
+                let g = pulse.min(f.dt, 0.05) / 16.0
+                for _ in 0..16u64 {
+                    c.v += (c.a * (-2600.0 - n * 500.0) - c.v * 2.6) * g
+                    c.a += c.v * g
+                }
+            }
+            let e = pulse.min(1.0, pulse.abs(c.a) / 14.0 + pulse.abs(c.v) / 1200.0)
+            p.start()
+            p.move_to(24.0, y)
+            p.quad_to(24.0 + (f.w - 48.0) * c.x, y + c.a * 2.0, f.w - 24.0, y)
+            p.stroke_with(2.0 + e * 1.6, if e > 0.45 { pulse.hex(0xffb9bf) } else if e > 0.05 { p.theme.bright } else { pulse.hex(0x5a4f5e) })
+            s.all[i] = c
+        }
+        s.y = f.y
+        s.over = near
+        if out < STRINGS { pulse.Out.Pick { ix: out } } else { .Idle }
+    }
+}

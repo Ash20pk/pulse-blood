@@ -1,0 +1,45 @@
+namespace pulse.pickers
+
+/// Sweep clock: drag round the hour, in quarter hours. `value` is turns of the hour hand, 0..1.
+pub struct Clock { pub value: f32 = 0.3, held: bool = false, u: pulse.Spring = pulse.Spring {}, dice: pulse.Dice = pulse.Dice.new(13) }
+
+/// The time chosen, as hour (1 to 12) and minute.
+pub fn Clock.time(s: pulse.pickers.Clock) -> (u64, u64) {
+    let n = pulse.floor(pulse.wrap(s.value, 1.0) * 48.0 + 0.5).to_u64() % 48
+    (if n / 4 == 0 { 12 } else { n / 4 }, n % 4 * 15)
+}
+
+impl pulse.Piece for Clock {
+    fn frame(mut s: Clock, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.value
+        s.value = around(f, mut s.held, s.value, 105.0, 1.0 / 48.0)
+        let moved = s.value != was
+        if f.cue { s.value = s.dice.roll() }
+        short_way(mut s.u, s.value)
+        let u = s.u.go(f, s.value + pulse.floor(s.u.x - s.value + 0.5), 130.0, 13.0)
+        let a = (u - 0.25) * pulse.TAU
+        for i in 0..60u64 {
+            let q = i.to_f32() / 60.0
+            let away = pulse.abs(pulse.wrap(q - u + 0.5, 1.0) - 0.5) * pulse.TAU
+            let e = pulse.exp(away * away * -9.0)
+            let r = 94.0 - (if i % 5 == 0 { 12.0 } else { 6.0 }) - e * 13.0
+            let c = pulse.cos((q - 0.25) * pulse.TAU)
+            let z = pulse.sin((q - 0.25) * pulse.TAU)
+            p.seg(f.cx + c * r, f.cy + z * r, f.cx + c * 94.0, f.cy + z * 94.0, if i % 5 == 0 { 3.0 } else { 2.0 }, pulse.mix(pulse.hex(0x6b5f72), p.theme.bright, e))
+        }
+        for i in 0..14u64 {
+            let n = i.to_f32()
+            let a0 = a - n / 14.0
+            let c0 = pulse.fade(p.theme.accent, 0.4 * (1.0 - n / 14.0))
+            let c1 = pulse.fade(p.theme.accent, 0.4 * (1.0 - (n + 1.0) / 14.0))
+            let a1 = a - (n + 1.0) / 14.0
+            p.tri3(pulse.pt(f.cx, f.cy), pulse.pt(f.cx + pulse.cos(a0) * 66.0, f.cy + pulse.sin(a0) * 66.0), pulse.pt(f.cx + pulse.cos(a1) * 66.0, f.cy + pulse.sin(a1) * 66.0), c0, c0, c1, false)
+        }
+        p.seg(f.cx + pulse.cos(a) * 36.0, f.cy + pulse.sin(a) * 36.0, f.cx + pulse.cos(a) * 66.0, f.cy + pulse.sin(a) * 66.0, 5.0, p.theme.bright)
+        p.dot(f.cx + pulse.cos(a) * 66.0, f.cy + pulse.sin(a) * 66.0, 10.0, pulse.hex(0xffffff))
+        p.dot(f.cx, f.cy, 35.0, pulse.hex(0x1d1822))
+        let (h, m) = s.time()
+        p.tx(if m < 10 { "${h}:0${m}" } else { "${h}:${m}" }, f.cx, f.cy, 22.0, p.theme.text)
+        if moved { pulse.Out.Value { v: s.value } } else { .Idle }
+    }
+}

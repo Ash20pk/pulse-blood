@@ -1,0 +1,49 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Cards {
+    foil_: pulse.cards.Foil = pulse.cards.Foil {}
+    ticket_: pulse.cards.Ticket = pulse.cards.Ticket {}
+    open_: pulse.cards.Open = pulse.cards.Open {}
+    throw_: pulse.cards.Throw = pulse.cards.Throw {}
+    edge_: pulse.cards.Edge = pulse.cards.Edge {}
+    xray_: pulse.cards.Xray = pulse.cards.Xray {}
+    cube_: pulse.cards.Cube = pulse.cards.Cube {}
+    melt_: pulse.cards.Melt = pulse.cards.Melt {}
+    deep_: pulse.cards.Deep = pulse.cards.Deep {}
+    hand_: pulse.cards.Hand = pulse.cards.Hand {}
+    flip_: pulse.cards.Flip = pulse.cards.Flip {}
+}
+
+pub fn Cards.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        cell("Foil card", "Tilt it to catch the light")
+        cell("Tear-off ticket", "Click to tear it")
+        cell("Card to screen", "One piece, two sizes")
+        cell("Throw stack", "Fling the top card away")
+        wide("Edge light", "Borders glow near your pointer")
+        cell("X-ray card", "See the build underneath")
+        cell("Cube card", "Four cards in one")
+        cell("Melting card", "It drips while you hover")
+        cell("Depth card", "A small world behind glass")
+        cell("Card fan", "Click the deck")
+        cell("Flip card", "It turns with a spring")
+    ]
+}
+
+pub fn Cards.paint(mut s: pulse.gallery.Cards, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.foil_.frame(mut p, f)
+        1 => s.ticket_.frame(mut p, f)
+        2 => s.open_.frame(mut p, f)
+        3 => s.throw_.frame(mut p, f)
+        4 => s.edge_.frame(mut p, f)
+        5 => s.xray_.frame(mut p, f)
+        6 => s.cube_.frame(mut p, f)
+        7 => s.melt_.frame(mut p, f)
+        8 => s.deep_.frame(mut p, f)
+        9 => s.hand_.frame(mut p, f)
+        10 => s.flip_.frame(mut p, f)
+        _ => .Idle
+    }
+}

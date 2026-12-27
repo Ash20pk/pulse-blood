@@ -1,0 +1,89 @@
+namespace pulse.lists
+
+const DYES: [u32; 4] = [0xcf1b2b, 0xff8a5c, 0x7a2bd0, 0x2f62c4]
+
+/// Weighty list: drag a row and the rest make way. With the keyboard, Space lifts, arrows move.
+pub struct Dragl {
+    pub items: [str; 4] = ["Sketch it", "Feel it", "Break it", "Ship it"]
+    /// Which item sits in each place, top first.
+    pub order: [u64; 4] = [0, 1, 2, 3]
+    /// The place the keyboard is on, and whether it has lifted that row.
+    on: u64 = 0
+    lifted: bool = false
+    /// The item under the pointer's grip, or 4 for none.
+    held: u64 = 4
+    y: [pulse.Spring; 4] = [pulse.Spring {}; 4]
+    u: [pulse.Spring; 4] = [pulse.Spring {}; 4]
+}
+
+/// Moves the item at place `from` to place `to`, sliding the ones between.
+priv fn move_to(mut s: pulse.lists.Dragl, from: u64, to: u64) {
+    let it = s.order[from]
+    let i = from
+    while i < to {
+        s.order[i] = s.order[i + 1]
+        i += 1
+    }
+    while i > to {
+        s.order[i] = s.order[i - 1]
+        i -= 1
+    }
+    s.order[to] = it
+}
+
+impl pulse.Piece for Dragl {
+    fn frame(mut s: Dragl, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let top = f.cy - 100.0
+        let moved = false
+        if f.press && f.key == .None && f.within(f.cx - 135.0, top, 270.0, 200.0) {
+            s.held = s.order[pulse.clamp((f.y - top) / 50.0, 0.0, 3.9).to_u64()]
+            s.lifted = false
+        }
+        let let_go = s.held < 4 && !f.down
+        if !f.down { s.held = 4 }
+        let pull = f.y - top - 25.0
+        if s.held < 4 {
+            let to = pulse.clamp(pull / 50.0 + 0.5, 0.0, 3.9).to_u64()
+            for i in 0..4u64 {
+                if s.order[i] == s.held && i != to {
+                    move_to(mut s, i, to)
+                    break
+                }
+            }
+        }
+        if f.click && f.key != .None { s.lifted = !s.lifted }
+        if f.key == .Escape || !f.focus { s.lifted = false }
+        if (f.key == .Down && s.on < 3) || (f.key == .Up && s.on > 0) {
+            let to = if f.key == .Down { s.on + 1 } else { s.on - 1 }
+            if s.lifted {
+                move_to(mut s, s.on, to)
+                moved = true
+            }
+            s.on = to
+        }
+        if f.cue && f.beat % 2 == 1 { move_to(mut s, 0, 1 + f.beat % 3) }
+        for pass in 0..2u64 {
+            for place in 0..4u64 {
+                let i = s.order[place]
+                let grip = i == s.held
+                let up = grip || (s.lifted && place == s.on)
+                // The lifted row goes on top.
+                if up != (pass == 1) { continue }
+                let y = if grip { s.y[i].go(f, pull, 600.0, 34.0) } else { s.y[i].go(f, place.to_f32() * 50.0, 190.0, 13.0) }
+                let u = s.u[i].go(f, if up { 1.0 } else { 0.0 }, 220.0, 13.0)
+                p.save()
+                p.shift(f.cx, top + y + 25.0)
+                p.spin(pulse.clamp(s.y[i].v * 0.0004, -0.08, 0.08) * u + u * 0.02)
+                p.zoom(1.0 + u * 0.05, 1.0 + u * 0.05)
+                if u > 0.02 { p.shadow(-135.0, -15.0, 270.0, 42.0, 15.0, u * 26.0, pulse.hexa(0x000000, 0.8)) }
+                p.box(-135.0, -21.0, 270.0, 42.0, 15.0, pulse.mix(p.theme.raised, pulse.hex(0x4a3a50), u))
+                if f.focus && place == s.on && s.held == 4 { p.box_line(-135.0, -21.0, 270.0, 42.0, 15.0, 2.0, p.theme.glow) }
+                p.box(-121.0, -7.0, 14.0, 14.0, 5.0, pulse.hex(DYES[i]))
+                p.say(s.items[i], -94.0, 0.0, 16.0, .Left, p.theme.text)
+                for k in 0..6u64 { p.dot(106.0 + (k % 2).to_f32() * 7.0, -7.0 + (k / 2).to_f32() * 7.0, 1.7, p.theme.muted) }
+                p.restore()
+            }
+        }
+        if let_go || moved { .Fired } else { .Idle }
+    }
+}

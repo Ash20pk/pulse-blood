@@ -1,0 +1,40 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Heroes {
+    word_: pulse.heroes.Word = pulse.heroes.Word {}
+    field_: pulse.heroes.Field = pulse.heroes.Field {}
+    silk_: pulse.heroes.Silk = pulse.heroes.Silk {}
+    torch_: pulse.heroes.Torch = pulse.heroes.Torch {}
+    tumble_: pulse.heroes.Tumble = pulse.heroes.Tumble {}
+    meteor_: pulse.heroes.Meteor = pulse.heroes.Meteor {}
+    rings_: pulse.heroes.Rings = pulse.heroes.Rings {}
+    grid3_: pulse.heroes.Grid3 = pulse.heroes.Grid3 {}
+}
+
+pub fn Heroes.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        wide("Particle type", "Push it. Click to blow it apart")
+        wide("Shockwave field", "Click anywhere")
+        wide("Silk ribbons", "They part around your pointer")
+        wide("Torch reveal", "Sweep the light across the headline")
+        wide("Falling headline", "Kick the letters. Click to drop them again")
+        wide("Meteor shower", "They bend toward you")
+        wide("Ripple tunnel", "Depth that follows you")
+        wide("Pulse horizon", "A road that beats like a heart")
+    ]
+}
+
+pub fn Heroes.paint(mut s: pulse.gallery.Heroes, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.word_.frame(mut p, f)
+        1 => s.field_.frame(mut p, f)
+        2 => s.silk_.frame(mut p, f)
+        3 => s.torch_.frame(mut p, f)
+        4 => s.tumble_.frame(mut p, f)
+        5 => s.meteor_.frame(mut p, f)
+        6 => s.rings_.frame(mut p, f)
+        7 => s.grid3_.frame(mut p, f)
+        _ => .Idle
+    }
+}

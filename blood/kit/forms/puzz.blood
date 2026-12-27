@@ -1,0 +1,75 @@
+namespace pulse.forms
+
+const TRACK: f32 = 238.0
+
+/// Prove you are human: slide the piece home.
+pub struct Puzz {
+    /// Where the hole is, 0..1. Pick a new one each time.
+    pub goal: f32 = 0.71
+    pub look: u64 = 0
+    pub label: str = "Slide to fit"
+    pub done: str = "Welcome, human"
+    pub ok: bool = false
+    v: f32 = 0.0
+    held: bool = false
+    u: pulse.Spring = pulse.Spring {}
+    bits: pulse.Burst = pulse.Burst {}
+}
+
+priv fn jigsaw(mut p: pulse.Pen, x: f32, y: f32) {
+    p.start()
+    p.move_to(x, y)
+    p.line_to(x + 15.0, y)
+    p.arc_to(x + 23.0, y - 5.0, 9.0, 2.55, 6.873)
+    p.line_to(x + 46.0, y)
+    p.line_to(x + 46.0, y + 15.0)
+    p.arc_to(x + 51.0, y + 23.0, 9.0, 4.12, 8.443)
+    p.line_to(x + 46.0, y + 46.0)
+    p.line_to(x, y + 46.0)
+    p.close()
+}
+
+impl pulse.Piece for Puzz {
+    fn frame(mut s: Puzz, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.ok
+        let had = s.held
+        s.v = f.slide(mut s.held, s.v, TRACK, 200.0)
+        if f.cue { s.v = if f.beat % 4 == 1 { 0.3 } else if f.beat % 4 == 3 { 0.0 } else { s.goal } }
+        s.ok = pulse.abs(s.v - s.goal) <= 0.04 && !s.held
+        // Let go in the wrong place and it slides back to the start.
+        if had && !s.held && !s.ok { s.v = 0.0 }
+        let u = s.u.go(f, if s.ok { s.goal } else { s.v }, 190.0, 13.0)
+        let x = f.cx - 140.0
+        let y = f.cy - 96.0
+        let ty = y + 48.0
+        let tx = x + 14.0 + s.goal * 195.0
+        let px = x + 14.0 + u * 195.0
+        let bob: f32 = if s.ok { 0.0 } else { pulse.sin(f.t * 4.0) * 3.0 }
+        p.save()
+        p.clip_box(x, y, 280.0, 138.0, 20.0)
+        p.view(s.look, x, y, 280.0, 138.0)
+        jigsaw(mut p, tx, ty)
+        p.fill_with(pulse.hexa(0x0a060a, 0.72))
+        p.restore()
+        p.save()
+        jigsaw(mut p, px, ty + bob)
+        p.clip()
+        p.shift(px - tx, bob)
+        p.view(s.look, x, y, 280.0, 138.0)
+        p.restore()
+        jigsaw(mut p, px, ty + bob)
+        p.stroke_with(2.6, if s.ok { p.theme.good } else { pulse.hex(0xffffff) })
+        let low = y + 173.0
+        let knob = x + 21.0 + u * TRACK
+        p.box(x, low - 21.0, 280.0, 42.0, 21.0, p.theme.raised)
+        p.box(x, low - 21.0, pulse.max(42.0, 42.0 + u * TRACK), 42.0, 21.0, if s.ok { pulse.hex(0x16794a) } else { p.theme.accent })
+        p.dot(knob, low, 17.0, pulse.hex(0xffffff))
+        if s.ok {
+            p.tick(knob, low, 8.0, 1.0, 3.4, pulse.hex(0x16794a))
+            p.tx(s.done, x + 100.0, low, 15.0, p.theme.text)
+        } else if u < 0.25 { p.tx(s.label, x + 170.0, low, 15.0, p.theme.text) }
+        if s.ok && !was { s.bits.boom(f, tx + 23.0, ty + 23.0, 40, 240.0, 0.0) }
+        s.bits.paint(mut p, f, 200.0, p.theme.good)
+        if s.ok && !was && !f.demo() { .Fired } else { .Idle }
+    }
+}

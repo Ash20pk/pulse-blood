@@ -1,0 +1,59 @@
+namespace pulse.buttons
+
+/// Lit fuse: the spark runs round the border, then it goes off.
+pub struct Fuse {
+    pub label: str = "Launch sale"
+    pub wait: str = "Stand back"
+    pub done: str = "Live now"
+    age: f32 = 99.0
+    popped: bool = true
+    dice: pulse.Dice = pulse.Dice.new(9)
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Fuse {
+    fn frame(mut s: Fuse, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let out: pulse.Out = .Idle
+        s.age += f.dt
+        if s.age > 3.4 && ((f.click && f.hit(210.0, 66.0)) || (f.cue && f.beat % 4 == 1)) {
+            s.age = 0.0
+            s.popped = false
+        }
+        let on = s.age < 3.4
+        let u: f32 = if !on { 0.0 } else if f.still { 1.0 } else { pulse.unit(s.age / 1.9) }
+        let pop = on && u >= 1.0
+        if pop && !s.popped {
+            s.popped = true
+            s.sparks.boom(f, f.cx, f.cy, 90, 380.0, 60.0)
+            if f.mine { out = .Fired }
+        }
+        let x = f.cx - 105.0
+        let y = f.cy - 33.0
+        p.save()
+        if pop && !f.still { p.about(f.cx, f.cy, 0.0, 1.0 + pulse.thud(s.age - 1.9, 7.0, 24.0) * 0.16) }
+        p.box(x, y, 210.0, 66.0, 22.0, if pop { p.theme.accent } else { p.theme.raised })
+        if !pop {
+            p.start()
+            for i in 0..91u64 {
+                let q = pulse.min(pulse.lerp(u, 1.0, i.to_f32() / 90.0), 0.9999)
+                let z = pulse.rim(q, x, y, 210.0, 66.0, 22.0)
+                p.line_to(z.x, z.y)
+            }
+            p.stroke_with(3.5, pulse.hex(0xc9a77a))
+            if on {
+                let q = pulse.rim(u, x, y, 210.0, 66.0, 22.0)
+                p.glow(q.x, q.y, 34.0, pulse.hex(0xff8a3c))
+                p.dot(q.x, q.y, 4.5, pulse.hex(0xffffff))
+                for _ in 0..7u64 {
+                    let b = s.dice.roll() * pulse.TAU
+                    let l = s.dice.span(8.0, 24.0)
+                    p.seg(q.x, q.y, q.x + pulse.cos(b) * l, q.y + pulse.sin(b) * l, 1.3, pulse.hex(0xffd9a0))
+                }
+            }
+        }
+        p.tx(if pop { s.done } else if on { s.wait } else { s.label }, f.cx, f.cy, 17.0, p.theme.text)
+        p.restore()
+        s.sparks.paint(mut p, f, 480.0, p.theme.bright)
+        out
+    }
+}

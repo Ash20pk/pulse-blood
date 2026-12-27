@@ -1,0 +1,41 @@
+namespace pulse.alerts
+
+/// Ringing bell: it swings, the clapper lags behind, and the count goes up.
+pub struct Bell { pub count: u64 = 3, a: pulse.Spring = pulse.Spring.at(0.0), pop: pulse.Spring = pulse.Spring.at(1.0) }
+
+impl pulse.Piece for Bell {
+    fn frame(mut s: Bell, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(150.0, 160.0)
+        if hit || (f.cue && f.beat % 3 == 0) {
+            s.count = s.count % 99 + 1
+            s.a.kick(9.0)
+            s.pop = pulse.Spring { v: 9.0, ..pulse.Spring.at(0.2) }
+        }
+        let a = s.a.go(f, 0.0, 90.0, 1.7)
+        let q = s.pop.go(f, 1.0, 190.0, 9.0)
+        let loud = pulse.min(1.0, pulse.abs(a) * 1.6)
+        if loud > 0.02 {
+            for i in 0..3u64 {
+                let c = pulse.fade(p.theme.bright, loud * (1.0 - i.to_f32() * 0.28))
+                let r = 78.0 + i.to_f32() * 13.0
+                p.arc(f.cx, f.cy, r, -0.42, 0.42, 3.0, c)
+                p.arc(f.cx, f.cy, r, 2.72, 3.56, 3.0, c)
+            }
+        }
+        p.save()
+        p.shift(f.cx, f.cy - 58.0)
+        p.spin(a * 0.5)
+        p.ring(0.0, -2.0, 8.0, 5.0, pulse.hex(0xffb36b))
+        p.dot(pulse.sin(a * 1.7) * -24.0, 104.0, 13.0, pulse.hex(0xb86a1c))
+        p.start()
+        p.move_to(-54.0, 96.0)
+        p.cubic_to(-34.0, 78.0, -42.0, 8.0, 0.0, 6.0)
+        p.cubic_to(42.0, 8.0, 34.0, 78.0, 54.0, 96.0)
+        p.close()
+        p.fill(pulse.linear(-50.0, 0.0, 50.0, 0.0, pulse.ramp3(pulse.hex(0xe58a2e), 0.35, pulse.hex(0xffe0a6), pulse.hex(0xc9681c))))
+        p.restore()
+        p.dot(f.cx + 44.0, f.cy - 46.0, 21.0 * q, p.theme.accent)
+        p.tx("${s.count}", f.cx + 44.0, f.cy - 46.0, 19.0, p.theme.text)
+        if hit { .Fired } else { .Idle }
+    }
+}

@@ -1,0 +1,85 @@
+namespace pulse.forms
+
+const SEATS: u64 = 36
+const WAVES: u64 = 4
+
+@derive(Copy)
+struct Bump { at: u64 = 0, age: f32 = 9.0 }
+
+/// Seat picker: your row feels you sit down.
+pub struct Seats {
+    pub stage: str = "Stage"
+    /// Twelve to a row, front row first.
+    pub taken: [bool; 36] = [
+        false, false, false, true, true, false, false, false, false, true, false, false
+        false, false, false, false, false, false, false, false, false, false, true, false
+        false, false, false, false, true, false, false, true, true, false, false, false
+    ]
+    pub mine: [bool; 36] = [false; 36]
+    on: u64 = 16
+    set: bool = false
+    waves: [pulse.forms.Bump; 4] = [pulse.forms.Bump {}; 4]
+    next: u64 = 0
+    /// The taken seat somebody tried, shaking its head.
+    no: u64 = 36
+    no_age: f32 = 9.0
+    u: [pulse.Spring; 36] = [pulse.Spring {}; 36]
+}
+
+impl pulse.Piece for Seats {
+    fn frame(mut s: Seats, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.no_age += f.dt
+        for i in 0..WAVES { s.waves[i].age += f.dt }
+        if f.key == .Right { s.on = (s.on + 1) % SEATS }
+        if f.key == .Left { s.on = (s.on + SEATS - 1) % SEATS }
+        if f.key == .Down { s.on = (s.on + 12) % SEATS }
+        if f.key == .Up { s.on = (s.on + SEATS - 12) % SEATS }
+        let hit = SEATS
+        let left = f.cx - 276.0
+        let top = f.cy - 62.0
+        if f.click && f.key != .None { hit = s.on }
+        if f.key == .None && f.tapped(left, top, 552.0, 150.0) { hit = ((f.y - top) / 50.0).to_u64() * 12 + ((f.x - left) / 46.0).to_u64() }
+        let go = if hit < SEATS { hit } else if f.cue { DEMO[f.beat % 6] } else { SEATS }
+        if go < SEATS {
+            if s.taken[go] {
+                s.no = go
+                s.no_age = 0.0
+                hit = SEATS
+            } else {
+                s.mine[go] = !s.mine[go]
+                s.waves[s.next] = pulse.forms.Bump { at: go, age: 0.0 }
+                s.next = (s.next + 1) % WAVES
+            }
+        }
+        p.glow(f.cx, 20.0, 180.0, pulse.hexa(0xff8a5c, 0.18))
+        p.start()
+        p.move_to(f.cx - 210.0, 34.0)
+        p.quad_to(f.cx, 10.0, f.cx + 210.0, 34.0)
+        p.stroke_with(5.0, pulse.hex(0xff8a5c))
+        p.say(s.stage, f.cx, 40.0, 14.0, .Center, pulse.hex(0xf0dfe2))
+        for i in 0..SEATS {
+            let c = (i % 12).to_f32()
+            let r = (i / 12).to_f32()
+            let x = left + 23.0 + c * 46.0
+            let y = top + 25.0 + r * 50.0
+            if !f.still {
+                for k in 0..WAVES {
+                    let w = s.waves[k]
+                    if w.age > 3.5 { continue }
+                    let z = pulse.hypot(c - (w.at % 12).to_f32(), r - (w.at / 12).to_f32()) - w.age * 11.0
+                    y -= pulse.exp(0.0 - z * z - w.age * 1.6) * 12.0
+                }
+                if s.no == i && s.no_age < 0.5 { x += pulse.sin(s.no_age * 50.0) * 5.0 }
+            }
+            let u = s.u[i].go(f, if s.mine[i] { 1.0 } else { 0.0 }, 200.0, 10.0)
+            let col = if s.taken[i] { pulse.hex(0x1f1a24) } else { pulse.mix(pulse.hex(0x463b4f), p.theme.accent, pulse.unit(u)) }
+            p.box(x - 17.0, y - 16.0 - u * 3.0, 34.0, 28.0, 9.0, col)
+            p.box(x - 20.0, y + 4.0 - u, 40.0, 12.0, 6.0, col)
+            if s.taken[i] { p.seg(x - 5.0, y - 6.0, x + 5.0, y + 4.0, 2.4, pulse.hex(0x6b5f72)) }
+            if u > 0.6 { p.dot(x, y - 3.0 - u * 3.0, 5.0, pulse.hex(0xffffff)) }
+            if f.focus && s.on == i { p.box_line(x - 22.0, y - 22.0, 44.0, 42.0, 12.0, 2.0, p.theme.glow) }
+        }
+        if hit < SEATS { pulse.Out.Pick { ix: hit } } else { .Idle }
+    }
+}
+const DEMO: [u64; 6] = [16, 17, 4, 14, 16, 17]

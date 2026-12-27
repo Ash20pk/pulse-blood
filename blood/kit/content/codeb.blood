@@ -1,0 +1,60 @@
+namespace pulse.content
+
+/// A line of code: the word to colour, then the rest.
+pub struct Line { pub key: str, pub rest: str }
+
+/// Living code: it types itself, then lights the line that matters. The app does the copying when it answers `Fired`.
+pub struct Codeb {
+    pub items: [pulse.content.Line; 5] = [
+        pulse.content.Line { key: "fn", rest: " button(label) {" }
+        pulse.content.Line { key: "  let", rest: " spring = motion.spring()" }
+        pulse.content.Line { key: "  on", rest: " press { spring.kick(9) }" }
+        pulse.content.Line { key: "  draw", rest: " shape(label, spring.x)" }
+        pulse.content.Line { key: "}", rest: "" }
+    ]
+    /// The line to light.
+    pub best: u64 = 2
+    pub label: str = "Copy"
+    pub done: str = "Copied"
+    typed: f32 = 0.0
+    age: f32 = 9.0
+}
+
+impl pulse.Piece for Codeb {
+    fn frame(mut s: Codeb, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.typed += f.dt / 0.028
+        s.age += f.dt
+        let w = pulse.min(600.0, f.w - 48.0)
+        let x = f.cx - w * 0.5
+        let top = f.cy - 58.0
+        let over = f.key == .None && f.within(f.w - 124.0, 28.0, 90.0, 40.0)
+        let hit = f.click && (over || f.key != .None)
+        if hit || (f.cue && f.beat % 6 == 3) { s.age = 0.0 }
+        p.box(x, f.cy - 96.0, w, 192.0, 22.0, pulse.hex(0x17121a))
+        let all: u64 = 0
+        for i in 0..5u64 { all += s.items[i].key.len + s.items[i].rest.len }
+        let n = if f.still || s.typed >= all.to_f32() { all } else { s.typed.to_u64() }
+        if n == all {
+            let q: f32 = if f.still { 0.5 } else { pulse.clamp(pulse.wrap(f.t * 0.5, 1.4) - 0.2, 0.01, 0.98) }
+            p.box_paint(x, top + s.best.to_f32() * 33.0 - 16.0, w, 32.0, 0.0, pulse.linear(x, 0.0, x + w, 0.0, pulse.ramp3(pulse.fade(p.theme.accent, 0.17), q, pulse.hexa(0xff7882, 0.38), pulse.fade(p.theme.accent, 0.06))))
+        }
+        let step = p.width("a", 17.0, .Mono)
+        for i in 0..5u64 {
+            let y = top + i.to_f32() * 33.0
+            p.code("${i + 1}", x + 20.0, y, 17.0, .Left, pulse.hex(0x8a7d90))
+            let a = s.items[i].key
+            let b = s.items[i].rest
+            let k = if n > a.len { a.len } else { n }
+            let r = if n - k > b.len { b.len } else { n - k }
+            p.code(a[0..a.floor_char_boundary(k)], x + 48.0, y, 17.0, .Left, pulse.hex(0xff6b79))
+            p.code(b[0..b.floor_char_boundary(r)], x + 48.0 + p.width(a, 17.0, .Mono), y, 17.0, .Left, pulse.hex(0xf0e6ea))
+            let here = k + r
+            if here > 0 && here < a.len + b.len { p.box(x + 49.0 + here.to_f32() * step, y - 11.0, 9.0, 22.0, 0.0, p.theme.bright) }
+            n -= here
+        }
+        let ok = s.age < 1.5
+        p.box(f.w - 124.0, 28.0, 90.0, 40.0, 14.0, if ok { pulse.hex(0x16794a) } else if over { pulse.hex(0x40364a) } else { pulse.hex(0x2f2737) })
+        p.tx(if ok { s.done } else { s.label }, f.w - 79.0, 48.0, 15.0, p.theme.text)
+        if hit { .Fired } else { .Idle }
+    }
+}

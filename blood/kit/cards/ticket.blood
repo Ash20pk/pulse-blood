@@ -1,0 +1,68 @@
+namespace pulse.cards
+
+const TEETH: u64 = 14
+
+/// Tear-off ticket: the stub rips along the teeth and falls away.
+pub struct Ticket {
+    pub title: str = "Night drive"
+    pub place: str = "Hall 4, row C"
+    pub seat: str = "Seat 12"
+    /// Seconds since it was torn.
+    age: f32 = 99.0
+}
+
+/// The torn edge, from the top down.
+priv fn teeth(mut p: pulse.Pen, x: f32, y: f32) {
+    for i in 0..TEETH + 1 { p.line_to(x + (if i % 2 == 1 { 4.0 } else { -4.0 }), y + i.to_f32() / 14.0 * 124.0) }
+}
+
+impl pulse.Piece for Ticket {
+    fn frame(mut s: Ticket, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let hit = f.click && f.hit(280.0, 130.0) && s.age > 2.7
+        if hit || (f.cue && f.beat % 3 == 0) { s.age = 0.0 }
+        let torn = s.age < 2.7 && !f.still
+        let x = f.cx - 140.0
+        let y = f.cy - 62.0
+        let ink = pulse.hex(0x100e12)
+        p.start()
+        p.move_to(x + 18.0, y)
+        teeth(mut p, x + 196.0, y)
+        p.line_to(x + 18.0, y + 124.0)
+        p.quad_to(x, y + 124.0, x, y + 106.0)
+        p.line_to(x, y + 18.0)
+        p.quad_to(x, y, x + 18.0, y)
+        p.close()
+        p.fill_with(pulse.hex(0xf4eef0))
+        p.bold(s.title, x + 20.0, y + 36.0, 21.0, .Left, ink)
+        p.say(s.place, x + 20.0, y + 62.0, 15.0, .Left, pulse.hex(0x5c5160))
+        p.bold(s.seat, x + 20.0, y + 98.0, 17.0, .Left, pulse.hex(0xb81424))
+        p.save()
+        if torn && s.age < 2.1 {
+            let rip = pulse.unit(s.age / 0.35)
+            let fall = pulse.max(0.0, s.age - 0.35)
+            p.shift(x + 196.0 + fall * 60.0, y + fall * fall * 320.0 - fall * 40.0)
+            p.spin(rip * 0.2 + fall * 1.1)
+            p.shift(-196.0 - x, 0.0 - y)
+            p.dim(2.0 - s.age)
+        } else if torn {
+            let back = pulse.ease((s.age - 2.1) / 0.5)
+            p.dim(back)
+            p.shift((1.0 - back) * 40.0, 0.0)
+        }
+        p.start()
+        teeth(mut p, x + 196.0, y)
+        p.line_to(x + 262.0, y + 124.0)
+        p.quad_to(x + 280.0, y + 124.0, x + 280.0, y + 106.0)
+        p.line_to(x + 280.0, y + 18.0)
+        p.quad_to(x + 280.0, y, x + 262.0, y)
+        p.close()
+        p.fill_with(p.theme.accent)
+        for i in 0..13u64 {
+            let n = i.to_f32()
+            p.box(x + 216.0, y + 20.0 + n * 6.6, 44.0, 1.0 + pulse.hash(n) * 4.0, 0.0, pulse.hex(0xffffff))
+        }
+        p.restore()
+        if hit { .Fired } else { .Idle }
+    }
+}

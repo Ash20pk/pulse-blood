@@ -1,0 +1,35 @@
+namespace pulse.toggles
+
+/// Sound toggle: the waves snap flat when it goes quiet.
+pub struct Mute { pub on: bool = true, u: pulse.Spring = pulse.Spring {} }
+
+impl pulse.Piece for Mute {
+    fn frame(mut s: Mute, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(180.0, 130.0)
+        if hit || (f.cue && f.beat % 2 == 1) { s.on = !s.on }
+        let u = s.u.go(f, if s.on { 1.0 } else { 0.0 }, 150.0, 8.0)
+        let q = pulse.max(0.0, u)
+        let x = f.cx - 46.0
+        let c = if s.on { p.theme.accent } else { pulse.hex(0x6b5f72) }
+        p.start()
+        p.loop_path([pulse.pt(x - 24.0, f.cy - 13.0), pulse.pt(x - 8.0, f.cy - 13.0), pulse.pt(x + 14.0, f.cy - 32.0), pulse.pt(x + 14.0, f.cy + 32.0), pulse.pt(x - 8.0, f.cy + 13.0), pulse.pt(x - 24.0, f.cy + 13.0)], true)
+        p.fill_with(c)
+        p.stroke_with(6.0, c)
+        for i in 0..4u64 {
+            let n = i.to_f32()
+            let r = 26.0 + n * 18.0
+            let k = q * (0.75 + 0.25 * pulse.sin(f.t * 8.0 - n))
+            p.start()
+            for j in 0..21u64 {
+                let v = j.to_f32() - 10.0
+                let a = v * 0.075
+                p.line_to(x + 14.0 + (pulse.cos(a) * r + pulse.sin(v * 1.8 + f.t * 14.0) * 2.4) * k + (1.0 - q) * (26.0 + n * 5.0), f.cy + pulse.sin(a) * r * pulse.max(0.14, k))
+            }
+            p.stroke_with(5.0, pulse.fade(p.theme.bright, (1.0 - n * 0.18) * pulse.unit(u * 1.5 - 0.3)))
+        }
+        let off = pulse.fade(pulse.hex(0xb7afbb), 1.0 - u * 1.6)
+        p.seg(x + 38.0, f.cy - 15.0, x + 68.0, f.cy + 15.0, 6.0, off)
+        p.seg(x + 68.0, f.cy - 15.0, x + 38.0, f.cy + 15.0, 6.0, off)
+        if hit { pulse.Out.On { on: s.on } } else { .Idle }
+    }
+}

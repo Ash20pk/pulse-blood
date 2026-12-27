@@ -1,0 +1,49 @@
+namespace pulse.navigation
+
+/// Flow sidebar: the marker pours itself down to your choice. Up to eight.
+pub struct Side {
+    pub items: Vec<str> = ["Overview", "Inbox", "Projects", "People", "Settings"]
+    pub at: u64 = 1
+    head: pulse.Spring = pulse.Spring {}
+    tail: pulse.Spring = pulse.Spring {}
+    lean: [pulse.Spring; 8] = [pulse.Spring {}; 8]
+}
+
+impl pulse.Piece for Side {
+    fn frame(mut s: Side, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = if s.items.len() > 8 { 8 } else { s.items.len() }
+        if n == 0 { return .Idle }
+        let long = n.to_f32() * 40.0
+        let x = f.cx - 115.0
+        let top = f.cy - long * 0.5
+        let was = s.at
+        if f.key == .Down { s.at = (s.at + 1) % n }
+        if f.key == .Up { s.at = (s.at + n - 1) % n }
+        if f.key == .None && f.tapped(x, top, 230.0, long) { s.at = pulse.min((f.y - top) / 40.0, n.to_f32() - 0.01).to_u64() }
+        let picked = s.at != was
+        if f.cue { s.at = (f.beat * 3 + 1) % n }
+        let to = s.at.to_f32() * 40.0 + 20.0
+        let head = s.head.go(f, to, 210.0, 15.0)
+        let tail = s.tail.go(f, to, 70.0, 13.0)
+        let a = top + pulse.min(head, tail)
+        let b = top + pulse.max(head, tail)
+        let w = 230.0 * pulse.max(0.3, 1.0 - (b - a) / 150.0)
+        p.start()
+        p.move_to(x, a - 26.0)
+        p.cubic_to(x, a - 10.0, x + w, a - 21.0, x + w, a - 2.0)
+        p.line_to(x + w, b + 2.0)
+        p.cubic_to(x + w, b + 21.0, x, b + 10.0, x, b + 26.0)
+        p.close()
+        p.fill_with(p.theme.accent)
+        p.box(x - 3.0, top, 4.0, long, 2.0, p.theme.accent)
+        for i in 0..n {
+            let y = top + i.to_f32() * 40.0 + 20.0
+            let on = i == s.at
+            let d = f.y - y
+            let to: f32 = if on { 14.0 } else if f.over { pulse.exp(d * d / -700.0) * 9.0 } else { 0.0 }
+            let lean = s.lean[i].go(f, to, 200.0, 13.0)
+            if on { p.bold(s.items[i], x + 24.0 + lean, y, 16.0, .Left, p.theme.text) } else { p.say(s.items[i], x + 24.0 + lean, y, 16.0, .Left, pulse.hex(0xc3bbc7)) }
+        }
+        if picked { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

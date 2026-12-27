@@ -1,0 +1,36 @@
+namespace pulse.text
+
+/// Spinning seal text: faster up close.
+pub struct Ringt { pub text: str = "MADE WITH BLOOD  *  FEEL IT  *  ", a: f32 = 0.0, v: pulse.Spring = pulse.Spring {} }
+
+impl pulse.Piece for Ringt {
+    fn frame(mut s: Ringt, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let d = pulse.hypot(f.x - f.cx, f.y - f.cy) / 90.0
+        let near: f32 = if f.over { pulse.exp(0.0 - d * d) } else { 0.0 }
+        let v = s.v.go(f, 0.35 + near * 3.4, 30.0, 7.0)
+        if !f.still { s.a = pulse.wrap(s.a + f.dt * v, pulse.TAU * 5.0) }
+        let r = 74.0 + near * 9.0
+        let n: f32 = 0.0
+        for _ in s.text.chars() { n += 1.0 }
+        let i: f32 = 0.0
+        for c in s.text.chars() {
+            let a = s.a + i / n * pulse.TAU
+            i += 1.0
+            if c == 32 { continue }
+            p.save()
+            p.shift(f.cx + pulse.cos(a) * r, f.cy + pulse.sin(a) * r)
+            p.spin(a + pulse.PI * 0.5)
+            p.letter(c, 0.0, 6.7, 19.0, .Semibold, p.theme.text)
+            p.restore()
+        }
+        p.start()
+        for k in 0..24u64 {
+            let a = k.to_f32() / 24.0 * pulse.TAU - s.a * 0.6
+            let q = if k % 2 == 1 { 19.0 } else { 43.0 + near * 8.0 }
+            p.line_to(f.cx + pulse.cos(a) * q, f.cy + pulse.sin(a) * q)
+        }
+        p.close()
+        p.fill_with(p.theme.accent)
+        if f.click && f.hit(170.0, 170.0) { .Fired } else { .Idle }
+    }
+}

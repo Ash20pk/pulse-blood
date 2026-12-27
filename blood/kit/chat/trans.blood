@@ -1,0 +1,62 @@
+namespace pulse.chat
+
+pub struct Phrase { pub tongue: str, pub words: str }
+
+/// Live translation: the letters roll from one language to the next.
+pub struct Trans {
+    pub items: [pulse.chat.Phrase; 4] = [
+        pulse.chat.Phrase { tongue: "English", words: "See you soon" }
+        pulse.chat.Phrase { tongue: "Spanish", words: "Hasta pronto" }
+        pulse.chat.Phrase { tongue: "French", words: "A tout de suite" }
+        pulse.chat.Phrase { tongue: "German", words: "Bis gleich" }
+    ]
+    pub at: u64 = 0
+    was: u64 = 0
+    age: f32 = 9.0
+    u: pulse.Spring = pulse.Spring {}
+}
+
+/// One line of letters rolling in, or out.
+priv fn roll(mut p: pulse.Pen, f: pulse.Frame, text: str, age: f32, entering: bool) {
+    let long: f32 = 0.0
+    for c in text.chars() { long += p.advance(c, 30.0, .Semibold) }
+    let x = f.cx - long * 0.5
+    let i: f32 = 0.0
+    for c in text.chars() {
+        let w = p.advance(c, 30.0, .Semibold)
+        let u = pulse.ease((age - i * 0.025) / 0.4)
+        let k = if entering { u } else { 1.0 - u }
+        if k > 0.08 {
+            p.save()
+            p.shift(x + w * 0.5, f.cy + (1.0 - k) * (if entering { -26.0 } else { 26.0 }))
+            p.zoom(1.0, k)
+            p.letter(c, 0.0, 10.6, 30.0, .Semibold, pulse.fade(if entering { p.theme.text } else { pulse.hex(0xff97a0) }, k))
+            p.restore()
+        }
+        x += w
+        i += 1.0
+    }
+}
+
+impl pulse.Piece for Trans {
+    fn frame(mut s: Trans, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let next = (f.click && f.hit(280.0, 170.0)) || f.key == .Right
+        if next || f.key == .Left || (f.cue && f.beat % 2 == 0) {
+            s.was = s.at
+            s.at = (s.at + (if f.key == .Left { 3u64 } else { 1u64 })) % 4
+            s.age = 0.0
+        }
+        let t: f32 = if f.still { 9.0 } else { s.age }
+        p.box(f.cx - 138.0, f.cy - 46.0, 276.0, 92.0, 28.0, p.theme.raised)
+        if t < 1.2 && s.was != s.at { roll(mut p, f, s.items[s.was].words, t, false) }
+        roll(mut p, f, s.items[s.at].words, t, true)
+        let u = s.u.go(f, s.at.to_f32(), 140.0, 12.0)
+        for i in 0..4u64 {
+            let d = (i.to_f32() - u) * 1.6
+            p.dot(f.cx - 27.0 + i.to_f32() * 18.0, f.cy + 68.0, 4.0 + 3.0 * pulse.exp(0.0 - d * d), if i == s.at { p.theme.bright } else { pulse.hex(0x5a4f62) })
+        }
+        p.say(s.items[s.at].tongue, f.cx, f.cy - 68.0, 15.0, .Center, pulse.hex(0xd5ccd8))
+        if next || f.key == .Left { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}

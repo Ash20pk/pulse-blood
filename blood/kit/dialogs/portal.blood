@@ -1,0 +1,78 @@
+namespace pulse.dialogs
+
+const RIPS: [u32; 3] = [0xff8a5c, 0xff3d4f, 0xffffff]
+
+/// Portal dialog: it tears open from the button. Enter agrees, Escape does not.
+pub struct Portal {
+    pub ask: str = "Publish this project?"
+    pub yes: str = "Publish"
+    pub no: str = "Not yet"
+    pub label: str = "Open dialog"
+    pub open: bool = false
+    r: pulse.Spring = pulse.Spring {}
+    seen: pulse.Spring = pulse.Spring {}
+}
+
+/// A button with its middle at `x`, `y`. Answers its width.
+priv fn pill(mut p: pulse.Pen, text: str, x: f32, y: f32, fill: ui.Color, ink: ui.Color) {
+    let w = p.width(text, 15.0, .Semibold) + 40.0
+    p.box(x - w * 0.5, y - 23.0, w, 46.0, 16.0, fill)
+    p.tx(text, x, y, 15.0, ink)
+}
+
+impl pulse.Piece for Portal {
+    fn frame(mut s: Portal, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let mouse = f.key == .None
+        let yw = p.width(s.yes, 15.0, .Semibold) + 40.0
+        let nw = p.width(s.no, 15.0, .Semibold) + 40.0
+        let left = f.cx - (yw + nw + 10.0) * 0.5
+        let by = f.cy + 28.0
+        let out = pulse.Out.Idle
+        if !s.open && f.click && (!mouse || f.hit(140.0, 56.0)) {
+            s.open = true
+            out = pulse.Out.On { on: true }
+        } else if s.open && ((f.click && !mouse) || (mouse && f.tapped(left, by - 23.0, yw, 46.0))) {
+            s.open = false
+            out = pulse.Out.Pick { ix: 0 }
+        } else if s.open && (f.key == .Escape || (mouse && f.tapped(left + yw + 10.0, by - 23.0, nw, 46.0))) {
+            s.open = false
+            out = pulse.Out.Pick { ix: 1 }
+        }
+        if f.cue && f.beat % 3 == 0 { s.open = !s.open }
+        let far = pulse.hypot(f.w, f.h) * 0.56
+        let r = pulse.max(0.0, s.r.go(f, if s.open { far } else { 0.0 }, if s.open { 26.0 } else { 70.0 }, if s.open { 8.0 } else { 15.0 }))
+        let seen = s.seen.go(f, if s.open { 1.0 } else { 0.0 }, 60.0, 15.0)
+        pill(mut p, s.label, f.cx, f.cy, if mouse && !s.open && f.hit(140.0, 56.0) { pulse.hex(0xeadfe2) } else { pulse.hex(0xffffff) }, pulse.hex(0x100e12))
+        if r > 1.0 {
+            p.save()
+            p.clip_box(0.0, 0.0, f.w, f.h, 28.0)
+            p.dot_paint(f.cx, f.cy, r, pulse.radial(f.cx, f.h * 0.4, f.w * 0.5, pulse.ramp3(p.theme.accent, 0.9, pulse.hex(0x5b0f2e), pulse.hex(0x5b0f2e))))
+            if seen > 0.02 && r > 90.0 {
+                p.dim(seen)
+                let y = (1.0 - seen) * 14.0
+                p.tx(s.ask, f.cx, f.cy - 30.0 + y, 30.0, p.theme.text)
+                pill(mut p, s.yes, left + yw * 0.5, by + y, pulse.hex(0xffffff), pulse.hex(0x100e12))
+                pill(mut p, s.no, left + yw + 10.0 + nw * 0.5, by + y, pulse.hexa(0x100e12, 0.55), p.theme.text)
+            }
+            p.restore()
+        }
+        let e = pulse.min(1.0, r / 60.0) * pulse.max(0.0, 1.0 - r / (f.w * 0.53))
+        if e >= 0.02 {
+            p.save()
+            p.clip_box(0.0, 0.0, f.w, f.h, 28.0)
+            for j in 0..3u64 {
+                let q = j.to_f32()
+                p.start()
+                for i in 0..90u64 {
+                    let a = i.to_f32() / 90.0 * pulse.TAU
+                    let d = r + pulse.sin(a * 11.0 + f.t * 13.0 + q) * 5.0 + pulse.sin(a * 7.0 - f.t * 9.0 + q * 2.0) * 5.0
+                    p.line_to(f.cx + pulse.cos(a) * d, f.cy + pulse.sin(a) * d)
+                }
+                p.close()
+                p.stroke_with(7.0 - q * 2.4, pulse.hexa(RIPS[j], pulse.min(1.0, e * 1.6)))
+            }
+            p.restore()
+        }
+        out
+    }
+}

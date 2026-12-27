@@ -1,0 +1,43 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Menus {
+    orbit_: pulse.menus.Orbit = pulse.menus.Orbit {}
+    drops_: pulse.menus.Drops = pulse.menus.Drops {}
+    radial_: pulse.menus.Radial = pulse.menus.Radial {}
+    unfurl_: pulse.menus.Unfurl = pulse.menus.Unfurl {}
+    cmd_: pulse.menus.Cmd = pulse.menus.Cmd {}
+    sphere_: pulse.menus.Sphere = pulse.menus.Sphere {}
+    filt_: pulse.menus.Filt = pulse.menus.Filt {}
+    rubber_: pulse.menus.Rubber = pulse.menus.Rubber {}
+    az_: pulse.menus.Az = pulse.menus.Az {}
+}
+
+pub fn Menus.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        wide("Orbit menu", "Click a planet to bring it forward")
+        cell("Liquid menu", "It splits like a droplet")
+        cell("Radial menu", "Slices reach for your pointer")
+        cell("Unfurling select", "Opens like a folded map")
+        cell("Spotlight commands", "The light follows you")
+        wide("Tag sphere", "Spin a whole menu")
+        wide("Melting filters", "Chosen filters pool together")
+        cell("Rubber list", "Items bulge under your pointer")
+        cell("Letter wave", "Slide down the alphabet")
+    ]
+}
+
+pub fn Menus.paint(mut s: pulse.gallery.Menus, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.orbit_.frame(mut p, f)
+        1 => s.drops_.frame(mut p, f)
+        2 => s.radial_.frame(mut p, f)
+        3 => s.unfurl_.frame(mut p, f)
+        4 => s.cmd_.frame(mut p, f)
+        5 => s.sphere_.frame(mut p, f)
+        6 => s.filt_.frame(mut p, f)
+        7 => s.rubber_.frame(mut p, f)
+        8 => s.az_.frame(mut p, f)
+        _ => .Idle
+    }
+}

@@ -1,0 +1,99 @@
+namespace pulse.cards
+
+const HUES: [u32; 5] = [0xcf1b2b, 0x5b0f2e, 0xa3441a, 0x4b2a86, 0x16794a]
+/// Seconds a thrown card stays in the air.
+const FLIGHT: f32 = 0.38
+
+/// One card's place in the pile.
+@derive(Copy)
+struct Loose { x: pulse.Spring = pulse.Spring {}, y: pulse.Spring = pulse.Spring {}, z: pulse.Spring = pulse.Spring {} }
+
+/// Throw stack: fling the top card away and the next steps up. Up to five cards.
+pub struct Throw {
+    pub items: Vec<str> = ["Throw me", "Then me", "Now me", "Again"]
+    /// Which card is on top.
+    pub top: u64 = 0
+    dx: f32 = 0.0
+    dy: f32 = 0.0
+    last: pulse.Pt = pulse.pt(0.0, 0.0)
+    speed: f32 = 0.0
+    held: bool = false
+    /// Seconds in the air, or below 0 when nothing is flying.
+    air: f32 = -1.0
+    way: f32 = 1.0
+    cards: [pulse.cards.Loose; 5] = [pulse.cards.Loose {}; 5]
+}
+
+impl pulse.Piece for Throw {
+    fn frame(mut s: Throw, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = if s.items.len() > 5 { 5 } else { s.items.len() }
+        if n == 0 { return .Idle }
+        let mouse = f.key == .None
+        let bx = f.w - 62.0
+        let next = (mouse && f.tapped(bx, 18.0, 44.0, 44.0)) || (f.click && !mouse) || f.key == .Right || f.key == .Left
+        let flying = s.air >= 0.0
+        if mouse && f.press && !flying && f.hit(170.0, 190.0) {
+            s.held = true
+            s.last = pulse.pt(f.x, f.y)
+        }
+        if s.held {
+            s.speed = f.x - s.last.x
+            s.dx += s.speed
+            s.dy += f.y - s.last.y
+            s.last = pulse.pt(f.x, f.y)
+        }
+        let go = (next || (f.cue && f.beat % 2 == 0)) && !flying
+        let mine = next && !flying
+        if s.held && !f.down {
+            s.held = false
+            if pulse.abs(s.dx + s.speed * 8.0) > 90.0 {
+                go = true
+                mine = true
+            } else {
+                s.dx = 0.0
+                s.dy = 0.0
+            }
+        }
+        if go {
+            s.air = 0.0
+            s.way = if s.dx < 0.0 || f.key == .Left { -1.0 } else { 1.0 }
+        }
+        if s.air >= 0.0 {
+            s.air += f.dt
+            if s.air > FLIGHT || f.still {
+                s.cards[s.top % n] = pulse.cards.Loose { z: pulse.Spring.at(n.to_f32()) }
+                s.top = (s.top + 1) % n
+                s.air = -1.0
+                s.dx = 0.0
+                s.dy = 0.0
+            }
+        }
+        let away = s.air >= 0.0
+        for k in 0..n {
+            let d = n - 1 - k
+            let i = (s.top + d) % n
+            let first = d == 0
+            let (to_x, to_y): (f32, f32) = if !first { (0.0, 0.0) } else if away { (s.way * (f.w * 0.5 + 180.0), s.dy + 40.0) } else { (s.dx, s.dy) }
+            let (stiff, damp): (f32, f32) = if s.held && first { (900.0, 50.0) } else { (120.0, 13.0) }
+            let x = s.cards[i].x.go(f, to_x, stiff, damp)
+            let y = s.cards[i].y.go(f, to_y, 120.0, 13.0)
+            let z = s.cards[i].z.go(f, d.to_f32() - (if away && !first { 1.0 } else { 0.0 }), 130.0, 14.0)
+            let seen = pulse.unit(n.to_f32() - 0.4 - z)
+            if seen <= 0.0 { continue }
+            p.save()
+            p.dim(seen)
+            p.shift(x, y - z * 11.0)
+            p.about(f.cx, f.cy + 4.0, x * 0.00192 + (if d % 2 == 1 { 1.0 } else { -1.0 }) * z * 0.0454, 1.0 - z * 0.055)
+            let l = f.cx - 80.0
+            let t = f.cy - 81.0
+            p.shadow(l + 10.0, t + 24.0, 140.0, 152.0, 22.0, 18.0, pulse.hexa(0x000000, 0.7))
+            p.box(l, t, 160.0, 170.0, 22.0, pulse.hex(HUES[i]))
+            p.box_line(l + 0.5, t + 0.5, 159.0, 169.0, 22.0, 1.0, pulse.hexa(0xffffff, 0.12))
+            p.bold(s.items[i], l + 16.0, t + 27.0, 20.0, .Left, p.theme.text)
+            p.restore()
+        }
+        p.box(bx, 18.0, 44.0, 44.0, 15.0, if mouse && f.within(bx, 18.0, 44.0, 44.0) { pulse.hex(0x3a3240) } else { pulse.hex(0x2a2430) })
+        p.icon("M6 4l4 4-4 4", bx + 22.0, 40.0, 18.0, 16.0, 1.5, p.theme.text)
+        if mine { pulse.Out.Pick { ix: if f.still { s.top } else { (s.top + 1) % n } } } else { .Idle }
+    }
+}

@@ -1,0 +1,18 @@
+/// Helpers more than one picker uses.
+namespace pulse.pickers
+
+/// The turn, 0..1 clockwise from the top, of something dragged round the middle.
+fn around(f: pulse.Frame, mut held: bool, v: f32, r: f32, step: f32) -> f32 {
+    if f.key == .None && f.press && pulse.hypot(f.x - f.cx, f.y - f.cy) < r { held = true }
+    let next = v
+    if held { next = pulse.wrap(pulse.atan2(f.y - f.cy, f.x - f.cx) / pulse.TAU + 1.25, 1.0) }
+    if f.release || !f.down { held = false }
+    if f.key == .Right || f.key == .Up { next = pulse.wrap(v + step, 1.0) }
+    if f.key == .Left || f.key == .Down { next = pulse.wrap(v - step + 1.0, 1.0) }
+    next
+}
+/// Keeps an angle's spring turning the short way when its target crosses the top. All in turns.
+fn short_way(mut s: pulse.Spring, to: f32) {
+    let d = to - s.x
+    s.x += pulse.floor(d + 0.5)
+}

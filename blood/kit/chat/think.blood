@@ -1,0 +1,56 @@
+namespace pulse.chat
+
+/// Thinking stream: words condense out of thought. Set `words` as they arrive and they form in turn.
+pub struct Think {
+    pub words: Vec<str> = ["You", "want", "a", "button", "that", "remembers", "being", "pressed.", "Give", "it", "a", "spring,", "a", "little", "weight,", "and", "one", "honest", "colour."]
+    age: f32 = 0.0
+    x: pulse.Spring = pulse.Spring {}
+    y: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Think {
+    fn frame(mut s: Think, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let hit = f.click
+        if hit || (f.cue && f.beat % 5 == 0) { s.age = 0.0 }
+        let t: f32 = if f.still { 99.0 } else { s.age }
+        let size = pulse.min(25.0, f.w * 0.04)
+        let half = pulse.min(300.0, f.w * 0.5 - 24.0)
+        let space = p.width("a a", size, .Regular) - p.width("aa", size, .Regular)
+        let x = f.cx - half
+        let y = f.cy - 58.0
+        let tx = x
+        let ty = y
+        let n = s.words.len()
+        for i in 0..n {
+            let v = i.to_f32()
+            let w = p.width(s.words[i], size, .Regular)
+            if x + w > f.cx + half {
+                x = f.cx - half
+                y += size * 1.55
+            }
+            let u = pulse.unit((t - 0.9 - v * 0.12) / 0.55)
+            if u > 0.0 {
+                let seen = pulse.unit(u * 1.8 - 0.8)
+                if seen > 0.0 { p.say(s.words[i], x, y, size, .Left, pulse.fade(pulse.mix(pulse.hex(0xff6b79), p.theme.text, u), seen)) }
+                if u < 1.0 {
+                    let left = 1.0 - pulse.ease(u)
+                    for j in 0..16u64 {
+                        let q = j.to_f32()
+                        p.dot(x + pulse.hash(v * 16.0 + q) * w + left * (pulse.hash(q + v) - 0.5) * 130.0, y + (pulse.hash(v * 16.0 + q + 500.0) - 0.5) * size + left * (pulse.hash(q + v + 60.0) - 0.5) * 120.0, 1.8, pulse.fade(if j % 3 == 0 { p.theme.text } else { p.theme.bright }, 1.0 - u * 0.9))
+                    }
+                }
+                tx = x + w + space
+                ty = y
+            }
+            x += w + space
+        }
+        let ox = s.x.go(f, tx + 9.0, 190.0, 17.0)
+        let oy = s.y.go(f, ty, 190.0, 17.0)
+        if t < 1.5 + n.to_f32() * 0.12 {
+            p.glow(ox, oy, 30.0, pulse.hexa(0xff5a64, 0.7))
+            p.dot(ox, oy, 6.0 + pulse.sin(f.t * 12.0) * 1.6, pulse.hex(0xffffff))
+        }
+        if hit { .Fired } else { .Idle }
+    }
+}

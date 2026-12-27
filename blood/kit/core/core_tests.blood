@@ -1,0 +1,276 @@
+/// The promises the drawing core makes to every piece.
+namespace pulse
+
+priv fn near(a: f32, b: f32, by: f32) -> bool { pulse.abs(a - b) <= by }
+
+/// The area the pen's triangles cover, counting overlaps twice.
+priv fn covered(p: pulse.Pen) -> f32 {
+    let sum: f32 = 0.0
+    for i in 0..p.out.len() {
+        let t = p.out[i]
+        let a = t.a.to_array()
+        let b = t.b.to_array()
+        let c = t.c.to_array()
+        sum += pulse.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) * 0.5
+    }
+    sum
+}
+
+test "a box covers its own area once, square or rounded" {
+    let p = pulse.Pen.new()
+    p.box(10.0, 10.0, 100.0, 50.0, 0.0, pulse.hex(0xffffff))
+    assert near(covered(p), 5000.0, 0.5)
+    p.begin()
+    p.box(10.0, 10.0, 100.0, 50.0, 20.0, pulse.hex(0xffffff))
+    assert near(covered(p), 5000.0 - (4.0 - pulse.PI) * 400.0, 12.0)
+}
+
+test "a gradient splits a shape without changing its area" {
+    let p = pulse.Pen.new()
+    p.box_paint(0.0, 0.0, 200.0, 100.0, 0.0, pulse.across(0.0, 200.0, pulse.hex(0xff0000), pulse.hex(0x0000ff)))
+    assert p.out.len() > 4
+    assert near(covered(p), 20000.0, 2.0)
+}
+
+test "a clip keeps only what is inside, and clips nest" {
+    let p = pulse.Pen.new()
+    p.save()
+    p.clip_box(0.0, 0.0, 50.0, 50.0, 0.0)
+    p.box(25.0, 25.0, 100.0, 100.0, 0.0, pulse.hex(0xffffff))
+    assert near(covered(p), 625.0, 0.5)
+    p.clip_box(40.0, 0.0, 50.0, 50.0, 0.0)
+    p.out.clear()
+    p.box(0.0, 0.0, 200.0, 200.0, 0.0, pulse.hex(0xffffff))
+    assert near(covered(p), 500.0, 0.5)
+    p.restore()
+    p.out.clear()
+    p.box(0.0, 0.0, 200.0, 200.0, 0.0, pulse.hex(0xffffff))
+    assert near(covered(p), 40000.0, 1.0)
+}
+
+test "a clip works the same whichever way its path turns" {
+    let p = pulse.Pen.new()
+    p.start()
+    p.loop_path([pulse.pt(0.0, 0.0), pulse.pt(0.0, 50.0), pulse.pt(50.0, 50.0), pulse.pt(50.0, 0.0)], true)
+    p.clip()
+    p.box(-20.0, -20.0, 200.0, 200.0, 0.0, pulse.hex(0xffffff))
+    assert near(covered(p), 2500.0, 0.5)
+}
+
+test "a hole in a path stays empty" {
+    let p = pulse.Pen.new()
+    p.box_path(0.0, 0.0, 100.0, 100.0, 0.0)
+    p.box_path(25.0, 25.0, 50.0, 50.0, 0.0)
+    p.fill_with(pulse.hex(0xffffff))
+    assert near(covered(p), 7500.0, 1.0)
+}
+
+test "a dent in a path is not filled in" {
+    let p = pulse.Pen.new()
+    p.poly([pulse.pt(0.0, 0.0), pulse.pt(100.0, 0.0), pulse.pt(100.0, 100.0), pulse.pt(50.0, 50.0), pulse.pt(0.0, 100.0)], pulse.hex(0xffffff))
+    assert near(covered(p), 7500.0, 1.0)
+}
+
+test "dashes draw only their share of the line" {
+    let p = pulse.Pen.new()
+    p.butt = true
+    p.dash(10.0, 10.0, 0.0)
+    p.seg(0.0, 0.0, 100.0, 0.0, 2.0, pulse.hex(0xffffff))
+    assert near(covered(p), 100.0, 1.0)
+}
+
+test "nothing drawn at full transparency costs a triangle" {
+    let p = pulse.Pen.new()
+    p.box(0.0, 0.0, 50.0, 50.0, 10.0, pulse.hexa(0xffffff, 0.0))
+    p.dim(0.0)
+    p.dot(10.0, 10.0, 9.0, pulse.hex(0xffffff))
+    assert p.out.len() == 0
+}
+
+test "every baked letter has a width, and the visible ones have ink" {
+    let p = pulse.Pen.new()
+    let size: f32 = 100.0
+    for face in [pulse.font.Face.Semibold, pulse.font.Face.Regular, pulse.font.Face.Mono] {
+        for c in 33..127u32 {
+            p.begin()
+            let w = p.glyph(c, 0.0, 100.0, size, face, .Solid(pulse.hex(0xffffff)))
+            assert w > 10.0 && w < 130.0
+            let ink = covered(p)
+            assert ink > 60.0 && ink < 9000.0
+        }
+    }
+}
+
+test "text is centred where it is asked to be" {
+    let p = pulse.Pen.new()
+    p.tx("HHHH", 200.0, 100.0, 40.0, pulse.hex(0xffffff))
+    let lo: f32 = 10000.0
+    let hi: f32 = 0.0
+    let top: f32 = 10000.0
+    let low: f32 = 0.0
+    for i in 0..p.out.len() {
+        let a = p.out[i].a.to_array()
+        lo = pulse.min(lo, a[0])
+        hi = pulse.max(hi, a[0])
+        top = pulse.min(top, a[1])
+        low = pulse.max(low, a[1])
+    }
+    assert near((lo + hi) * 0.5, 200.0, 1.5)
+    assert near((top + low) * 0.5, 100.0, 1.0)
+}
+
+test "drops melt together only when they are close" {
+    let p = pulse.Pen.new()
+    p.goo([pulse.ball(0.0, 0.0, 20.0), pulse.ball(200.0, 0.0, 20.0)], 20.0, .Solid(pulse.hex(0xffffff)))
+    let apart = covered(p)
+    assert near(apart, 2.0 * pulse.PI * 400.0, 90.0)
+    p.begin()
+    p.goo([pulse.ball(0.0, 0.0, 20.0), pulse.ball(44.0, 0.0, 20.0)], 20.0, .Solid(pulse.hex(0xffffff)))
+    assert covered(p) > apart + 20.0
+}
+
+test "a spring lands where it is sent, and at once when motion is reduced" {
+    let s = pulse.Spring {}
+    let f = pulse.Frame {}
+    assert s.go(f, 5.0, 180.0, 14.0) == 5.0
+    let first = s.go(f, 10.0, 180.0, 14.0)
+    assert first > 5.0 && first < 7.0
+    for _ in 0..240u64 { let _ = s.go(f, 10.0, 180.0, 14.0) }
+    assert near(s.x, 10.0, 0.01)
+    let calm = pulse.Frame { still: true }
+    assert s.go(calm, 0.0, 180.0, 14.0) == 0.0
+}
+
+test "sparks burn out, and never start when motion is reduced" {
+    let b = pulse.Burst {}
+    let p = pulse.Pen.new()
+    let f = pulse.Frame {}
+    b.boom(pulse.Frame { still: true }, 0.0, 0.0, 50, 200.0, 0.0)
+    assert !b.busy()
+    b.boom(f, 0.0, 0.0, 50, 200.0, 0.0)
+    assert b.busy()
+    for _ in 0..60u64 { b.paint(mut p, f, 420.0, pulse.hex(0xff0000)) }
+    assert !b.busy()
+}
+
+test "a click is one frame long and needs a release inside" {
+    let s = pulse.Slot.new(100.0, 100.0, 0.0)
+    let t = pulse.Tick {}
+    s.feel(pulse.Touch.Down { x: 50.0, y: 50.0 })
+    let a = s.take(t)
+    assert a.press && a.down && !a.click
+    s.feel(pulse.Touch.Up { x: 55.0, y: 50.0 })
+    let b = s.take(t)
+    assert b.click && b.release && !b.down && b.mine
+    assert !s.take(t).click
+    s.feel(pulse.Touch.Down { x: 50.0, y: 50.0 })
+    let _ = s.take(t)
+    s.feel(pulse.Touch.Up { x: 150.0, y: 50.0 })
+    let c = s.take(t)
+    assert c.release && !c.click
+}
+
+test "Space and Enter click the middle" {
+    let s = pulse.Slot.new(100.0, 60.0, 0.0)
+    s.feel(pulse.Touch.Type { stroke: pulse.Stroke.Press { key: ui.KeyIn.Enter, mods: ui.Mods {} } })
+    let f = s.take(pulse.Tick {})
+    assert f.click && f.key == .Enter && f.hit(20.0, 20.0)
+    assert !s.take(pulse.Tick {}).click
+}
+
+test "a piece shows itself off only until someone uses it" {
+    let s = pulse.Slot.new(100.0, 60.0, 0.0)
+    let cues: u64 = 0
+    for _ in 0..400u64 { if s.take(pulse.Tick {}).cue { cues += 1 } }
+    assert cues == 4
+    s.feel(pulse.Touch.Down { x: 5.0, y: 5.0 })
+    for _ in 0..400u64 { assert !s.take(pulse.Tick {}).cue }
+}
+
+test "typing, paste and limits" {
+    let e = pulse.Edit { max: 6, digits: true }
+    let p = pulse.Pen.new()
+    let f = pulse.Frame { strokes: [pulse.Stroke.Text { text: "12" }, pulse.Stroke.Text { text: "x" }, pulse.Stroke.Text { text: "3" }] }
+    assert e.feed(mut p, f)
+    assert e.text() == "123"
+    let v = pulse.Frame { strokes: [pulse.Stroke.Press { key: ui.KeyIn.Char { ch: 'v' }, mods: ui.Mods { cmd: true } }] }
+    assert !e.feed(mut p, v)
+    assert p.board.ask
+    p.board.paste = "456"
+    assert e.feed(mut p, pulse.Frame {})
+    assert e.text() == "123456"
+    assert !e.feed(mut p, pulse.Frame { strokes: [pulse.Stroke.Text { text: "7" }] })
+    let back = pulse.Frame { strokes: [pulse.Stroke.Press { key: ui.KeyIn.Backspace, mods: ui.Mods {} }] }
+    assert e.feed(mut p, back)
+    assert e.text() == "12345"
+}
+
+test "a password never reaches the clipboard" {
+    let e = pulse.Edit { secret: true }
+    let p = pulse.Pen.new()
+    e.set("hunter2")
+    let all = pulse.Stroke.Press { key: ui.KeyIn.Char { ch: 'a' }, mods: ui.Mods { cmd: true } }
+    let copy = pulse.Stroke.Press { key: ui.KeyIn.Char { ch: 'c' }, mods: ui.Mods { cmd: true } }
+    let cut = pulse.Stroke.Press { key: ui.KeyIn.Char { ch: 'x' }, mods: ui.Mods { cmd: true } }
+    let _ = e.feed(mut p, pulse.Frame { strokes: [all, copy, cut] })
+    assert p.board.copy.len == 0
+    assert e.text() == "hunter2"
+}
+
+test "the border runs clockwise all the way round" {
+    let a = pulse.rim(0.0, 0.0, 0.0, 200.0, 100.0, 20.0)
+    assert near(a.x, 20.0, 0.01) && near(a.y, 0.0, 0.01)
+    let last = a
+    let long: f32 = 0.0
+    for i in 1..401u64 {
+        let q = pulse.rim(i.to_f32() / 400.0, 0.0, 0.0, 200.0, 100.0, 20.0)
+        let step = pulse.hypot(q.x - last.x, q.y - last.y)
+        assert step < 2.0
+        long += step
+        last = q
+    }
+    assert near(long, 2.0 * (160.0 + 60.0) + 2.0 * pulse.PI * 20.0, 1.0)
+}
+
+/// Every letter's triangles must cover exactly its outline: no filled holes, no gaps, no overlaps.
+test "letters keep their holes" {
+    let bad: u64 = 0
+    for steps in [3u64, 7u64] {
+        let b = pulse.font.Book.open(steps)
+        for i in 0..b.glyphs.len() {
+            let g = b.glyphs[i]
+            let want: f32 = 0.0
+            for e in g.ends_from..g.ends_to {
+                let from = if e == 0 { 0 } else { b.ends[e - 1] }
+                want += pulse.area_of(b.pts, from, b.ends[e])
+            }
+            let got: f32 = 0.0
+            for k in g.ears_from..g.ears_to {
+                let t = b.ears[k]
+                got += pulse.abs(pulse.cross(b.pts[t.a], b.pts[t.b], b.pts[t.c]))
+            }
+            let off = pulse.abs(got * 0.5 - pulse.abs(want))
+            if off > 0.0005 {
+                bad += 1
+            }
+        }
+    }
+    assert bad == 0
+}
+
+/// A full circle's path starts and ends at the same spot. It must still hold everything in, wherever it is.
+test "a round clip inside another clip does not leak" {
+    for i in 0..60u64 {
+        let q = i.to_f32()
+        let x = 150.0 + q * 3.37
+        let r = 40.0 + q * 0.21
+        let p = pulse.Pen.new()
+        p.clip_box(0.0, 0.0, 600.0, 130.0, 65.0)
+        p.start()
+        p.arc_to(x, 65.0, r, 0.0, pulse.TAU)
+        p.close()
+        p.clip()
+        p.box(-50.0, -50.0, 900.0, 900.0, 0.0, pulse.hex(0xffffff))
+        assert near(covered(p), pulse.PI * r * r, r * r * 0.03)
+    }
+}

@@ -1,0 +1,49 @@
+namespace pulse.buttons
+
+/// Ink drop: a splash that recolours everything behind it.
+pub struct Ink {
+    pub label: str = "Change the mood"
+    pub moods: Vec<ui.Color> = [ui.Color.from_rgb(0x100e12, 1.0), ui.Color.from_rgb(0x5b0f2e, 1.0), ui.Color.from_rgb(0x26135a, 1.0), ui.Color.from_rgb(0x0c3431, 1.0)]
+    at: u64 = 0
+    wet: bool = false
+    from: pulse.Pt = pulse.Pt { x: 0.0, y: 0.0 }
+    r: f32 = 0.0
+}
+
+impl pulse.Piece for Ink {
+    fn frame(mut s: Ink, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = s.moods.len()
+        let hit = f.click && f.hit(180.0, 58.0)
+        if hit || (f.cue && f.beat % 3 == 2) {
+            if s.wet { s.at = (s.at + 1) % n }
+            s.wet = true
+            s.r = 0.0
+            s.from = if hit { pulse.pt(f.x, f.y) } else { pulse.pt(f.cx, f.cy) }
+        }
+        if s.wet {
+            s.r += f.dt * (160.0 + s.r * 2.6)
+            if f.still || s.r > f.w * 1.2 {
+                s.at = (s.at + 1) % n
+                s.wet = false
+            }
+        }
+        p.box(0.0, 0.0, f.w, f.h, 0.0, s.moods[s.at])
+        if s.wet {
+            let next = s.moods[(s.at + 1) % n]
+            for j in 0..3u64 {
+                let (grow, a): (f32, f32) = if j == 0 { (1.16, 0.25) } else if j == 1 { (1.07, 0.5) } else { (1.0, 1.0) }
+                p.start()
+                for i in 0..80u64 {
+                    let q = i.to_f32() / 80.0 * pulse.TAU
+                    let z = s.r * grow * (1.0 + 0.1 * pulse.sin(q * 5.0 + 1.0) + 0.07 * pulse.sin(q * 9.0 + f.t * 2.0) + 0.05 * pulse.sin(q * 14.0))
+                    p.line_to(s.from.x + pulse.cos(q) * z, s.from.y + pulse.sin(q) * z)
+                }
+                p.close()
+                p.fill_with(pulse.fade(next, a))
+            }
+        }
+        p.box(f.cx - 90.0, f.cy - 29.0, 180.0, 58.0, 22.0, pulse.hex(0xffffff))
+        p.tx(s.label, f.cx, f.cy, 16.0, pulse.hex(0x100e12))
+        if hit { pulse.Out.Pick { ix: (s.at + 1) % n } } else { .Idle }
+    }
+}

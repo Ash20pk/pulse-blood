@@ -1,0 +1,54 @@
+namespace pulse.alerts
+
+const TRACE: u64 = 150
+
+/// Seismic alert: the needle jumps when something breaks.
+pub struct Quake {
+    pub calm: str = "Everything is steady"
+    pub alarm: str = "Payments stopped responding"
+    age: f32 = 9.0
+    /// The last readings, oldest at `head`.
+    line: [f32; 150] = [0.0; 150]
+    head: u64 = 0
+    /// Time not yet written to the paper, so it runs at one speed on every screen.
+    owed: f32 = 0.0
+    dice: pulse.Dice = pulse.Dice.new(9)
+}
+
+impl pulse.Piece for Quake {
+    fn frame(mut s: Quake, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let hit = f.click
+        if hit || (f.cue && f.beat % 3 == 2) { s.age = 0.0 }
+        let e: f32 = if s.age < 3.0 && !f.still { pulse.exp(s.age * -1.5) } else { 0.0 }
+        let loud = if f.still { s.age < 3.0 } else { e > 0.05 }
+        if !f.still {
+            s.owed = pulse.min(s.owed + f.dt, 0.1)
+            while s.owed > 0.0 {
+                s.owed -= 1.0 / 60.0
+                s.line[s.head] = pulse.sin(f.t * 3.0) * 1.5 + s.dice.span(-1.5, 1.5) + e * pulse.sin((f.t - s.owed) * 47.0) * 58.0 * s.dice.span(0.5, 1.5)
+                s.head = (s.head + 1) % TRACE
+            }
+        }
+        let w = pulse.min(600.0, f.w - 40.0)
+        let x = f.cx - w * 0.5
+        let y = f.cy + 34.0
+        p.save()
+        p.shift(e * pulse.sin(f.t * 60.0) * 7.0, e * pulse.cos(f.t * 53.0) * 5.0)
+        for i in 0..25u64 {
+            let at = x + i.to_f32() * w / 24.0
+            p.box(at - 0.5, f.cy - 30.0, 1.0, 128.0, 0.0, pulse.hex(0x2a2430))
+        }
+        p.start()
+        for i in 0..TRACE { p.line_to(x + i.to_f32() / 149.0 * (w - 30.0), y + s.line[(s.head + i) % TRACE]) }
+        p.stroke_with(2.4, p.theme.bright)
+        let v = s.line[(s.head + TRACE - 1) % TRACE]
+        p.seg(x + w - 30.0, y + v, x + w + 6.0, f.cy - 6.0, 3.0, pulse.hex(0xffffff))
+        p.dot(x + w - 30.0, y + v, 5.0, pulse.hex(0xffffff))
+        p.box(x, f.cy - 98.0, w, 56.0, 18.0, if loud { p.theme.accent } else { pulse.hex(0x2a2130) })
+        p.bold(if loud { s.alarm } else { s.calm }, x + 52.0, f.cy - 70.0, 17.0, .Left, p.theme.text)
+        p.dot(x + 28.0, f.cy - 70.0, 8.0, if loud { pulse.hex(0xffffff) } else { p.theme.good })
+        p.restore()
+        if hit { .Fired } else { .Idle }
+    }
+}

@@ -1,0 +1,47 @@
+namespace pulse.pickers
+
+/// Colour ring: a blob in the middle turns the colour you point at. `value` is the hue in turns.
+pub struct Hue { pub value: f32 = 0.0, held: bool = false, u: pulse.Spring = pulse.Spring {} }
+
+/// The colour that is chosen.
+pub fn Hue.color(s: pulse.pickers.Hue) -> ui.Color { pulse.hsl(s.value, 0.85, 0.52) }
+
+impl pulse.Piece for Hue {
+    fn frame(mut s: Hue, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.value
+        s.value = around(f, mut s.held, s.value, 105.0, 1.0 / 36.0)
+        let moved = s.value != was
+        if f.demo() { s.value = pulse.wrap(f.t * 0.07, 1.0) }
+        short_way(mut s.u, s.value)
+        let u = s.u.go(f, s.value + pulse.floor(s.u.x - s.value + 0.5), 150.0, 12.0)
+        let a = (u - 0.25) * pulse.TAU
+        let c = pulse.hsl(pulse.wrap(u, 1.0), 0.85, 0.52)
+        for i in 0..72u64 {
+            let q0 = i.to_f32() / 72.0
+            let q1 = (i + 1).to_f32() / 72.0
+            let c0 = pulse.hsl(q0, 0.85, 0.52)
+            let c1 = pulse.hsl(q1, 0.85, 0.52)
+            p.start()
+            p.arc_to(f.cx, f.cy, 87.5, (q0 - 0.25) * pulse.TAU, (q1 - 0.25) * pulse.TAU)
+            p.arc_to(f.cx, f.cy, 72.5, (q1 - 0.25) * pulse.TAU, (q0 - 0.25) * pulse.TAU)
+            p.close()
+            p.fill_with(pulse.mix(c0, c1, 0.5))
+        }
+        p.start()
+        for i in 0..60u64 {
+            let q = i.to_f32() / 60.0 * pulse.TAU
+            let r = 42.0 + pulse.sin(q * 3.0 + f.t * 2.6) * 3.0 + pulse.sin(q * 5.0 - f.t * 3.4) * 2.0 + pulse.pow(pulse.max(0.0, pulse.cos(q - a)), 9.0) * 24.0
+            p.line_to(f.cx + pulse.cos(q) * r, f.cy + pulse.sin(q) * r)
+        }
+        p.close()
+        p.halo(20.0, pulse.fade(c, 0.7))
+        p.fill_with(c)
+        let x = f.cx + pulse.cos(a) * 80.0
+        let y = f.cy + pulse.sin(a) * 80.0
+        p.dot(x, y, 14.0, pulse.hex(0xffffff))
+        p.dot(x, y, 9.0, c)
+        p.dot(f.cx, f.cy, 23.0, p.theme.card)
+        p.tx("${pulse.whole(s.value * 360.0)}", f.cx, f.cy, 16.0, p.theme.text)
+        if moved { pulse.Out.Value { v: s.value } } else { .Idle }
+    }
+}

@@ -1,0 +1,59 @@
+namespace pulse.media
+
+/// Vinyl player: click to drop the arm, click to lift it.
+pub struct Vinyl {
+    pub playing: bool = true
+    speed: pulse.Spring = pulse.Spring {}
+    arm: pulse.Spring = pulse.Spring {}
+    a: f32 = 0.0
+}
+
+impl pulse.Piece for Vinyl {
+    fn frame(mut s: Vinyl, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(230.0, 200.0)
+        if hit || (f.cue && f.beat % 5 == 4) { s.playing = !s.playing }
+        let k = s.speed.go(f, if s.playing { 1.0 } else { 0.0 }, 9.0, 5.0)
+        if !f.still { s.a = pulse.wrap(s.a + f.dt * 3.4 * k, pulse.TAU) }
+        let x = f.cx - 22.0
+        let y = f.cy
+        let black = pulse.hex(0x050406)
+        p.dot(x, y, 92.0, black)
+        for i in 0..9u64 { p.ring(x, y, 40.0 + i.to_f32() * 6.0, 1.2, pulse.hex(if i % 2 == 1 { 0x1d1822 } else { 0x2a2130 })) }
+        // The shine stays put while the record turns.
+        for i in 0..2u64 {
+            let o = i.to_f32() * pulse.PI
+            p.start()
+            p.move_to(x, y)
+            p.arc_to(x, y, 90.0, o - 0.6, o - 0.25)
+            p.close()
+            p.fill_with(pulse.hexa(0xffffff, 0.07))
+        }
+        p.save()
+        p.shift(x, y)
+        p.spin(s.a)
+        p.dot(0.0, 0.0, 34.0, p.theme.accent)
+        p.box(-20.0, -20.0, 40.0, 6.0, 3.0, pulse.hex(0xffb3ba))
+        p.box(-14.0, 13.0, 28.0, 5.0, 2.0, pulse.hex(0xffb3ba))
+        p.dot(0.0, 0.0, 5.0, black)
+        p.restore()
+        let a = s.arm.go(f, if s.playing { 0.52 + pulse.sin(f.t * 3.0) * 0.008 } else { 0.0 }, 60.0, 8.0)
+        let hx = f.cx + 98.0
+        let hy = y - 82.0
+        let ex = hx - pulse.sin(a) * 118.0
+        let ey = hy + pulse.cos(a) * 118.0
+        p.dot(hx, hy, 15.0, pulse.hex(0x6b5f72))
+        p.seg(hx, hy, ex, ey, 5.0, pulse.hex(0xe6dbe0))
+        p.save()
+        p.shift(ex, ey)
+        p.spin(a + 0.3)
+        p.box(-7.0, -4.0, 14.0, 24.0, 4.0, pulse.hex(0xffffff))
+        p.restore()
+        if k > 0.4 {
+            for i in 0..3u64 {
+                let q = pulse.wrap(f.t * 0.5 + i.to_f32() / 3.0, 1.0)
+                p.arc(x, y, 92.0 + q * 24.0, 2.4, 3.8, 2.0, pulse.fade(p.theme.bright, pulse.sin(q * pulse.PI) * 0.65))
+            }
+        }
+        if hit { pulse.Out.On { on: s.playing } } else { .Idle }
+    }
+}

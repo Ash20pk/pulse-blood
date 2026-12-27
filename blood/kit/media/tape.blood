@@ -1,0 +1,57 @@
+namespace pulse.media
+
+const FRAME_W: f32 = 178.0
+const ROLL: f32 = -46.0
+
+/// Film strip: drag the reel and it keeps rolling.
+pub struct Tape { at: f32 = 0.0, v: f32 = ROLL, held: bool = false, last: f32 = 0.0 }
+
+impl pulse.Piece for Tape {
+    fn frame(mut s: Tape, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if f.press && f.key == .None {
+            s.held = true
+            s.last = f.x
+        }
+        if !f.down { s.held = false }
+        if s.held {
+            let d = f.x - s.last
+            s.at += d
+            s.v = s.v * 0.6 + d / pulse.max(f.dt, 0.004) * 0.4
+            s.last = f.x
+        } else if f.still {
+            if f.key == .Right { s.at -= FRAME_W }
+            if f.key == .Left { s.at += FRAME_W }
+        } else {
+            if f.key == .Right { s.v = -900.0 }
+            if f.key == .Left { s.v = 900.0 }
+            s.v += (ROLL - s.v) * pulse.min(1.0, f.dt * 1.1)
+            s.at += s.v * f.dt
+        }
+        let lean = pulse.clamp(s.v / 1800.0, -0.5, 0.5)
+        p.save()
+        p.clip_box(0.0, 0.0, f.w, f.h, 28.0)
+        p.shift(f.cx, f.cy)
+        p.spin(-0.05)
+        p.skew(lean * 0.5, 0.0)
+        p.box(0.0 - f.w, -88.0, f.w * 2.0, 176.0, 0.0, pulse.hex(0x050406))
+        let hole = pulse.hex(0x4a4152)
+        let edge = f.w * 0.5 + 60.0
+        let first = pulse.floor((0.0 - edge - s.at) / FRAME_W)
+        let n = (edge * 2.0 / FRAME_W).to_u64() + 2
+        for k in 0..n {
+            let i = first + k.to_f32()
+            let x = i * FRAME_W + s.at
+            if x > edge { break }
+            p.save()
+            p.clip_box(x + 6.0, -59.0, 166.0, 118.0, 8.0)
+            p.view(pulse.wrap(i + 0.5, 5.0).to_u64(), x + 6.0, -59.0, 166.0, 118.0)
+            p.restore()
+            for j in 0..8u64 {
+                p.box(x + 5.0 + j.to_f32() * 22.2, -80.0, 12.0, 11.0, 3.0, hole)
+                p.box(x + 5.0 + j.to_f32() * 22.2, 69.0, 12.0, 11.0, 3.0, hole)
+            }
+        }
+        p.restore()
+        .Idle
+    }
+}

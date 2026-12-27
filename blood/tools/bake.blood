@@ -1,0 +1,212 @@
+/// Reads a TrueType file and prints its outlines as a compact Blood constant, so the kit carries
+/// its type as data: `./blood run pulse.tools.bake.main -- fonts/Geist-SemiBold.ttf SEMIBOLD`.
+///
+/// Every number is two symbols from an 87-letter alphabet (see `pulse.font.num`). A glyph is
+/// `code advance contours`, then for each contour its point count and `x y on` triples, 1000 to the em.
+namespace pulse.tools.bake
+
+const BASE: i64 = 87
+const FIRST: i64 = 40
+const BIAS: i64 = 2500
+const EXTRA: [u32; 22] = [0xA0, 0xB0, 0xB7, 0xD7, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x20AC, 0xA3, 0x2190, 0x2191, 0x2192, 0x2193, 0x2318, 0x21B5, 0x2713, 0x2212]
+
+struct Font { d: Vec<u8>, glyf: u64, loca: u64, long_loca: bool, cmap: u64, hmtx: u64, hmetrics: u64, em: i64 }
+
+@derive(Copy)
+struct P { x: i64, y: i64, on: bool, last: bool }
+
+fn u16_at(d: [u8], at: u64) -> u64 { d[at].to_u64() * 256 + d[at + 1].to_u64() }
+fn i16_at(d: [u8], at: u64) -> i64 {
+    let v = u16_at(d, at).to_i64()
+    if v >= 32768 { v - 65536 } else { v }
+}
+fn u32_at(d: [u8], at: u64) -> u64 { u16_at(d, at) * 65536 + u16_at(d, at + 2) }
+
+fn table(d: [u8], tag: [u8]) -> u64 {
+    let n = u16_at(d, 4)
+    for i in 0..n {
+        let at = 12 + i * 16
+        if d[at] == tag[0] && d[at + 1] == tag[1] && d[at + 2] == tag[2] && d[at + 3] == tag[3] {
+            return u32_at(d, at + 8)
+        }
+    }
+    0
+}
+
+fn open(move d: Vec<u8>) -> Font {
+    let head = table(d, b"head")
+    let cm = table(d, b"cmap")
+    let sub: u64 = 0
+    for i in 0..u16_at(d, cm + 2) {
+        let at = cm + u32_at(d, cm + 4 + i * 8 + 4)
+        if u16_at(d, at) == 4 { sub = at }
+    }
+    Font {
+        glyf: table(d, b"glyf")
+        loca: table(d, b"loca")
+        long_loca: u16_at(d, head + 50) == 1
+        cmap: sub
+        hmtx: table(d, b"hmtx")
+        hmetrics: u16_at(d, table(d, b"hhea") + 34)
+        em: u16_at(d, head + 18).to_i64()
+        d: move d
+    }
+}
+
+/// The glyph a code point maps to through a format 4 character map, or 0.
+fn glyph_of(f: Font, code: u64) -> u64 {
+    let c = f.cmap
+    let segs = u16_at(f.d, c + 6) / 2
+    for i in 0..segs {
+        let end = u16_at(f.d, c + 14 + i * 2)
+        if code > end { continue }
+        let start = u16_at(f.d, c + 16 + segs * 2 + i * 2)
+        if code < start { return 0 }
+        let delta = u16_at(f.d, c + 16 + segs * 4 + i * 2)
+        let ro_at = c + 16 + segs * 6 + i * 2
+        let ro = u16_at(f.d, ro_at)
+        if ro == 0 { return (code + delta) % 65536 }
+        let g = u16_at(f.d, ro_at + ro + (code - start) * 2)
+        return if g == 0 { 0 } else { (g + delta) % 65536 }
+    }
+    0
+}
+
+fn outline(f: Font, gid: u64, dx: i64, dy: i64, mut out: Vec<P>) {
+    let (a, b) = if f.long_loca {
+        (u32_at(f.d, f.loca + gid * 4), u32_at(f.d, f.loca + gid * 4 + 4))
+    } else {
+        (u16_at(f.d, f.loca + gid * 2) * 2, u16_at(f.d, f.loca + gid * 2 + 2) * 2)
+    }
+    if a == b { return }
+    let g = f.glyf + a
+    let nc = i16_at(f.d, g)
+    if nc < 0 {
+        // A composite: other glyphs, moved.
+        let at = g + 10
+        loop {
+            let fl = u16_at(f.d, at)
+            let sub = u16_at(f.d, at + 2)
+            at += 4
+            let x: i64 = 0
+            let y: i64 = 0
+            if (fl & 1) != 0 {
+                x = i16_at(f.d, at)
+                y = i16_at(f.d, at + 2)
+                at += 4
+            } else {
+                let lo = f.d[at].to_i64()
+                let hi = f.d[at + 1].to_i64()
+                x = if lo >= 128 { lo - 256 } else { lo }
+                y = if hi >= 128 { hi - 256 } else { hi }
+                at += 2
+            }
+            if (fl & 8) != 0 { at += 2 } else if (fl & 64) != 0 { at += 4 } else if (fl & 128) != 0 { at += 8 }
+            outline(f, sub, dx + x, dy + y, mut out)
+            if (fl & 32) == 0 { break }
+        }
+        return
+    }
+    let contours = nc.to_u64()
+    let ends = g + 10
+    let n = u16_at(f.d, ends + contours * 2 - 2) + 1
+    let at = ends + contours * 2
+    at += 2 + u16_at(f.d, at)
+    let flags: Vec<u64> = []
+    while flags.len() < n {
+        let fl = f.d[at].to_u64()
+        at += 1
+        flags.push(fl)
+        if (fl & 8) != 0 {
+            let r = f.d[at].to_u64()
+            at += 1
+            for _ in 0..r { flags.push(fl) }
+        }
+    }
+    let xs: Vec<i64> = []
+    let v: i64 = 0
+    for i in 0..n {
+        let fl = flags[i]
+        if (fl & 2) != 0 {
+            let q = f.d[at].to_i64()
+            at += 1
+            v += if (fl & 16) != 0 { q } else { 0 - q }
+        } else if (fl & 16) == 0 {
+            v += i16_at(f.d, at)
+            at += 2
+        }
+        xs.push(v)
+    }
+    v = 0
+    let c: u64 = 0
+    for i in 0..n {
+        let fl = flags[i]
+        if (fl & 4) != 0 {
+            let q = f.d[at].to_i64()
+            at += 1
+            v += if (fl & 32) != 0 { q } else { 0 - q }
+        } else if (fl & 32) == 0 {
+            v += i16_at(f.d, at)
+            at += 2
+        }
+        let last = i == u16_at(f.d, ends + c * 2)
+        if last { c += 1 }
+        out.push(P { x: xs[i] + dx, y: v + dy, on: (fl & 1) != 0, last })
+    }
+}
+
+fn put(mut b: std.bytes.Bytes, v: i64) {
+    let q = v + BIAS
+    let r = if q < 0 { 0 } else if q >= BASE * BASE { BASE * BASE - 1 } else { q }
+    b.push_byte((FIRST + r / BASE).to_u8())
+    b.push_byte((FIRST + r % BASE).to_u8())
+}
+
+fn emit(f: Font, code: u64, mut b: std.bytes.Bytes) {
+    let gid = glyph_of(f, code)
+    if gid == 0 { return }
+    let m = if gid < f.hmetrics { gid } else { f.hmetrics - 1 }
+    let ps: Vec<P> = []
+    outline(f, gid, 0, 0, mut ps)
+    let contours: i64 = 0
+    for p in ps { if p.last { contours += 1 } }
+    // Codes past the number range travel as 5000 plus their place in EXTRA.
+    let tag = code.to_i64()
+    for i in 0..EXTRA.len() { if EXTRA[i].to_u64() == code { tag = 5000 + i.to_i64() } }
+    put(mut b, tag)
+    put(mut b, u16_at(f.d, f.hmtx + m * 4).to_i64() * 1000 / f.em)
+    put(mut b, contours)
+    let from: u64 = 0
+    for i in 0..ps.len() {
+        if !ps[i].last { continue }
+        put(mut b, (i + 1 - from).to_i64())
+        for k in from..i + 1 {
+            put(mut b, ps[k].x * 1000 / f.em)
+            put(mut b, ps[k].y * 1000 / f.em)
+            b.push_byte(if ps[k].on { '1' } else { '0' })
+        }
+        from = i + 1
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        if a.len() < 2 {
+            std.sys.Stdio.eprintln("usage: bake FONT.ttf NAME")
+            return 2
+        }
+        let d = std.sys.Fs.read(a[0]) catch { _ => {
+            std.sys.Stdio.eprintln("bake: cannot read ${a[0]}")
+            return 1
+        } }
+        let f = open(move d)
+        let b = std.bytes.Bytes.with_capacity(65536)
+        b.push_str("/// Geist outlines (SIL Open Font License 1.1, see fonts/OFL.txt), written by tools/bake.blood.\npub const ${a[1]}: str = r#\"")
+        for c in 32..127u64 { emit(f, c, mut b) }
+        for c in EXTRA { emit(f, c.to_u64(), mut b) }
+        b.push_str("\"#\n")
+        std.sys.Stdio.write_out(b) catch { _ => { return 1 } }
+        0
+    }
+}

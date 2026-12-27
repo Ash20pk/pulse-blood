@@ -1,0 +1,36 @@
+namespace pulse.avatars
+
+/// Story rings: tap one and it spins open.
+pub struct Story {
+    pub names: [str; 3] = ["Mira", "Kofi", "Jun"]
+    pub letters: [str; 3] = ["M", "K", "J"]
+    on: u64 = 0
+    age: [f32; 3] = [9.0; 3]
+}
+
+impl pulse.Piece for Story {
+    fn frame(mut s: Story, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let was = s.on
+        s.on = f.choose(s.on, 3, 94.0, 116.0)
+        let hit = f.click && (f.key != .None || f.hit(282.0, 116.0))
+        if hit || s.on != was { s.age[s.on] = 0.0 }
+        if f.cue { s.age[f.beat % 3] = 0.0 }
+        for i in 0..3u64 {
+            s.age[i] += f.dt
+            let x = f.cx + (i.to_f32() - 1.0) * 94.0
+            let y = f.cy - 10.0
+            let u: f32 = if f.still { 1.0 } else { pulse.unit(s.age[i] / 1.2) }
+            let left = 1.0 - u
+            let turn = (1.0 - left * left * left) * pulse.TAU * 2.0
+            let swell: f32 = if u < 1.0 { pulse.sin(u * pulse.PI) } else { 0.0 }
+            for k in 0..9u64 {
+                let n = k.to_f32()
+                let a = n / 9.0 * pulse.TAU + turn + f.t * 0.25
+                p.arc(x, y, 38.0 + swell * 6.0, a, a + 0.42 + 0.2 * pulse.sin(f.t * 3.0 + n) * (if u < 1.0 { 1.0 } else { 0.2 }), 4.0, pulse.mix(pulse.hex(0xff9a4a), p.theme.accent, n / 8.0))
+            }
+            p.face(x, y, 30.0 - swell * 5.0, i, s.letters[i])
+            p.say(s.names[i], x, f.cy + 48.0, 15.0, .Center, pulse.hex(0xe6dbe0))
+        }
+        if hit { pulse.Out.Pick { ix: s.on } } else { .Idle }
+    }
+}

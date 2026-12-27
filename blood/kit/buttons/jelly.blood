@@ -1,0 +1,86 @@
+namespace pulse.buttons
+
+const RIM: u64 = 52
+
+@derive(Copy)
+struct Wob { x: f32 = 0.0, y: f32 = 0.0, nx: f32 = 0.0, ny: f32 = 0.0, o: f32 = 0.0, v: f32 = 0.0, a: f32 = 0.0 }
+
+/// Jelly: a skin of springs. Poke it and the dent travels round.
+pub struct Jelly {
+    pub label: str = "Squeeze me"
+    rim: Vec<pulse.buttons.Wob> = []
+    dice: pulse.Dice = pulse.Dice {}
+}
+
+priv fn poke(mut s: pulse.buttons.Jelly, x: f32, y: f32) {
+    for i in 0..s.rim.len() {
+        let q = s.rim[i]
+        let d = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y)
+        s.rim[i].v -= 620.0 * pulse.exp(0.0 - d / 2600.0)
+    }
+}
+
+impl pulse.Piece for Jelly {
+    fn frame(mut s: Jelly, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if s.rim.len() == 0 {
+            for i in 0..RIM {
+                let a = i.to_f32() / RIM.to_f32() * pulse.TAU
+                let c = pulse.cos(a)
+                let q = pulse.sin(a)
+                s.rim.push(Wob { x: 105.0 * pulse.sign(c) * pulse.sqrt(pulse.abs(c)), y: 35.0 * pulse.sign(q) * pulse.sqrt(pulse.abs(q)), nx: c * 0.7, ny: q })
+            }
+        }
+        let hit = f.click && f.hit(230.0, 90.0)
+        if hit && !f.still { poke(mut s, f.x - f.cx, f.y - f.cy) }
+        if f.cue && f.beat % 2 == 1 {
+            let x = s.dice.span(-60.0, 60.0)
+            poke(mut s, x, -30.0)
+        }
+        if f.still {
+            for i in 0..RIM {
+                s.rim[i].o = 0.0
+                s.rim[i].v = 0.0
+            }
+        } else {
+            let g = f.dt * 0.2
+            for _ in 0..5u64 {
+                for i in 0..RIM {
+                    let q = s.rim[i]
+                    let side = (s.rim[(i + 1) % RIM].o + s.rim[(i + RIM - 1) % RIM].o) * 0.5
+                    let k = -170.0 * q.o + 1500.0 * (side - q.o) - 4.2 * q.v
+                    if f.over {
+                        let d = pulse.hypot(f.cx + q.x - f.x, f.cy + q.y - f.y)
+                        if d < 60.0 { k += (60.0 - d) * 60.0 }
+                    }
+                    s.rim[i].a = k
+                }
+                for i in 0..RIM {
+                    s.rim[i].v += s.rim[i].a * g
+                    s.rim[i].o = pulse.clamp(s.rim[i].o + s.rim[i].v * g, -26.0, 34.0)
+                }
+            }
+        }
+        p.start()
+        for i in 0..RIM {
+            let q = s.rim[i]
+            let n = s.rim[(i + 1) % RIM]
+            let ax = f.cx + q.x + q.nx * q.o
+            let ay = f.cy + q.y + q.ny * q.o
+            let bx = f.cx + n.x + n.nx * n.o
+            let by = f.cy + n.y + n.ny * n.o
+            if i == 0 { p.line_to(ax * 0.5 + bx * 0.5, ay * 0.5 + by * 0.5) } else { p.quad_to(ax, ay, (ax + bx) * 0.5, (ay + by) * 0.5) }
+        }
+        let z = s.rim[0]
+        let o = s.rim[1]
+        p.quad_to(f.cx + z.x + z.nx * z.o, f.cy + z.y + z.ny * z.o, f.cx + (z.x + z.nx * z.o + o.x + o.nx * o.o) * 0.5, f.cy + (z.y + z.ny * z.o + o.y + o.ny * o.o) * 0.5)
+        p.close()
+        p.halo(30.0, pulse.fade(p.theme.accent, 0.6))
+        p.fill_with(p.theme.accent)
+        p.save()
+        p.clip()
+        p.oval(f.cx - 12.0, f.cy - 33.0 - s.rim[39].o * 0.6, 82.0, 9.0, 0.0, pulse.hexa(0xffffff, 0.2))
+        p.restore()
+        p.tx(s.label, f.cx, f.cy, 16.0, p.theme.text)
+        if hit { .Fired } else { .Idle }
+    }
+}

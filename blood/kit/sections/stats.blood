@@ -1,0 +1,48 @@
+namespace pulse.sections
+
+pub struct Stat { pub value: str, pub label: str }
+
+/// Rolling stats: numbers land like dice. Click to roll again.
+pub struct Stats {
+    pub items: [pulse.sections.Stat; 3] = [
+        pulse.sections.Stat { value: "128", label: "springs tuned" }
+        pulse.sections.Stat { value: "60", label: "frames a second" }
+        pulse.sections.Stat { value: "4096", label: "happy clicks" }
+    ]
+    pub note: str = "Sample numbers"
+    age: f32 = 0.0
+}
+
+impl pulse.Piece for Stats {
+    fn frame(mut s: Stats, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        if f.click || (f.cue && f.beat % 3 == 0) { s.age = 0.0 }
+        let w = pulse.min(210.0, (f.w - 30.0) / 3.0)
+        let size = pulse.min(58.0, w * 0.3)
+        let step = size * 0.62
+        let thrown: f32 = 0.0
+        for i in 0..3u64 {
+            let x = f.cx + (i.to_f32() - 1.0) * w
+            let n: f32 = 0.0
+            for _ in s.items[i].value.chars() { n += 1.0 }
+            let j: f32 = 0.0
+            for c in s.items[i].value.chars() {
+                let u: f32 = if f.still { 1.0 } else { pulse.unit((s.age - thrown * 0.09) / 0.75) }
+                let left = 1.0 - u
+                if u > 0.0 {
+                    p.save()
+                    p.shift(x + (j - (n - 1.0) * 0.5) * step, f.cy - 14.0 - pulse.abs(pulse.cos(u * 7.854)) * left * 110.0)
+                    p.spin(left * left * left * (if pulse.wrap(j, 2.0) > 0.5 { 5.0 } else { -5.0 }))
+                    p.letter(c, 0.0, size * 0.355, size, .Semibold, pulse.fade(if i == 1 { p.theme.bright } else { p.theme.text }, pulse.unit(u * 6.0)))
+                    p.restore()
+                }
+                thrown += 1.0
+                j += 1.0
+            }
+            p.say(s.items[i].label, x, f.cy + 42.0, 15.0, .Center, pulse.hex(0xc9c0cc))
+            if i > 0 { p.seg(x - w * 0.5, f.cy - 42.0, x - w * 0.5, f.cy + 48.0, 1.5, pulse.hex(0x37303e)) }
+        }
+        p.say(s.note, f.cx, f.cy + 82.0, 13.0, .Center, p.theme.muted)
+        if f.click { .Fired } else { .Idle }
+    }
+}

@@ -1,0 +1,29 @@
+namespace pulse.text
+
+/// Tall letters: they stretch up to meet you. Up to twelve.
+pub struct Tall { pub text: str = "STRETCH", k: [pulse.Spring; 12] = [pulse.Spring {}; 12] }
+
+impl pulse.Piece for Tall {
+    fn frame(mut s: Tall, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n: u64 = 0
+        for _ in s.text.chars() { n += 1 }
+        if n > 12 { n = 12 }
+        let eye = f.eye()
+        let w = pulse.min(74.0, (f.w - 40.0) / pulse.max(1.0, n.to_f32()))
+        let low = f.h - 60.0
+        let i: u64 = 0
+        for c in s.text.chars() {
+            if i >= n { break }
+            let x = f.cx + (i.to_f32() - (n.to_f32() - 1.0) * 0.5) * w
+            let q = (eye.x - x) / 95.0
+            let k = pulse.max(0.1, s.k[i].go(f, 0.75 + pulse.exp(0.0 - q * q) * pulse.clamp((low - eye.y) / 62.0, 0.4, 2.2), 130.0, 9.0))
+            p.save()
+            p.shift(x, low)
+            p.zoom(1.0 + (1.0 - k) * 0.08, k)
+            p.letter(c, 0.0, 0.0, w * 1.25, .Semibold, pulse.mix(pulse.hex(0x7d1420), p.theme.bright, pulse.unit((k - 0.7) / 1.3)))
+            p.restore()
+            i += 1
+        }
+        .Idle
+    }
+}

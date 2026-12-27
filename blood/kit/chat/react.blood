@@ -1,0 +1,87 @@
+namespace pulse.chat
+
+const FLYING: u64 = 14
+
+@derive(Copy)
+struct Bit { kind: u64, x: f32, y: f32, vx: f32, vy: f32, life: f32, turn: f32, size: f32 }
+
+/// Reaction fountain: let a feeling fly. 0 heart, 1 star, 2 bolt, 3 drop.
+pub struct React {
+    on: u64 = 0
+    bits: Vec<pulse.chat.Bit> = []
+    pop: [pulse.Spring; 4] = [pulse.Spring {}; 4]
+    big: [pulse.Spring; 4] = [pulse.Spring {}; 4]
+    dice: pulse.Dice = pulse.Dice.new(88)
+}
+
+/// Shape `i`, about 24 points tall at size 1.
+priv fn feeling(mut p: pulse.Pen, i: u64, x: f32, y: f32, size: f32, turn: f32, seen: f32) {
+    p.save()
+    p.about(x, y, turn, size)
+    p.shift(x, y)
+    p.start()
+    if i == 0 {
+        p.move_to(0.0, 9.0)
+        p.cubic_to(-18.0, -4.0, -8.0, -15.0, 0.0, -6.0)
+        p.cubic_to(8.0, -15.0, 18.0, -4.0, 0.0, 9.0)
+    } else if i == 1 {
+        for k in 0..10u64 {
+            let a = k.to_f32() / 10.0 * pulse.TAU - pulse.PI * 0.5
+            let r: f32 = if k % 2 == 1 { 5.0 } else { 11.0 }
+            p.line_to(pulse.cos(a) * r, pulse.sin(a) * r)
+        }
+    } else if i == 2 {
+        p.move_to(3.0, -12.0)
+        p.line_to(-8.0, 2.0)
+        p.line_to(-1.0, 2.0)
+        p.line_to(-3.0, 12.0)
+        p.line_to(8.0, -3.0)
+        p.line_to(1.0, -3.0)
+    } else {
+        p.move_to(0.0, -12.0)
+        p.cubic_to(12.0, 2.0, 8.0, 11.0, 0.0, 11.0)
+        p.cubic_to(-8.0, 11.0, -12.0, 2.0, 0.0, -12.0)
+    }
+    p.close()
+    p.fill_with(pulse.hexa(if i == 0 { 0xff3d4f } else if i == 1 { 0xffc53d } else if i == 2 { 0xc86bff } else { 0x4fa3ff }, seen))
+    p.restore()
+}
+
+impl pulse.Piece for React {
+    fn frame(mut s: React, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if f.key == .Right { s.on = (s.on + 1) % 4 }
+        if f.key == .Left { s.on = (s.on + 3) % 4 }
+        let y = f.cy + 55.0
+        let hit: u64 = 4
+        if f.click && f.key != .None { hit = s.on }
+        if f.key == .None && f.tapped(f.cx - 124.0, y - 31.0, 248.0, 62.0) { hit = pulse.clamp((f.x - f.cx) / 62.0 + 2.0, 0.0, 3.9).to_u64() }
+        let go = if hit < 4 { hit } else if f.cue { f.beat % 4 } else { 4 }
+        if go < 4 {
+            s.pop[go] = pulse.Spring.at(0.5)
+            if !f.still {
+                for _ in 0..FLYING { s.bits.push(pulse.chat.Bit { kind: go, x: f.cx + (go.to_f32() - 1.5) * 62.0, y, vx: s.dice.span(-95.0, 95.0), vy: s.dice.span(-330.0, -190.0), life: 1.0, turn: s.dice.span(-3.0, 3.0), size: s.dice.span(0.7, 1.5) }) }
+            }
+        }
+        let keep: u64 = 0
+        for i in 0..s.bits.len() {
+            let b = s.bits[i]
+            b.x += b.vx * f.dt
+            b.y += b.vy * f.dt
+            b.vy += 270.0 * f.dt
+            b.life -= f.dt * 0.62
+            if b.life <= 0.0 { continue }
+            feeling(mut p, b.kind, b.x, b.y, b.size, b.turn * (1.0 - b.life), pulse.unit(b.life * 2.5))
+            s.bits[keep] = b
+            keep += 1
+        }
+        s.bits.truncate(keep)
+        p.box(f.cx - 132.0, y - 30.0, 264.0, 60.0, 30.0, p.theme.raised)
+        for i in 0..4u64 {
+            let x = f.cx + (i.to_f32() - 1.5) * 62.0
+            let q = (f.x - x) / 34.0
+            let near: f32 = if f.over && f.key == .None && pulse.abs(f.y - y) < 60.0 { pulse.exp(0.0 - q * q) } else if f.focus && s.on == i { 1.0 } else { 0.0 }
+            feeling(mut p, i, x, y - near * 14.0, pulse.max(0.05, s.pop[i].go(f, 1.0, 190.0, 8.0) * s.big[i].go(f, 1.35 + near * 0.8, 190.0, 11.0)), 0.0, 1.0)
+        }
+        if hit < 4 { pulse.Out.Pick { ix: hit } } else { .Idle }
+    }
+}

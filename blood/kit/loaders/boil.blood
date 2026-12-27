@@ -1,0 +1,39 @@
+namespace pulse.loaders
+
+/// Boiling percent: the number fills itself.
+pub struct Boil {
+    /// 0..1, or below 0 to run by itself.
+    pub value: f32 = -1.0
+    u: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Boil {
+    fn frame(mut s: Boil, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let v = progress(f, s.value, 0.16, 1.15)
+        let u = if s.value < 0.0 { v } else { pulse.unit(s.u.go(f, v, 40.0, 11.0)) }
+        let text = "${pulse.whole(u * 100.0)}%"
+        let base = f.cy + 3.0 + 112.0 * 0.355
+        p.type_at(text, f.cx, base, 112.0, .Semibold, .Center, .Solid(pulse.hex(0x352c3b)))
+        let half = p.run(text, 112.0, .Semibold) * 0.5
+        p.save()
+        p.clip_text(text, f.cx, base, 112.0, .Semibold, .Center)
+        let x = f.cx - half
+        let top = f.cy + 47.0 - u * 92.0
+        let hot = pulse.hex(0xe8293b)
+        let y0 = top + pulse.sin(f.t * 6.0) * 4.0
+        let n = (half / 5.0).to_u64() + 1
+        for i in 0..n {
+            let x0 = x + i.to_f32() * 10.0
+            let y1 = top + pulse.sin((i + 1).to_f32() * 0.6 + f.t * 6.0) * 4.0
+            p.slab(x0, x0 + 10.0, y0, y1, f.cy + 65.0, f.cy + 65.0, hot)
+            y0 = y1
+        }
+        for i in 0..16u64 {
+            let q = i.to_f32()
+            let rise = pulse.wrap(f.t * (0.5 + pulse.hash(q) * 0.6) + pulse.hash(q + 20.0), 1.0)
+            p.dot(x + pulse.hash(q + 40.0) * half * 2.0, f.cy + 53.0 - rise * u * 92.0, 2.0 + pulse.hash(q + 60.0) * 4.0, pulse.hexa(0xffdcdc, 0.6))
+        }
+        p.restore()
+        .Idle
+    }
+}

@@ -1,0 +1,48 @@
+namespace pulse.alerts
+
+const HEALTH: [u32; 3] = [0x2fbf7a, 0xe0982a, 0xff3d4f]
+const RHYTHM: [f32; 3] = [0.45, 0.9, 1.9]
+
+/// Status beacon: calm, wavering or jagged. Each state has its own rhythm.
+pub struct Beacon {
+    pub items: [str; 3] = ["All good", "Slowing down", "Outage"]
+    /// 0 good, 1 slow, 2 down.
+    pub at: u64 = 0
+    pop: pulse.Spring = pulse.Spring.at(1.0)
+}
+
+impl pulse.Piece for Beacon {
+    fn frame(mut s: Beacon, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let hit = f.click && f.hit(190.0, 210.0)
+        if hit || (f.cue && f.beat % 3 == 1) {
+            s.at = (s.at + 1) % 3
+            s.pop = pulse.Spring { v: 4.0, ..pulse.Spring.at(0.6) }
+        }
+        let k = s.pop.go(f, 1.0, 160.0, 9.0)
+        let i = s.at % 3
+        let c = pulse.hex(HEALTH[i])
+        for ring in 0..4u64 {
+            let u = pulse.wrap(f.t * RHYTHM[i] + ring.to_f32() / 4.0, 1.0)
+            p.start()
+            for j in 0..60u64 {
+                let a = j.to_f32() / 60.0 * pulse.TAU
+                let rough = if i == 2 { (if j % 2 == 1 { 5.0 } else { -5.0 }) * (1.0 - u) } else { pulse.sin(a * 6.0 + f.t * 3.0) * i.to_f32() * 3.0 }
+                let r = 34.0 + u * 66.0 + rough
+                p.line_to(f.cx + pulse.cos(a) * r, f.cy + pulse.sin(a) * r)
+            }
+            p.close()
+            p.stroke_with(3.0 * (1.0 - u) + 0.6, pulse.fade(c, (1.0 - u) * 0.6))
+        }
+        p.glow(f.cx, f.cy, 78.0, pulse.fade(c, 0.3))
+        p.dot(f.cx, f.cy, 34.0 * k, c)
+        if i == 0 { p.tick(f.cx, f.cy, 14.0, 1.0, 5.0, pulse.hex(0x07130c)) } else if i == 1 {
+            p.box(f.cx - 11.0, f.cy - 12.0, 7.0, 24.0, 3.0, pulse.hex(0x1c1002))
+            p.box(f.cx + 4.0, f.cy - 12.0, 7.0, 24.0, 3.0, pulse.hex(0x1c1002))
+        } else {
+            p.box(f.cx - 3.5, f.cy - 16.0, 7.0, 20.0, 3.0, pulse.hex(0x1c0205))
+            p.dot(f.cx, f.cy + 13.0, 4.5, pulse.hex(0x1c0205))
+        }
+        p.tx(s.items[i], f.cx, 18.0, 16.0, p.theme.text)
+        if hit { pulse.Out.Pick { ix: i } } else { .Idle }
+    }
+}

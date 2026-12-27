@@ -1,0 +1,107 @@
+/// Speed: `gallery bench PAGE SECONDS` runs a page in a real window and reports what each frame cost.
+/// `gallery pieces` paints every piece in the kit for ten seconds of motion each, with no window.
+namespace pulse.gallery
+
+priv fn at_rank(xs: Vec<u64>, part: f64) -> f64 {
+    if xs.len() == 0 { return 0.0 }
+    let i = ((xs.len() - 1).to_f64() * part).to_u64()
+    xs[i].to_f64() / 1000.0
+}
+
+/// Opens the page, plays it for `seconds`, and prints microseconds of work a frame. Zero seconds stops at the first picture.
+priv fn bench_page(move s: App, seconds: f64, wait: u64) -> u8 needs { ui.WindowHost, std.sys.Host } {
+    let sh = ui.Window.open(1440.0, 900.0, "Pulse speed test", ui.tokens.Theme.Dark, ui.SurfaceMode.Standard {})
+    if !sh.is_open() { return 2u8 }
+    defer sh.close()
+    let scene = ui.Scene.open<pulse.gallery.Msg>(256, 1440.0, 900.0)
+    let ev: buf<ui.engine.HostEvent> = std.buf.filled<ui.engine.HostEvent>(64, ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 })
+    let text = ui.OutlineText {}
+    let tick = pulse.Tick {}
+    let paint: Vec<u64> = []
+    let work: Vec<u64> = []
+    let whole: Vec<u64> = []
+    let shown: Vec<u64> = []
+    let start = std.perf.now_ns()
+    let last = start
+    loop {
+        let open = {
+            let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut ev, 0u64, 64u64)
+            sh.poll_inputs_with(wait, mut into, mut scene, mut s, text, draw, on)
+        }
+        let now = std.perf.now_ns()
+        if !open || scene.quit { break }
+        tick.dt = pulse.clamp((now - last).to_f32() / 1000000000.0, 0.001, 0.05)
+        whole.push(now - last)
+        last = now
+        tick.clock += tick.dt
+        tick.t += tick.dt
+        tick.n += 1
+        let vp = scene.vp()
+        tick.w = vp.w
+        tick.h = vp.h
+        step(mut s, mut tick)
+        let painted = std.perf.now_ns()
+        scene.invalidate()
+        let kind = scene.step_host_with(s, mut sh, draw)
+        let laid = std.perf.now_ns()
+        if !(kind is ui.engine.FrameKind.Idle) { let _ = sh.present(mut scene, kind, true) }
+        shown.push(std.perf.now_ns() - laid)
+        paint.push(painted - now)
+        work.push(laid - now)
+        if (std.perf.now_ns() - start).to_f64() / 1000000000.0 >= seconds { break }
+    }
+    let secs = (std.perf.now_ns() - start).to_f64() / 1000000000.0
+    let n = work.len()
+    paint.sort()
+    work.sort()
+    whole.sort()
+    shown.sort()
+    std.sys.Stdio.eprintln("frames ${n} in ${secs}s, ${n.to_f64() / secs} a second")
+    std.sys.Stdio.eprintln("paint us: half under ${at_rank(paint, 0.5)}, 99% under ${at_rank(paint, 0.99)}")
+    std.sys.Stdio.eprintln("paint and layout us: half under ${at_rank(work, 0.5)}, 99% under ${at_rank(work, 0.99)}, worst ${at_rank(work, 1.0)}")
+    std.sys.Stdio.eprintln("handing over us: half under ${at_rank(shown, 0.5)}, 99% under ${at_rank(shown, 0.99)}")
+    std.sys.Stdio.eprintln("frame to frame us: half under ${at_rank(whole, 0.5)}, 95% under ${at_rank(whole, 0.95)}, 99% under ${at_rank(whole, 0.99)}")
+    0u8
+}
+
+/// What a mesh asks of the graphics chip, in thousands of points: it visits the whole box round each triangle.
+priv fn fill_of(p: pulse.Pen, wide: f32) -> f64 {
+    let sum: f64 = 0.0
+    for t in p.out {
+        let a = std.simd.f32x2.to_array(t.a)
+        let b = std.simd.f32x2.to_array(t.b)
+        let c = std.simd.f32x2.to_array(t.c)
+        // Nothing outside the card is visited.
+        let w = pulse.min(wide, pulse.max(a[0], pulse.max(b[0], c[0])) + 1.5) - pulse.max(0.0, pulse.min(a[0], pulse.min(b[0], c[0])) - 1.5)
+        let h = pulse.min(CELL_H, pulse.max(a[1], pulse.max(b[1], c[1])) + 1.5) - pulse.max(0.0, pulse.min(a[1], pulse.min(b[1], c[1])) - 1.5)
+        if w > 0.0 && h > 0.0 { sum += (w * h).to_f64() }
+    }
+    sum / 1000.0
+}
+
+/// One line a piece: page, name, microseconds a frame, triangles at most, fill on average.
+priv fn bench_pieces() needs { std.sys.Stdio } {
+    let all = pulse.gallery.Pages {}
+    let p = pulse.Pen.new()
+    for page in 0..PAGE_COUNT {
+        let cells = cells_of(page)
+        for ix in 0..cells.len() {
+            let w: f32 = if cells[ix].wide { 672.0 } else { 328.0 }
+            let costs: Vec<u64> = []
+            let most: u64 = 0
+            let fill: f64 = 0.0
+            for i in 0..600u64 {
+                let t = i.to_f32() / 60.0
+                let f = pulse.Frame { w, cx: w * 0.5, t, clock: t, dt: 1.0 / 60.0, cue: i % 90 == 0, beat: i / 90 }
+                let a = std.perf.now_ns()
+                p.begin()
+                let _ = paint_of(mut all, page, ix, mut p, f)
+                costs.push(std.perf.now_ns() - a)
+                if p.out.len() > most { most = p.out.len() }
+                if i % 20 == 0 { fill += fill_of(p, w) / 30.0 }
+            }
+            costs.sort()
+            std.sys.Stdio.eprintln("${slug_of(page)}\t${cells[ix].name}\t${at_rank(costs, 0.5)}\t${at_rank(costs, 0.99)}\t${most}\t${fill}")
+        }
+    }
+}

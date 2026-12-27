@@ -1,0 +1,49 @@
+/// Written by `pulse index` from pieces.tsv.
+namespace pulse.gallery
+
+pub struct Pickers {
+    bend_: pulse.pickers.Bend = pulse.pickers.Bend {}
+    dial_: pulse.pickers.Dial = pulse.pickers.Dial {}
+    range_: pulse.pickers.Range = pulse.pickers.Range {}
+    mood_: pulse.pickers.Mood = pulse.pickers.Mood {}
+    hue_: pulse.pickers.Hue = pulse.pickers.Hue {}
+    pad_: pulse.pickers.Pad = pulse.pickers.Pad {}
+    clock_: pulse.pickers.Clock = pulse.pickers.Clock {}
+    count_: pulse.pickers.Count = pulse.pickers.Count {}
+    dates_: pulse.pickers.Dates = pulse.pickers.Dates {}
+    wheel_: pulse.pickers.Wheel = pulse.pickers.Wheel {}
+    eq_: pulse.pickers.Eq = pulse.pickers.Eq {}
+}
+
+pub fn Pickers.cells() -> Vec<pulse.gallery.Cell> {
+    [
+        cell("Elastic slider", "The track gives way")
+        cell("Dial", "Drag sideways to turn")
+        cell("Membrane range", "Two thumbs, one skin")
+        cell("Mood slider", "From bad day to best day")
+        cell("Colour ring", "Drag for a new blood type")
+        cell("Gravity pad", "One drag, two values")
+        cell("Sweep clock", "Drag around the hour")
+        cell("Rolling stepper", "Digits spin like a counter")
+        cell("Ripple calendar", "The month feels your pick")
+        cell("Momentum wheel", "Drag it or use the arrows")
+        wide("Shape the sound", "Paint across the bars")
+    ]
+}
+
+pub fn Pickers.paint(mut s: pulse.gallery.Pickers, ix: u64, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+    match ix {
+        0 => s.bend_.frame(mut p, f)
+        1 => s.dial_.frame(mut p, f)
+        2 => s.range_.frame(mut p, f)
+        3 => s.mood_.frame(mut p, f)
+        4 => s.hue_.frame(mut p, f)
+        5 => s.pad_.frame(mut p, f)
+        6 => s.clock_.frame(mut p, f)
+        7 => s.count_.frame(mut p, f)
+        8 => s.dates_.frame(mut p, f)
+        9 => s.wheel_.frame(mut p, f)
+        10 => s.eq_.frame(mut p, f)
+        _ => .Idle
+    }
+}

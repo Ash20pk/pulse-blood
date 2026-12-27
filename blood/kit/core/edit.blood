@@ -1,0 +1,190 @@
+/// A line of text you can type in. The toolkit's own field does the editing (selection, undo, emoji, input
+/// methods); this paints it with the kit's pen and feeds it a piece's strokes.
+namespace pulse
+
+/// One thing typed. Text can be a letter, an emoji or a whole paste.
+pub enum Stroke {
+    Text { text: str }
+    Press { key: ui.KeyIn, mods: ui.Mods }
+}
+
+/// Copy and paste, on their way between a piece and the window.
+pub struct Board {
+    /// Set to put text on the clipboard.
+    pub copy: str = ""
+    /// Set to ask for what is on it; `paste` holds the answer next frame.
+    pub ask: bool = false
+    pub paste: str = ""
+}
+
+pub struct Edit {
+    field: ui.TextField = ui.TextField {}
+    /// Longest text allowed, in bytes.
+    pub max: u64 = 200
+    /// Only 0 to 9 gets in.
+    pub digits: bool = false
+    /// Shows dots, and keeps the text off the clipboard.
+    pub secret: bool = false
+    waiting: bool = false
+    /// How far the text is scrolled, and when the caret last moved.
+    slide: f32 = 0.0
+    moved: f32 = 0.0
+    x: pulse.Spring = pulse.Spring {}
+}
+
+pub fn Edit.new(text: str) -> pulse.Edit {
+    let e = pulse.Edit {}
+    e.field.set(text)
+    e
+}
+pub fn Edit.text(e: pulse.Edit) -> view str from { e } { e.field.value }
+pub fn Edit.len(e: pulse.Edit) -> u64 { e.field.value.len }
+pub fn Edit.set(mut e: pulse.Edit, text: str) { e.field.set(text) }
+
+/// Takes this frame's typing. Answers whether the text changed.
+pub fn Edit.feed(mut e: pulse.Edit, mut p: pulse.Pen, f: pulse.Frame) -> bool {
+    let changed = false
+    let ns = (f.clock * 1000000000.0).to_u64()
+    if e.waiting && p.board.paste.len > 0 {
+        let text = p.board.paste.clone()
+        p.board.paste = ""
+        e.waiting = false
+        if allowed(e, text) && e.field.paste(text) is .Changed { changed = true }
+    }
+    for s in f.strokes {
+        match s {
+            .Text { text } => { if allowed(e, text) && e.field.commit(text, ns) is .Changed { changed = true } }
+            .Press { key, mods } => {
+                if key is ui.KeyIn.Space && !mods.cmd && !mods.ctrl && !allowed(e, " ") { continue }
+                let code = code_of(key)
+                if code == 0 { continue }
+                match e.field.key(ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: ui.engine.mac_mod_bits(mods), a: code, b: 0, t_ns: ns }) {
+                    .Changed => { changed = true }
+                    .Copy => { if !e.secret { p.board.copy = e.field.selected().clone() } }
+                    .Cut => {
+                        if !e.secret {
+                            p.board.copy = e.field.selected().clone()
+                            if e.field.cut() is .Changed { changed = true }
+                        }
+                    }
+                    .Paste => {
+                        p.board.ask = true
+                        e.waiting = true
+                    }
+                    _ => {}
+                }
+            }
+        }
+        e.moved = f.clock
+    }
+    changed
+}
+
+priv fn allowed(e: pulse.Edit, text: str) -> bool {
+    if e.field.value.len - (e.field.selection.end() - e.field.selection.start()) + text.len > e.max { return false }
+    if e.digits { for c in text.chars() { if c < 48 || c > 57 { return false } } }
+    true
+}
+
+/// The window's number for a key a field cares about, or 0.
+priv fn code_of(k: ui.KeyIn) -> i32 {
+    match k {
+        .Backspace => 127
+        .Delete => 63272
+        .Space => 32
+        .Left => 63234
+        .Right => 63235
+        .Home => 63273
+        .End => 63275
+        .Char { ch } => ch.to_i32()
+        _ => 0
+    }
+}
+
+/// How a line of text is set.
+@derive(Copy)
+pub struct Line { pub x: f32, pub y: f32, pub w: f32, pub size: f32 = 17.0, pub face: pulse.font.Face = .Regular, pub color: ui.Color, pub hint: ui.Color }
+
+/// Where byte `at` falls, from the start of the text.
+priv fn reach(e: pulse.Edit, p: pulse.Pen, l: pulse.Line, at: u64) -> f32 {
+    if e.secret { dots(e.field.value[0..at]) * l.size * 0.62 } else { p.run(e.field.value[0..at], l.size, l.face) }
+}
+priv fn dots(s: str) -> f32 {
+    let n: f32 = 0.0
+    for _ in s.chars() { n += 1.0 }
+    n
+}
+priv fn bytes_of(c: u32) -> u64 { if c < 128 { 1 } else if c < 2048 { 2 } else if c < 65536 { 3 } else { 4 } }
+/// The byte nearest `x` points into the text.
+priv fn nearest(e: pulse.Edit, p: pulse.Pen, l: pulse.Line, x: f32) -> u64 {
+    let at: u64 = 0
+    let last: f32 = 0.0
+    for c in e.field.value.chars() {
+        let next = reach(e, p, l, at + bytes_of(c))
+        if x < (last + next) * 0.5 { return at }
+        at += bytes_of(c)
+        last = next
+    }
+    at
+}
+
+/// Handles the mouse and paints the text, its selection and a caret that glides. `hint` shows while empty.
+/// Answers where the caret stands, for pieces that decorate it.
+pub fn Edit.paint(mut e: pulse.Edit, mut p: pulse.Pen, f: pulse.Frame, l: pulse.Line, hint: str) -> f32 {
+    if f.key == .None {
+        let at = f.x - l.x + e.slide
+        if f.press && f.within(l.x - 24.0, l.y - 36.0, l.w + 48.0, 72.0) {
+            let to = nearest(e, p, l, at)
+            e.field.press(to, at, false, (f.clock * 1000000000.0).to_u64())
+            e.moved = f.clock
+        } else if f.down {
+            let to = nearest(e, p, l, at)
+            e.field.drag(to)
+        }
+        if f.release { e.field.release() }
+    }
+    let caret = reach(e, p, l, e.field.selection.caret)
+    let full = reach(e, p, l, e.field.value.len)
+    if caret - e.slide > l.w - 3.0 { e.slide = caret - l.w + 3.0 }
+    if caret < e.slide { e.slide = caret }
+    e.slide = pulse.clamp(e.slide, 0.0, pulse.max(full - l.w + 3.0, 0.0))
+    let left = l.x - e.slide
+    p.save()
+    p.clip_box(l.x - 2.0, l.y - l.size, l.w + 4.0, l.size * 2.0, 0.0)
+    if f.focus && !e.field.selection.empty() {
+        let a = left + reach(e, p, l, e.field.selection.start())
+        let b = left + reach(e, p, l, e.field.selection.end())
+        p.box(a, l.y - l.size * 0.72, b - a, l.size * 1.44, 4.0, pulse.fade(p.theme.accent, 0.55))
+    }
+    if e.field.value.len == 0 {
+        p.type_at(hint, l.x, l.y + l.size * 0.355, l.size, l.face, .Left, .Solid(l.hint))
+    } else if e.secret {
+        let n = dots(e.field.value).to_u64()
+        for i in 0..n { p.dot(left + (i.to_f32() + 0.42) * l.size * 0.62, l.y, l.size * 0.2, l.color) }
+    } else {
+        p.type_at(e.field.value, left, l.y + l.size * 0.355, l.size, l.face, .Left, .Solid(l.color))
+    }
+    let at = l.x + e.x.go(f, caret - e.slide, 520.0, 38.0)
+    if f.focus && (f.still || f.clock - e.moved < 0.5 || pulse.wrap(f.clock - e.moved, 1.06) < 0.56) {
+        p.box(at, l.y - l.size * 0.66, 2.0, l.size * 1.32, 1.0, p.theme.bright)
+    }
+    p.restore()
+    at
+}
+
+/// Something, one @, something, a dot, and at least two letters after it.
+pub fn is_mail(s: str) -> bool {
+    let at: u64 = 0
+    let dot: u64 = 0
+    let ats: u64 = 0
+    for i in 0..s.len {
+        let c = s.byte(i)
+        if c <= 32 { return false }
+        if c == '@' {
+            ats += 1
+            at = i
+        }
+        if c == '.' { dot = i }
+    }
+    ats == 1 && at > 0 && dot > at + 1 && dot + 2 < s.len
+}

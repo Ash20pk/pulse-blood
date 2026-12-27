@@ -1,0 +1,39 @@
+namespace pulse.buttons
+
+/// Comet border: three comets race round the edge, faster when you come near.
+pub struct Comet {
+    pub label: str = "Go premium"
+    pub tints: [u32; 3] = [0xff5262, 0xffb36b, 0xc86bff]
+    at: f32 = 0.0
+    speed: pulse.Spring = pulse.Spring {}
+    age: f32 = 99.0
+}
+
+impl pulse.Piece for Comet {
+    fn frame(mut s: Comet, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let near = f.hit(220.0, 68.0)
+        let hit = f.click && near
+        if hit { s.age = 0.0 }
+        let v = s.speed.go(f, if near { 1.1 } else { 0.32 }, 40.0, 11.0)
+        if !f.still { s.at = pulse.wrap(s.at + f.dt * (v + (if s.age < 0.7 { 2.4 } else { 0.0 })), 1.0) }
+        let x = f.cx - 110.0
+        let y = f.cy - 34.0
+        p.box(x, y, 220.0, 68.0, 24.0, pulse.hex(0x1a131d))
+        p.stroke_with(2.0, pulse.hex(0x41344a))
+        for j in 0..3u64 {
+            let c = pulse.hex(s.tints[j])
+            let head = s.at + j.to_f32() / 3.0
+            for k in 0..45u64 {
+                let i = 44 - k
+                let u = 1.0 - i.to_f32() / 45.0
+                let q = pulse.rim(head - i.to_f32() * 0.0062, x, y, 220.0, 68.0, 24.0)
+                p.dot(q.x, q.y, 1.0 + u * 2.6, pulse.fade(if i < 3 { pulse.hex(0xffffff) } else { c }, pulse.pow(u, 1.7)))
+            }
+            let q = pulse.rim(head, x, y, 220.0, 68.0, 24.0)
+            p.glow(q.x, q.y, 30.0, pulse.fade(c, 0.4))
+        }
+        p.tx(s.label, f.cx, f.cy, 17.0, p.theme.text)
+        if hit { .Fired } else { .Idle }
+    }
+}

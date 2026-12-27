@@ -1,0 +1,83 @@
+namespace pulse.inputs
+
+pub struct Chip { pub label: str, size: pulse.Spring = pulse.Spring.at(0.4) }
+
+/// Popping chips: Enter adds one, a click pops it.
+pub struct Chips {
+    pub hint: str = "Add a tag"
+    pub items: Vec<pulse.inputs.Chip> = [Chip { label: "design" }, Chip { label: "motion" }, Chip { label: "liquid" }, Chip { label: "springs" }]
+    pub text: pulse.Edit = pulse.Edit { max: 24 }
+    pub tints: [u32; 4] = [0xcf1b2b, 0x7a2bd0, 0xa3441a, 0x2f62c4]
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Chips {
+    fn frame(mut s: Chips, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let out: pulse.Out = .Idle
+        let _ = s.text.feed(mut p, f)
+        if f.key == .Enter && s.text.len() > 0 {
+            s.items.push(Chip { label: s.text.text().to_owned() })
+            s.text.set("")
+            out = .Fired
+        } else if f.key == .Back && s.text.len() == 0 && s.items.len() > 0 {
+            s.items.truncate(s.items.len() - 1)
+        }
+        if f.cue && f.beat % 2 == 1 {
+            if s.items.len() > 4 { s.items.truncate(4) } else { s.items.push(Chip { label: "glow" }) }
+        }
+        let w = pulse.min(540.0, f.w * 0.92)
+        let left = f.cx - w * 0.5
+        // Two passes: count the rows, then paint into a box that fits them.
+        let rows: f32 = 1.0
+        let x: f32 = 14.0
+        for c in s.items {
+            let cw = p.run(c.label, 15.0, .Semibold) + 34.0
+            if x + cw > w - 14.0 && x > 14.0 {
+                rows += 1.0
+                x = 14.0
+            }
+            x += cw + 9.0
+        }
+        if x + 110.0 > w - 14.0 { rows += 1.0 }
+        let h = pulse.max(116.0, rows * 53.0 + 19.0)
+        let top = f.cy - h * 0.5
+        p.panel(left, top, w, h, 24.0, pulse.hex(0x1d1822), 1.5, if f.focus { p.theme.bright } else { pulse.hexa(0x4a4152, 0.0) })
+        x = 14.0
+        let y = top + 36.0
+        let gone: Option<u64> = .None
+        for i in 0..s.items.len() {
+            let cw = p.run(s.items[i].label, 15.0, .Semibold) + 34.0
+            if x + cw > w - 14.0 && x > 14.0 {
+                x = 14.0
+                y += 53.0
+            }
+            let k = s.items[i].size.go(f, 1.0, 260.0, 13.0)
+            let mid = left + x + cw * 0.5
+            let over = f.within(left + x, y - 22.0, cw, 44.0)
+            let tint = pulse.hex(s.tints[i % 4])
+            p.save()
+            p.about(mid, y, 0.0, k)
+            p.box(left + x, y - 22.0, cw, 44.0, 22.0, if over { pulse.mix(tint, pulse.hex(0xffffff), 0.16) } else { tint })
+            p.tx(s.items[i].label, mid, y, 15.0, p.theme.text)
+            p.restore()
+            if over && f.click && f.key == .None {
+                gone = .Some(i)
+                s.sparks.boom(f, mid, y, 26, 230.0, 40.0)
+            }
+            x += cw + 9.0
+        }
+        if x + 110.0 > w - 14.0 {
+            x = 14.0
+            y += 53.0
+        }
+        let _ = s.text.paint(mut p, f, pulse.Line { x: left + x + 12.0, y, w: w - x - 40.0, size: 15.0, color: p.theme.text, hint: p.theme.muted }, s.hint)
+        s.sparks.paint(mut p, f, 420.0, p.theme.bright)
+        if gone is .Some(i) {
+            let kept: Vec<pulse.inputs.Chip> = []
+            for k in 0..s.items.len() { if k != i { kept.push(s.items[k].clone()) } }
+            s.items = move kept
+            out = pulse.Out.Pick { ix: i }
+        }
+        out
+    }
+}

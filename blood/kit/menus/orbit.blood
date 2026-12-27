@@ -1,0 +1,82 @@
+namespace pulse.menus
+
+pub struct Moon { pub icon: str, pub label: str, pub color: u32 }
+
+const SIXTH: f32 = 1.0471976
+
+/// Orbit menu: click a planet to bring it forward. Left and Right turn the ring.
+pub struct Orbit {
+    pub items: [pulse.menus.Moon; 6] = [
+        pulse.menus.Moon { icon: pulse.icons.HOME, label: "Home", color: 0xcf1b2b }
+        pulse.menus.Moon { icon: pulse.icons.SEARCH, label: "Search", color: 0x2f62c4 }
+        pulse.menus.Moon { icon: pulse.icons.BELL, label: "Alerts", color: 0xb0501a }
+        pulse.menus.Moon { icon: pulse.icons.USER, label: "You", color: 0x8a2a6d }
+        pulse.menus.Moon { icon: pulse.icons.MIC, label: "Voice", color: 0x5a3fa6 }
+        pulse.menus.Moon { icon: pulse.icons.HEART, label: "Saved", color: 0xb3203f }
+    ]
+    turn: f32 = 0.0
+    u: pulse.Spring = pulse.Spring {}
+}
+
+/// Which planet is nearest at turn `r`.
+priv fn nearest(r: f32) -> u64 { pulse.wrap(pulse.floor((pulse.PI * 0.5 - r) / SIXTH + 0.5) + 0.1, 6.0).to_u64() % 6 }
+
+impl pulse.Piece for Orbit {
+    fn frame(mut s: Orbit, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if f.demo() { s.turn += f.dt * 0.55 }
+        let rx = pulse.min(230.0, f.w * 0.5 - 44.0)
+        let picked = false
+        if f.click && f.key == .None {
+            // The nearest planet wins where two overlap.
+            let best: f32 = -2.0
+            let hit: u64 = 6
+            for i in 0..6u64 {
+                let a = s.u.x + i.to_f32() * SIXTH
+                let z = pulse.sin(a)
+                if z > best && pulse.hypot(f.x - f.cx - pulse.cos(a) * rx, f.y - f.cy - z * 58.0) < 30.0 * (0.72 + 0.36 * z) {
+                    best = z
+                    hit = i
+                }
+            }
+            if hit < 6 {
+                let to = pulse.PI * 0.5 - hit.to_f32() * SIXTH
+                s.turn = to + pulse.floor((s.turn - to) / pulse.TAU + 0.5) * pulse.TAU
+                picked = true
+            }
+        }
+        if f.key == .Left || f.key == .Right {
+            let to = pulse.PI * 0.5 - nearest(s.turn).to_f32() * SIXTH
+            s.turn = to + pulse.floor((s.turn - to) / pulse.TAU + 0.5) * pulse.TAU + (if f.key == .Left { SIXTH } else { 0.0 - SIXTH })
+            picked = true
+        }
+        let r = s.u.go(f, s.turn, 46.0, 8.0)
+        for i in 0..3u64 {
+            let k: f32 = if i == 0 { 1.0 } else if i == 1 { 0.72 } else { 1.24 }
+            p.oval_line(f.cx, f.cy, rx * k, 58.0 * k, 0.0, 0.0, pulse.TAU, 1.4, if i == 0 { pulse.hex(0x5a3a48) } else { pulse.hex(0x2a2430) })
+        }
+        for side in 0..2u64 {
+            if side == 1 {
+                p.dot_paint(f.cx, f.cy, 80.0, pulse.radial(f.cx, f.cy, 80.0, pulse.ramp3(pulse.hex(0xff8a5c), 0.35, pulse.fade(p.theme.accent, 0.6), pulse.fade(p.theme.accent, 0.0))))
+                p.dot(f.cx, f.cy, 33.0 + pulse.sin(f.t * 2.0) * 1.5, p.theme.card)
+                p.tx(s.items[nearest(r)].label, f.cx, f.cy, 15.0, p.theme.text)
+            }
+            for i in 0..6u64 {
+                let a = r + i.to_f32() * SIXTH
+                let z = pulse.sin(a)
+                if (z > 0.0) != (side == 1) { continue }
+                let k = 0.72 + 0.36 * z
+                for j in 1..16u64 {
+                    let q = a - j.to_f32() * 0.035
+                    let left = 1.0 - j.to_f32() / 16.0
+                    p.dot(f.cx + pulse.cos(q) * rx, f.cy + pulse.sin(q) * 58.0, left * 20.0 * k, pulse.fade(p.theme.accent, left * 0.25 * (0.5 + k * 0.5)))
+                }
+                let x = f.cx + pulse.cos(a) * rx
+                let y = f.cy + z * 58.0
+                let far = 0.4 * (1.0 - z) * 0.5
+                p.orb(x, y, 28.0 * k, pulse.mix(pulse.hex(s.items[i].color), p.theme.card, far))
+                p.icon(s.items[i].icon, x, y, 22.0 * k, 16.0, 1.5, pulse.fade(p.theme.text, 1.0 - far))
+            }
+        }
+        if picked { pulse.Out.Pick { ix: nearest(s.turn) } } else { .Idle }
+    }
+}

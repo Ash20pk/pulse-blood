@@ -1,0 +1,15 @@
+/// Line icons in a 16 by 16 box, for `Pen.icon`.
+namespace pulse.icons
+
+pub const HOME: str = "M2 7.5 8 2.5l6 5V14H2Z"
+pub const SEARCH: str = "M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM10.3 10.3 14 14"
+pub const BELL: str = "M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3ZM7 14.5h2"
+pub const USER: str = "M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2.5 14a5.5 5.5 0 0 1 11 0"
+pub const MIC: str = "M8 10a2 2 0 0 0 2-2V4a2 2 0 1 0-4 0v4a2 2 0 0 0 2 2ZM4 8a4 4 0 0 0 8 0M8 12v2"
+pub const UP: str = "M4 10l4-4 4 4"
+pub const DOWN: str = "M4 6l4 4 4-4"
+pub const HEART: str = "M8 13.5S2 10 2 5.8A3.2 3.2 0 0 1 8 4.3a3.2 3.2 0 0 1 6 1.5C14 10 8 13.5 8 13.5Z"
+pub const PLUS: str = "M8 3v10M3 8h10"
+pub const MAIL: str = "M2 3.5h12v9H2ZM2 4l6 5 6-5"
+pub const CAMERA: str = "M2 4.5h3l1-1.5h4l1 1.5h3v8H2ZM8 10.5a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6Z"
+pub const NOTE: str = "M6 12V3.5l7-1V11M6 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM13 11a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z"

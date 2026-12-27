@@ -1,0 +1,43 @@
+namespace pulse.content
+
+/// Paper accordion: it folds like a letter.
+pub struct Fold {
+    pub title: str = "Read the letter"
+    pub items: [str; 3] = ["Dear interface,", "you deserve to be felt.", "Yours, Blood"]
+    pub open: bool = true
+    turn: pulse.Spring = pulse.Spring {}
+    u: [pulse.Spring; 3] = [pulse.Spring {}; 3]
+}
+
+impl pulse.Piece for Fold {
+    fn frame(mut s: Fold, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let x = f.cx - 125.0
+        let y = f.cy - 82.0
+        let hit = f.click && (f.key != .None || f.within(x, y, 250.0, 50.0))
+        if hit || (f.cue && f.beat % 3 == 0) { s.open = !s.open }
+        let low = y + 50.0
+        for i in 0..3u64 {
+            // Each sheet waits for the one it hangs from: opening runs down, closing runs back up.
+            let ready = if s.open { i == 0 || s.u[i - 1].x > 0.55 } else { i == 2 || s.u[i + 1].x < 0.45 }
+            let to: f32 = if s.open == ready { 1.0 } else { 0.0 }
+            let u = s.u[i].go(f, if f.still { if s.open { 1.0 } else { 0.0 } } else { to }, 150.0, 13.0)
+            if u < 0.02 { continue }
+            let lean = (1.0 - u) * pulse.PI * 0.5
+            p.save()
+            p.tilt(f.cx, low, 0.0 - lean, 0.0, 700.0, 0.0)
+            p.box(x, low, 250.0, 38.0, 0.0, pulse.mix(pulse.hex(if i % 2 == 0 { 0xfaf5f6 } else { 0xeadfe2 }), pulse.hex(0x5a4f5e), pulse.unit(1.0 - u) * 0.7))
+            p.say(s.items[i], x + 16.0, low + 19.0, 15.0, .Left, pulse.hex(0x100e12))
+            p.restore()
+            low += 38.0 * pulse.cos(lean)
+        }
+        p.box_ends(x, y, 250.0, 50.0, 14.0, 0.0, p.theme.accent)
+        p.bold(s.title, x + 16.0, y + 25.0, 15.0, .Left, p.theme.text)
+        p.save()
+        p.about(x + 225.0, y + 25.0, s.turn.go(f, if s.open { pulse.PI } else { 0.0 }, 150.0, 13.0), 1.0)
+        p.seg(x + 220.0, y + 22.5, x + 225.0, y + 27.5, 1.8, p.theme.text)
+        p.seg(x + 225.0, y + 27.5, x + 230.0, y + 22.5, 1.8, p.theme.text)
+        p.restore()
+        if f.focus { p.box_line(x - 4.0, y - 4.0, 258.0, 58.0, 18.0, 2.0, p.theme.glow) }
+        if hit { pulse.Out.On { on: s.open } } else { .Idle }
+    }
+}

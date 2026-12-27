@@ -1,0 +1,11 @@
+name: Idea for a piece
+description: A new piece, or one from the kit you want in React
+labels: [piece]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: What it does, description: "What does someone do, and what happens? For one already in the kit, its name is enough." }
+    validations: { required: true }
+  - type: checkboxes
+    id: help
+    attributes: { label: Building it, options: [{ label: I'd like to build this myself }] }

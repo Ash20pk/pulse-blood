@@ -1,0 +1,62 @@
+namespace pulse.lists
+
+pub struct Moment { pub year: str, pub name: str }
+
+/// Charged timeline: energy jumps between moments.
+pub struct Times {
+    pub items: [pulse.lists.Moment; 5] = [
+        pulse.lists.Moment { year: "1998", name: "Spark" }
+        pulse.lists.Moment { year: "2007", name: "Touch" }
+        pulse.lists.Moment { year: "2016", name: "Voice" }
+        pulse.lists.Moment { year: "2023", name: "Prompt" }
+        pulse.lists.Moment { year: "2026", name: "Blood" }
+    ]
+    /// 0..1 along the line.
+    pub value: f32 = 0.5
+    held: bool = false
+    u: pulse.Spring = pulse.Spring {}
+    dice: pulse.Dice = pulse.Dice.new(66)
+    /// How far each of the two bolts strays at each bend, redrawn fourteen times a second.
+    jolt: [f32; 96] = [0.0; 96]
+    age: f32 = 1.0
+}
+
+impl pulse.Piece for Times {
+    fn frame(mut s: Times, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let w = pulse.min(580.0, f.w - 60.0)
+        let x = f.cx - w * 0.5
+        let was = s.value
+        if f.key == .Right || f.key == .Up { s.value = pulse.min(1.0, (pulse.floor(s.value * 4.0 + 0.01) + 1.0) / 4.0) }
+        else if f.key == .Left || f.key == .Down { s.value = pulse.max(0.0, (0.0 - pulse.floor(s.value * -4.0 + 0.01) - 1.0) / 4.0) }
+        else { s.value = f.slide(mut s.held, s.value, w, 160.0) }
+        let moved = s.value != was
+        if f.demo() { s.value = 0.5 + pulse.sin(f.t * 0.7) * 0.5 }
+        let u = s.u.go(f, s.value, 80.0, 13.0)
+        s.age += f.dt
+        if s.age > 0.07 {
+            s.age = 0.0
+            for i in 0..96u64 { s.jolt[i] = if f.still { 0.0 } else { s.dice.span(-7.5, 7.5) } }
+        }
+        p.seg(x, f.cy, x + w, f.cy, 4.0, pulse.hex(0x3a3142))
+        let n = pulse.clamp(u * 44.0, 2.0, 47.0).to_u64()
+        for b in 0..2u64 {
+            p.start()
+            p.move_to(x, f.cy)
+            for i in 1..n { p.line_to(x + u * w * i.to_f32() / n.to_f32(), f.cy + s.jolt[b * 48 + i]) }
+            p.line_to(x + u * w, f.cy)
+            p.stroke_with(if b == 0 { 3.0 } else { 1.3 }, if b == 0 { p.theme.bright } else { pulse.hex(0xffd9dc) })
+        }
+        for i in 0..5u64 {
+            let q = i.to_f32() / 4.0
+            let away = (u - q) * 7.0
+            let d = pulse.exp(0.0 - away * away)
+            let on = u >= q - 0.02
+            p.dot(x + q * w, f.cy, 9.0 + d * 13.0, if on { p.theme.accent } else { pulse.hex(0x4a4152) })
+            p.dot(x + q * w, f.cy, 4.0 + d * 4.0, pulse.hex(0xffffff))
+            p.tx(s.items[i].year, x + q * w, f.cy - 34.0 - d * 15.0, 15.0 + d * 17.0, if on { p.theme.text } else { pulse.hex(0xb7afbb) })
+            if d > 0.02 { p.tx(s.items[i].name, x + q * w, f.cy + 46.0, 19.0, pulse.hexa(0xff97a0, pulse.unit(d * 1.2))) }
+        }
+        p.glow(x + u * w, f.cy, 48.0, pulse.hexa(0xff5a64, 0.6))
+        if moved { pulse.Out.Value { v: s.value } } else { .Idle }
+    }
+}

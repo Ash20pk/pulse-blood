@@ -1,0 +1,84 @@
+namespace pulse.charts
+
+const POINTS: u64 = 760
+/// Which points talk to each other.
+const CALLS: [(u64, u64); 5] = [(40, 520), (130, 700), (300, 90), (610, 220), (450, 710)]
+
+@derive(Copy)
+struct Spot { x: f32, y: f32, z: f32 }
+
+/// Signal globe: drag to spin it.
+pub struct Globe {
+    turn: f32 = 0.4
+    speed: f32 = 0.25
+    last: f32 = 0.0
+    held: bool = false
+    spots: Vec<pulse.charts.Spot> = []
+}
+
+/// Where a point lands on screen, and how near it is (-1 to 1).
+priv fn cast(f: pulse.Frame, q: pulse.charts.Spot, c: f32, s: f32, k: f32) -> pulse.charts.Spot {
+    let a = q.x * c + q.z * s
+    let b = q.z * c - q.x * s
+    // The axis leans 0.35 toward you.
+    pulse.charts.Spot { x: f.cx + a * 94.0 * k, y: f.cy - (q.y * 0.9394 - b * 0.3429) * 94.0 * k, z: q.y * 0.3429 + b * 0.9394 }
+}
+
+impl pulse.Piece for Globe {
+    fn frame(mut s: Globe, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        while s.spots.len() < POINTS {
+            let i = s.spots.len().to_f32()
+            let y = 1.0 - i / 759.0 * 2.0
+            let q = pulse.sqrt(pulse.max(0.0, 1.0 - y * y))
+            s.spots.push(pulse.charts.Spot { x: pulse.cos(i * 2.39996) * q, y, z: pulse.sin(i * 2.39996) * q })
+        }
+        if f.press && f.key == .None && f.hit(210.0, 210.0) {
+            s.held = true
+            s.last = f.x
+        }
+        if s.held {
+            let d = f.x - s.last
+            s.turn += d * 0.01
+            s.speed = s.speed * 0.6 + d * 0.01 / pulse.max(f.dt, 0.004) * 0.4
+            s.last = f.x
+        } else {
+            if f.key == .Right { s.speed = 2.5 }
+            if f.key == .Left { s.speed = -2.5 }
+            if f.still {
+                if f.key == .Right { s.turn += 0.5 }
+                if f.key == .Left { s.turn -= 0.5 }
+            } else {
+                s.speed += (0.25 - s.speed) * pulse.min(1.0, f.dt)
+                s.turn += s.speed * f.dt
+            }
+        }
+        if !f.down { s.held = false }
+        let c = pulse.cos(s.turn)
+        let k = pulse.sin(s.turn)
+        for i in 0..POINTS {
+            let q = cast(f, s.spots[i], c, k, 1.0)
+            let z = (q.z + 1.0) * 0.5
+            // Points round the back are too faint to see: skip them.
+            if z < 0.16 { continue }
+            p.speck(q.x, q.y, 1.0 + z * 1.3, if z > 0.93 { p.theme.text } else { pulse.fade(p.theme.soft, 0.03 + z * z * 0.7) })
+        }
+        for i in 0..5u64 {
+            let (from, to) = CALLS[i]
+            let a = s.spots[from]
+            let b = s.spots[to]
+            let head = pulse.wrap(f.t * 0.35 + i.to_f32() * 0.23, 1.35)
+            for j in 0..40u64 {
+                let u = head - j.to_f32() * 0.009
+                if u < 0.0 || u > 1.0 { continue }
+                let x = pulse.lerp(a.x, b.x, u)
+                let y = pulse.lerp(a.y, b.y, u)
+                let z = pulse.lerp(a.z, b.z, u)
+                let l = pulse.max(pulse.sqrt(x * x + y * y + z * z), 0.001)
+                let q = cast(f, pulse.charts.Spot { x: x / l, y: y / l, z: z / l }, c, k, 1.0 + pulse.sin(u * pulse.PI) * 0.2)
+                let seen: f32 = (1.0 - j.to_f32() / 40.0) * (if q.z > -0.15 { 1.0 } else { 0.08 })
+                p.speck(q.x, q.y, if j < 3 { 3.2 } else { 2.2 }, if j < 3 { pulse.fade(p.theme.text, seen) } else { pulse.fade(p.theme.bright, seen) })
+            }
+        }
+        .Idle
+    }
+}

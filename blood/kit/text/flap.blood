@@ -1,0 +1,85 @@
+namespace pulse.text
+
+const FLAPS: u64 = 13
+
+/// Split-flap: every letter clatters into place. Click for the next message.
+pub struct Flap {
+    /// Up to thirteen letters each.
+    pub items: Vec<str> = ["NOW BOARDING", "GATE 7 OPEN", "SHIPPED TODAY", "STAY CURIOUS"]
+    pub at: u64 = 0
+    was: u64 = 0
+    age: f32 = 9.0
+}
+
+/// Shows another message, letter by letter.
+pub fn Flap.say(mut s: pulse.text.Flap, text: str) {
+    let n = s.items.len()
+    let old: str = if n > 0 { s.items[s.at % n].clone() } else { "" }
+    if old == text { return }
+    s.items.clear()
+    s.items.push(move old)
+    s.items.push(text.clone())
+    s.was = 0
+    s.at = 1
+    s.age = 0.0
+}
+
+/// The letters of a message, padded with spaces.
+priv fn spread(text: str) -> [u32; 13] {
+    let out: [u32; 13] = [32; 13]
+    let i: u64 = 0
+    for c in text.chars() {
+        let code: u32 = c
+        if i < FLAPS { out[i] = code }
+        i += 1
+    }
+    out
+}
+/// Half a flap showing `c`, squashed to `k` of its height as it turns.
+priv fn leaf(mut p: pulse.Pen, x: f32, y: f32, w: f32, c: u32, top: bool, k: f32) {
+    if k < 0.02 { return }
+    p.save()
+    p.shift(x, y)
+    p.zoom(1.0, k)
+    p.clip_box(w * -0.5, if top { -34.0 } else { 0.5 }, w, 33.5, 0.0)
+    p.box(w * -0.5 + 2.0, -34.0, w - 4.0, 68.0, 7.0, pulse.hex(if top { 0x2f2737 } else { 0x241d2a }))
+    if c != 32 { p.letter(c, 0.0, w * 0.305, w * 0.86, .Semibold, p.theme.text) }
+    p.restore()
+}
+
+impl pulse.Piece for Flap {
+    fn frame(mut s: Flap, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let n = s.items.len()
+        if n == 0 { return .Idle }
+        s.age += f.dt
+        let hit = f.click
+        if hit || (f.cue && f.beat % 2 == 0) {
+            s.was = s.at % n
+            s.at = (s.at + 1) % n
+            s.age = 0.0
+        }
+        let a = spread(s.items[s.at % n])
+        let b = spread(s.items[s.was % n])
+        let w = pulse.min(44.0, (f.w - 40.0) / 13.0)
+        for i in 0..FLAPS {
+            let v = i.to_f32()
+            let x = f.cx + (v - 6.0) * w
+            if s.age >= 0.45 + v * 0.07 || f.still {
+                leaf(mut p, x, f.cy, w, a[i], true, 1.0)
+                leaf(mut p, x, f.cy, w, a[i], false, 1.0)
+                continue
+            }
+            let q = s.age * 13.0 + v
+            let k = pulse.floor(q)
+            let turn = q - k
+            let now = any(k, v)
+            let old = if s.age * 13.0 < 1.0 { b[i] } else { any(k - 1.0, v) }
+            leaf(mut p, x, f.cy, w, now, true, 1.0)
+            leaf(mut p, x, f.cy, w, old, false, 1.0)
+            if turn < 0.5 { leaf(mut p, x, f.cy, w, old, true, 1.0 - turn * 2.0) } else { leaf(mut p, x, f.cy, w, now, false, turn * 2.0 - 1.0) }
+        }
+        if hit { pulse.Out.Pick { ix: s.at } } else { .Idle }
+    }
+}
+/// A letter to flick past, always the same for flap `i` at turn `k`.
+priv fn any(k: f32, i: f32) -> u32 { 65 + pulse.min(25.0, pulse.hash(k * 7.0 + i) * 26.0).to_u32() }

@@ -1,0 +1,54 @@
+namespace pulse.media
+
+/// How wide a block is in each wave; the last wave is the picture itself.
+const GRAIN: [f32; 5] = [47.0, 24.0, 12.0, 6.0, 1.0]
+
+/// Pixel reveal: detail arrives in waves. Click to load it again.
+pub struct Pix { pub look: u64 = 3, age: f32 = 0.0 }
+
+impl pulse.Piece for Pix {
+    fn frame(mut s: Pix, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        s.age += f.dt
+        let hit = f.click && f.hit(280.0, 190.0)
+        if hit || (f.cue && f.beat % 3 == 0) { s.age = 0.0 }
+        let t: f32 = if f.still { 9.0 } else { s.age }
+        let x = f.cx - 140.0
+        let y = f.cy - 94.0
+        p.save()
+        p.clip_box(x, y, 280.0, 188.0, 20.0)
+        for j in 0..5u64 {
+            let u: f32 = if j == 0 { 1.0 } else { pulse.unit((t - j.to_f32() * 0.42) / 0.5) }
+            // Nothing to draw before it starts, nor once the next wave has covered it.
+            if u <= 0.0 || (j < 4 && (t - (j + 1).to_f32() * 0.42) / 0.5 >= 1.0) { continue }
+            let far = u * 180.0
+            if j == 4 {
+                if u < 1.0 {
+                    p.save()
+                    p.start()
+                    p.arc_to(f.cx, f.cy, far, 0.0, pulse.TAU)
+                    p.close()
+                    p.clip()
+                    p.view(s.look, x, y, 280.0, 188.0)
+                    p.restore()
+                } else { p.view(s.look, x, y, 280.0, 188.0) }
+            } else {
+                let size = GRAIN[j]
+                let across = pulse.ceil(280.0 / size).to_u64()
+                let down = pulse.ceil(188.0 / size).to_u64()
+                for r in 0..down {
+                    for c in 0..across {
+                        let bx = c.to_f32() * size
+                        let by = r.to_f32() * size
+                        let dx = bx + size * 0.5 - 140.0
+                        let dy = by + size * 0.5 - 94.0
+                        if j > 0 && dx * dx + dy * dy > far * far { continue }
+                        p.slab(x + bx, x + bx + size, y + by, y + by, y + by + size, y + by + size, pulse.view_at(s.look, pulse.unit((bx + size * 0.5) / 280.0), pulse.unit((by + size * 0.5) / 188.0), 280.0 / 188.0))
+                    }
+                }
+            }
+            if j > 0 && u < 1.0 { p.ring(f.cx, f.cy, far, 2.5, pulse.hexa(0xffffff, (1.0 - u) * 0.8)) }
+        }
+        p.restore()
+        if hit { .Fired } else { .Idle }
+    }
+}

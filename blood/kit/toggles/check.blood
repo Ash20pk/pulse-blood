@@ -1,0 +1,44 @@
+namespace pulse.toggles
+
+pub struct Todo { pub label: str, pub on: bool = false, u: pulse.Spring = pulse.Spring {}, line: pulse.Spring = pulse.Spring {} }
+
+/// Splash checklist: each tick lands with a splash and strikes its line.
+pub struct Check {
+    pub items: Vec<pulse.toggles.Todo> = [Todo { label: "Sketch the idea", on: true }, Todo { label: "Make it move" }, Todo { label: "Ship it" }]
+    /// The row the keyboard is on.
+    at: u64 = 0
+    sparks: pulse.Burst = pulse.Burst {}
+}
+
+impl pulse.Piece for Check {
+    fn frame(mut s: Check, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let out: pulse.Out = .Idle
+        let n = s.items.len()
+        let x = f.cx - 130.0
+        let top = f.cy - n.to_f32() * 26.0
+        if n > 0 && f.key == .Down { s.at = (s.at + 1) % n }
+        if n > 0 && f.key == .Up { s.at = (s.at + n - 1) % n }
+        for i in 0..n {
+            let y = top + i.to_f32() * 52.0 + 26.0
+            let hit = if f.key == .None { f.tapped(x, y - 24.0, 260.0, 48.0) } else { f.click && i == s.at }
+            if hit || (f.cue && f.beat % n == i) {
+                s.items[i].on = !s.items[i].on
+                if s.items[i].on { s.sparks.boom(f, x + 22.0, y, 22, 220.0, 40.0) }
+                if hit { out = pulse.Out.Pick { ix: i } }
+            }
+            let on = s.items[i].on
+            let u = s.items[i].u.go(f, if on { 1.0 } else { 0.0 }, 200.0, 12.0)
+            let l = pulse.unit(s.items[i].line.go(f, if on { 1.0 } else { 0.0 }, 70.0, 16.0))
+            if f.focus && i == s.at { p.box_line(x, y - 24.0, 260.0, 48.0, 12.0, 1.5, pulse.fade(p.theme.glow, 0.7)) }
+            p.save()
+            p.about(x + 22.0, y, u * -0.2, 1.0 + pulse.sin(pulse.unit(u) * pulse.PI) * 0.15)
+            p.panel(x + 8.0, y - 14.0, 28.0, 28.0, 10.0, pulse.mix(p.theme.card, p.theme.accent, u), 2.0, pulse.mix(pulse.hex(0x6b5f72), p.theme.accent, u))
+            p.tick(x + 22.0, y, 9.0, u, 2.6, pulse.hex(0xffffff))
+            p.restore()
+            p.say(s.items[i].label, x + 50.0, y, 17.0, .Left, pulse.mix(p.theme.text, pulse.hex(0x8d8592), l))
+            if l > 0.01 { p.box(x + 50.0, y - 1.0, p.run(s.items[i].label, 17.0, .Regular) * l, 2.0, 1.0, p.theme.bright) }
+        }
+        s.sparks.paint(mut p, f, 480.0, p.theme.bright)
+        out
+    }
+}

@@ -1,0 +1,28 @@
+namespace pulse.loaders
+
+/// Atom loader: three orbits, one core.
+pub struct Atom { pub speed: f32 = 1.0 }
+
+impl pulse.Piece for Atom {
+    fn frame(mut s: Atom, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let t = f.t * s.speed
+        for i in 0..3u64 {
+            let n = i.to_f32()
+            p.save()
+            p.shift(f.cx, f.cy)
+            p.spin(n * 1.0472 + t * 0.25)
+            p.oval_line(0.0, 0.0, 88.0, 30.0, 0.0, 0.0, pulse.TAU, 1.6, pulse.hex(0x4a4152))
+            let a = t * (3.0 + n * 0.6) + n * 2.0
+            for j in 0..27u64 {
+                let k = 26.0 - j.to_f32()
+                let q = a - k * 0.045
+                p.dot(pulse.cos(q) * 88.0, pulse.sin(q) * 30.0, 6.0 - k * 0.19, if j == 26 { pulse.hex(0xffffff) } else { pulse.fade(p.theme.bright, 0.6 * (1.0 - k / 27.0)) })
+            }
+            p.restore()
+        }
+        let k = 1.0 + pulse.pow(pulse.max(0.0, pulse.sin(t * 4.0)), 6.0) * 0.22
+        p.glow(f.cx, f.cy, 56.0 * k, pulse.fade(p.theme.accent, 0.8))
+        p.dot(f.cx, f.cy, 16.0 * k, pulse.hex(0xffffff))
+        .Idle
+    }
+}

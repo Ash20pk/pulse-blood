@@ -1,0 +1,39 @@
+namespace pulse.cards
+
+/// Cube card: four cards in one. A click rolls it on; Left rolls it back.
+pub struct Cube {
+    pub items: [str; 4] = ["Plan", "Draw", "Build", "Ship"]
+    /// Quarter turns so far. The side showing is `turn % 4`.
+    turn: i64 = 0
+    u: pulse.Spring = pulse.Spring {}
+}
+
+const NUMBERS: [str; 4] = ["01", "02", "03", "04"]
+const FACES: [u32; 4] = [0xcf1b2b, 0xf4eef0, 0x5b0f2e, 0xff8a5c]
+const INKS: [u32; 4] = [0xffffff, 0x100e12, 0xffffff, 0x100e12]
+
+/// Which card faces you.
+pub fn Cube.at(s: pulse.cards.Cube) -> u64 { pulse.wrap(s.turn.to_f32() + 0.5, 4.0).to_u64() % 4 }
+
+impl pulse.Piece for Cube {
+    fn frame(mut s: Cube, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let on = (f.click && f.hit(180.0, 180.0)) || f.key == .Right
+        if on || (f.cue && f.beat % 2 == 1) { s.turn += 1 }
+        if f.key == .Left { s.turn -= 1 }
+        let u = s.u.go(f, s.turn.to_f32(), 60.0, 8.5)
+        for i in 0..4u64 {
+            let q = (i.to_f32() - u) * pulse.PI * 0.5
+            p.save()
+            if p.side(f.cx, f.cy, q, 700.0, 85.0, 85.0) {
+                let x = f.cx - 85.0
+                let y = f.cy - 85.0
+                let ink = pulse.hex(INKS[i])
+                p.box(x, y, 170.0, 170.0, 22.0, pulse.mix(pulse.hex(FACES[i]), pulse.hex(0x000000), 0.5 * pulse.unit(1.0 - pulse.cos(q))))
+                p.bold(NUMBERS[i], x + 18.0, y + 45.0, 38.0, .Left, ink)
+                p.say(s.items[i], x + 18.0, y + 141.0, 16.0, .Left, ink)
+            }
+            p.restore()
+        }
+        if on || f.key == .Left { pulse.Out.Pick { ix: s.at() } } else { .Idle }
+    }
+}

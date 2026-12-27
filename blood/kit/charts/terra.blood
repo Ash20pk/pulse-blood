@@ -1,0 +1,60 @@
+namespace pulse.charts
+
+const ROWS: u64 = 25
+const COLS: u64 = 58
+/// The waves never dip further than this below a row's own line: 11 * 1.35.
+const DIP: f32 = 14.9
+
+/// How large a row at depth `v` looks, and the height of its line.
+priv fn scale_at(v: f32) -> f32 { 1.0 / (0.75 + v * 1.5) }
+priv fn line_at(k: f32, h: f32) -> f32 { 62.0 + (h - 84.0) * (k - 0.444) / 0.889 }
+
+/// Data terrain: your pointer raises the ground.
+pub struct Terra {
+    /// How tall the hill under the pointer is.
+    pub peak: f32 = 82.0
+    x: pulse.Spring = pulse.Spring {}
+    z: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Terra {
+    fn frame(mut s: Terra, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let eye = f.eye()
+        let gx = s.x.go(f, (eye.x - f.cx) / (f.w * 0.5), 60.0, 13.0)
+        let gz = s.z.go(f, pulse.unit(1.0 - (eye.y - 50.0) / (f.h - 90.0)), 60.0, 13.0)
+        let ground = p.theme.card
+        p.save()
+        p.clip_box(0.0, 0.0, f.w, f.h, 28.0)
+        for r in 0..ROWS {
+            // Far rows first: each hides what is behind it.
+            let v = (ROWS - 1 - r).to_f32() / 24.0
+            let deep = 0.75 + v * 1.5
+            let k = scale_at(v)
+            let y0 = line_at(k, f.h)
+            // The next row hides everything under its own line, so this one stops just below that.
+            let near = scale_at(v - 1.0 / 24.0)
+            let foot = if r + 1 == ROWS { f.h } else { pulse.min(line_at(near, f.h) + DIP * near + 2.0, f.h) }
+            let away = (v - gz) * (v - gz) * 15.0
+            let cv = v * 7.0 - f.t * 0.9
+            p.start()
+            for i in 0..COLS + 1 {
+                let u = i.to_f32() / 58.0 * 2.0 - 1.0
+                let dx = u - gx * deep * 0.75
+                let e = (pulse.sin(u * 5.0 + f.t * 0.7 + v * 3.0) * pulse.cos(cv + u * 2.0) + pulse.sin(u * 11.0 - v * 9.0 + f.t) * 0.35) * 11.0 + pulse.exp(0.0 - dx * dx * 5.0 - away) * s.peak
+                p.line_to(f.cx + u * f.w * 0.78 * k, y0 - e * k)
+            }
+            let n = p.pts.len()
+            for i in 1..n {
+                let a = p.pts[i - 1]
+                let b = p.pts[i]
+                if b.x < 0.0 || a.x > f.w { continue }
+                p.slab(a.x, b.x, a.y, b.y, foot, foot, ground)
+            }
+            let dim = 0.3 + (1.0 - v) * 0.7
+            p.stroke(0.8 + k * 0.7, pulse.linear(0.0, y0 - 74.0 * k, 0.0, y0 + 9.0, pulse.ramp3(pulse.hexa(0xffffff, dim), 0.35, pulse.fade(p.theme.bright, dim), pulse.hexa(0x5b1722, dim))))
+        }
+        p.box_paint(0.0, f.h - 60.0, f.w, 60.0, 0.0, pulse.down(f.h - 60.0, f.h - 26.0, pulse.fade(ground, 0.0), ground))
+        p.restore()
+        .Idle
+    }
+}

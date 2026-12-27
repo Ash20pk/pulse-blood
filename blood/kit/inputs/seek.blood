@@ -1,0 +1,40 @@
+namespace pulse.inputs
+
+/// Sonar search: it pings until you open it.
+pub struct Seek {
+    pub hint: str = "Search anything"
+    pub text: pulse.Edit = pulse.Edit {}
+    pub open: bool = false
+    wide: pulse.Spring = pulse.Spring {}
+}
+
+impl pulse.Piece for Seek {
+    fn frame(mut s: Seek, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        if s.open { let _ = s.text.feed(mut p, f) }
+        let w = s.wide.go(f, if s.open { 270.0 } else { 62.0 }, 130.0, 13.0)
+        let x = f.cx - w * 0.5
+        let icon = x + 31.0
+        let hit = f.key == .None && f.click && pulse.hypot(f.x - icon, f.y - f.cy) < 31.0
+        if hit || (!s.open && f.click && f.key != .None) || (s.open && f.key == .Escape) || (f.cue && f.beat % 3 == 0) { s.open = !s.open }
+        if !f.still {
+            for i in 0..4u64 {
+                let u = pulse.wrap(f.t * 0.42 + i.to_f32() / 4.0, 1.0)
+                p.ring(icon, f.cy, 31.0 + u * 150.0, 2.4 * (1.0 - u) + 0.4, pulse.fade(p.theme.bright, pulse.pow(1.0 - u, 1.5) * 0.9))
+            }
+            let a = f.t * 1.9
+            for i in 0..16u64 {
+                let q = a - i.to_f32() * 0.05
+                p.tri3(pulse.pt(icon, f.cy), pulse.pt(icon + pulse.cos(q - 0.05) * 150.0, f.cy + pulse.sin(q - 0.05) * 150.0), pulse.pt(icon + pulse.cos(q) * 150.0, f.cy + pulse.sin(q) * 150.0), pulse.hexa(0xff3d4f, 0.12 * (1.0 - i.to_f32() / 16.0)), pulse.hexa(0xff3d4f, 0.07 * (1.0 - i.to_f32() / 16.0)), pulse.hexa(0xff3d4f, 0.07 * (1.0 - i.to_f32() / 16.0)), false)
+            }
+        }
+        p.box(x, f.cy - 31.0, w, 62.0, 31.0, p.theme.accent)
+        p.icon(pulse.icons.SEARCH, icon, f.cy, 24.0, 16.0, 1.5, p.theme.text)
+        if w > 100.0 {
+            p.save()
+            p.dim((w - 100.0) / 140.0)
+            let _ = s.text.paint(mut p, f, pulse.Line { x: x + 62.0, y: f.cy, w: w - 88.0, size: 16.0, color: p.theme.text, hint: pulse.hex(0xffd3d7) }, s.hint)
+            p.restore()
+        }
+        if s.open && f.key == .Enter { .Fired } else if hit { pulse.Out.On { on: s.open } } else { .Idle }
+    }
+}

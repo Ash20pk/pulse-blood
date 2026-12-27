@@ -1,0 +1,101 @@
+namespace pulse.avatars
+
+const INKS: [u32; 6] = [0xcf1b2b, 0x7a2bd0, 0x2f62c4, 0xa3441a, 0x8a2a6d, 0x16794a]
+
+@derive(Copy)
+struct Chip { w: f32, x: f32, y: f32, vx: f32 = 0.0, vy: f32 = 0.0, a: f32 = 0.0 }
+
+/// Tag pile: real weight. Click to pour them again.
+pub struct Tags {
+    pub items: Vec<str> = ["design", "motion", "fast", "springs", "liquid", "new", "open source", "gpu", "mobile", "web", "dark", "beta"]
+    all: Vec<pulse.avatars.Chip> = []
+}
+
+/// One step of falling and bumping, `g` seconds long. `low` is the floor.
+priv fn tumble(mut all: [pulse.avatars.Chip], f: pulse.Frame, g: f32, low: f32) {
+    let n = all.len
+    for i in 0..n {
+        let b = all[i]
+        b.vy += 1000.0 * g
+        if f.over && f.key == .None {
+            let dx = b.x - f.x
+            let dy = b.y - f.y
+            let d = pulse.max(pulse.hypot(dx * 0.6, dy), 1.0)
+            if d < 46.0 {
+                b.vx += dx / d * 2600.0 * g
+                b.vy += dy / d * 3600.0 * g
+            }
+        }
+        b.vx *= 1.0 - 1.6 * g
+        b.x += b.vx * g
+        b.y += b.vy * g
+        if b.y > low {
+            b.y = low
+            b.vy *= -0.3
+            b.vx *= 1.0 - 6.0 * g
+        }
+        let side = b.w * 0.5 + 4.0
+        if b.x < side || b.x > f.w - side {
+            b.x = pulse.clamp(b.x, side, pulse.max(side, f.w - side))
+            b.vx *= -0.5
+        }
+        b.a += (pulse.clamp(b.vx * 0.0016, -0.25, 0.25) - b.a) * g * 9.0
+        all[i] = b
+    }
+    for i in 0..n {
+        for j in i + 1..n {
+            let a = all[i]
+            let b = all[j]
+            let ox = (a.w + b.w) * 0.5 + 3.0 - pulse.abs(a.x - b.x)
+            let oy = 41.0 - pulse.abs(a.y - b.y)
+            if ox <= 0.0 || oy <= 0.0 { continue }
+            // Part them the short way round.
+            if oy < ox {
+                let k: f32 = if a.y < b.y { -0.5 } else { 0.5 }
+                let v = (a.vy + b.vy) * 0.5
+                all[i].y += k * oy
+                all[j].y -= k * oy
+                all[i].vy = v
+                all[j].vy = v
+            } else {
+                let k: f32 = if a.x < b.x { -0.5 } else { 0.5 }
+                all[i].x += k * ox
+                all[j].x -= k * ox
+                all[i].vx = b.vx * 0.6
+                all[j].vx = a.vx * 0.6
+            }
+        }
+    }
+}
+
+impl pulse.Piece for Tags {
+    fn frame(mut s: Tags, mut p: pulse.Pen, f: pulse.Frame) -> pulse.Out {
+        let low = f.h - 68.0
+        let hit = f.click
+        if hit || (f.cue && f.beat % 6 == 5) { s.all.clear() }
+        if s.all.len() != s.items.len() {
+            s.all.clear()
+            for i in 0..s.items.len() {
+                let n = i.to_f32()
+                s.all.push(pulse.avatars.Chip { w: p.width(s.items[i], 16.0, .Semibold) + 34.0, x: 60.0 + pulse.hash(n + 2.0) * (f.w - 120.0), y: low - 10.0 - n * 30.0 })
+            }
+            // With motion reduced they are already lying where they would have landed.
+            if f.still { for _ in 0..400u64 { tumble(mut s.all, f, 0.008, low) } }
+        }
+        if !f.still { for _ in 0..4u64 { tumble(mut s.all, f, pulse.min(f.dt, 0.04) * 0.25, low) } }
+        p.save()
+        p.clip_box(0.0, 0.0, f.w, f.h, 28.0)
+        for i in 0..s.all.len() {
+            let b = s.all[i]
+            if b.y < -30.0 { continue }
+            p.save()
+            p.shift(b.x, b.y)
+            p.spin(b.a)
+            p.box(b.w * -0.5, -19.0, b.w, 38.0, 19.0, pulse.hex(INKS[i % 6]))
+            p.tx(s.items[i], 0.0, 0.0, 16.0, p.theme.text)
+            p.restore()
+        }
+        p.restore()
+        if hit { .Fired } else { .Idle }
+    }
+}
