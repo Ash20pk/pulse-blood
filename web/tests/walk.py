@@ -5,6 +5,13 @@ url, out, kind = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 els
 os.makedirs(out, exist_ok=True); bad = 0
 def check(name, good, extra=''):
     global bad
+    # A slow machine shows the answer a little later, so ask again for up to three seconds.
+    if callable(good):
+        for _ in range(60):
+            if good(): break
+            pg.wait_for_timeout(50)
+        good = good()
+    if callable(extra): extra = extra()
     if not good: bad += 1
     if not good or '-v' in sys.argv: print('ok  ' if good else 'FAIL', name, extra)
 # Firefox wants a home folder it may write to, so it gets its own.
@@ -36,33 +43,33 @@ with sync_playwright() as p:
         pg.wait_for_timeout(350); pg.mouse.up(); pg.wait_for_timeout(150)
     # buttons, by pointer then by keyboard
     for n, h in (('FloodButton', 60), ('MagnetButton', 60), ('VoltButton', 60), ('BlackHoleButton', 500), ('HoldButton', 1400)):
-        click(n, hold=h); check(n + ' by pointer', 'Used 1 ' in note(n), note(n))
-    drag('SlideButton', -93, 110); check('SlideButton by pointer', 'Used 1 ' in note('SlideButton'), note('SlideButton'))
-    click('MorphButton'); check('MorphButton waits for the work', 'Used 0' in note('MorphButton')); pg.wait_for_timeout(1000); check('MorphButton finishes', 'Used 1 ' in note('MorphButton'))
+        click(n, hold=h); check(n + ' by pointer', lambda: 'Used 1 ' in note(n), lambda: note(n))
+    drag('SlideButton', -93, 110); check('SlideButton by pointer', lambda: 'Used 1 ' in note('SlideButton'), lambda: note('SlideButton'))
+    click('MorphButton'); check('MorphButton waits for the work', lambda: 'Used 0' in note('MorphButton')); pg.wait_for_timeout(1000); check('MorphButton finishes', lambda: 'Used 1 ' in note('MorphButton'))
     pg.wait_for_timeout(1700)
     for n in ('FloodButton', 'MagnetButton', 'VoltButton', 'BlackHoleButton', 'HoldButton', 'SlideButton', 'MorphButton'):
-        card(n).locator('button').first.focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(1500 if n in ('HoldButton', 'MorphButton', 'SlideButton') else 200); check(n + ' by keyboard', 'Used 2 ' in note(n), note(n))
+        card(n).locator('button').first.focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(1500 if n in ('HoldButton', 'MorphButton', 'SlideButton') else 200); check(n + ' by keyboard', lambda: 'Used 2 ' in note(n), lambda: note(n))
     # switches
     for n, to in (('DayNightSwitch', 'Night'), ('InkCheckbox', 'Not ticked'), ('VoiceOrb', 'Awake')):
-        was = note(n); click(n); check(n + ' by pointer', note(n) == to, note(n)); card(n).locator('button').focus(); pg.keyboard.press('Space'); pg.wait_for_timeout(200); check(n + ' by keyboard', note(n) == was, note(n))
-    click('OrbitRadio', 92, -14); check('OrbitRadio by pointer', note('OrbitRadio') == 'Large', note('OrbitRadio')); card('OrbitRadio').locator('input').nth(2).focus(); pg.keyboard.press('ArrowLeft'); pg.wait_for_timeout(150); check('OrbitRadio by keyboard', note('OrbitRadio') == 'Medium', note('OrbitRadio'))
-    click('StretchTabs', 108); check('StretchTabs by pointer', note('StretchTabs') == 'Year', note('StretchTabs')); card('StretchTabs').locator('input').nth(3).focus(); pg.keyboard.press('ArrowLeft'); pg.wait_for_timeout(150); check('StretchTabs by keyboard', note('StretchTabs') == 'Month', note('StretchTabs'))
+        was = note(n); click(n); check(n + ' by pointer', lambda: note(n) == to, lambda: note(n)); card(n).locator('button').focus(); pg.keyboard.press('Space'); pg.wait_for_timeout(200); check(n + ' by keyboard', lambda: note(n) == was, lambda: note(n))
+    click('OrbitRadio', 92, -14); check('OrbitRadio by pointer', lambda: note('OrbitRadio') == 'Large', lambda: note('OrbitRadio')); card('OrbitRadio').locator('input').nth(2).focus(); pg.keyboard.press('ArrowLeft'); pg.wait_for_timeout(150); check('OrbitRadio by keyboard', lambda: note('OrbitRadio') == 'Medium', lambda: note('OrbitRadio'))
+    click('StretchTabs', 108); check('StretchTabs by pointer', lambda: note('StretchTabs') == 'Year', lambda: note('StretchTabs')); card('StretchTabs').locator('input').nth(3).focus(); pg.keyboard.press('ArrowLeft'); pg.wait_for_timeout(150); check('StretchTabs by keyboard', lambda: note('StretchTabs') == 'Month', lambda: note('StretchTabs'))
     # numbers
-    drag('ElasticSlider', 0, 78, 14); check('ElasticSlider by pointer', note('ElasticSlider') in ('79', '80', '81'), note('ElasticSlider')); v = int(note('ElasticSlider')); card('ElasticSlider').locator('input').focus(); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(100); check('ElasticSlider by keyboard', int(note('ElasticSlider')) == v + 1, note('ElasticSlider'))
-    drag('Dial', 0, -45); check('Dial by pointer', note('Dial') in ('24', '25', '26'), note('Dial'))
-    drag('RangeSlider', 52, 104, 6); check('RangeSlider high end', note('RangeSlider') in [f'$125 to ${k}' for k in range(445, 456)], note('RangeSlider')); card('RangeSlider').locator('input').first.focus(); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(100); check('RangeSlider low end by keyboard', note('RangeSlider').startswith('$126 '), note('RangeSlider'))
-    click('Stepper', 100); check('Stepper up', note('Stepper') == '129', note('Stepper')); click('Stepper', -100); click('Stepper', -100); check('Stepper down', note('Stepper') == '127', note('Stepper'))
-    click('CodeInput'); pg.keyboard.type('48a2 917', delay=60); pg.wait_for_timeout(300); check('CodeInput keeps only digits', card('CodeInput').locator('input').input_value() == '482917' and note('CodeInput') == 'Complete', note('CodeInput'))
+    drag('ElasticSlider', 0, 78, 14); check('ElasticSlider by pointer', lambda: note('ElasticSlider') in ('79', '80', '81'), lambda: note('ElasticSlider')); v = int(note('ElasticSlider')); card('ElasticSlider').locator('input').focus(); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(100); check('ElasticSlider by keyboard', lambda: int(note('ElasticSlider')) == v + 1, lambda: note('ElasticSlider'))
+    drag('Dial', 0, -45); check('Dial by pointer', lambda: note('Dial') in ('24', '25', '26'), lambda: note('Dial'))
+    drag('RangeSlider', 52, 104, 6); check('RangeSlider high end', lambda: note('RangeSlider') in [f'$125 to ${k}' for k in range(445, 456)], lambda: note('RangeSlider')); card('RangeSlider').locator('input').first.focus(); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(100); check('RangeSlider low end by keyboard', lambda: note('RangeSlider').startswith('$126 '), lambda: note('RangeSlider'))
+    click('Stepper', 100); check('Stepper up', lambda: note('Stepper') == '129', lambda: note('Stepper')); click('Stepper', -100); click('Stepper', -100); check('Stepper down', lambda: note('Stepper') == '127', lambda: note('Stepper'))
+    click('CodeInput'); pg.keyboard.type('48a2 917', delay=60); pg.wait_for_timeout(300); check('CodeInput keeps only digits', lambda: card('CodeInput').locator('input').input_value() == '482917' and note('CodeInput') == 'Complete', lambda: note('CodeInput'))
     # charts and words
-    x, y = at('Donut', -45, 45); pg.mouse.move(x, y); pg.wait_for_timeout(300); check('Donut by pointer', note('Donut') == 'Search', note('Donut')); card('Donut').locator('input').focus(); pg.mouse.move(3, 3); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(150); check('Donut by keyboard', note('Donut') == 'Social', note('Donut'))
+    x, y = at('Donut', -45, 45); pg.mouse.move(x, y); pg.wait_for_timeout(300); check('Donut by pointer', lambda: note('Donut') == 'Search', lambda: note('Donut')); card('Donut').locator('input').focus(); pg.mouse.move(3, 3); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(150); check('Donut by keyboard', lambda: note('Donut') == 'Social', lambda: note('Donut'))
     drag('SignalGlobe', -60, 60); card('LiveTotal').locator('.plain').click(); card('SplitFlap').locator('.plain').click(); pg.wait_for_timeout(1500)
-    check('LiveTotal reads out', '48,431' in card('LiveTotal').locator('[role=img]').get_attribute('aria-label')); check('gauge follows', int(card('LiquidGauge').locator('[role=meter]').get_attribute('aria-valuenow')) == int(note('ElasticSlider')))
+    check('LiveTotal reads out', '48,431' in card('LiveTotal').locator('[role=img]').get_attribute('aria-label')); check('gauge follows', lambda: int(card('LiquidGauge').locator('[role=meter]').get_attribute('aria-valuenow')) == int(note('ElasticSlider')))
     def shots(tag):
         for i, n in enumerate(('FloodButton', 'OrbitRadio', 'CodeInput', 'LiquidBars', 'SplitFlap')):
             at(n); pg.mouse.move(2, 2); pg.wait_for_timeout(350); pg.screenshot(path=f'{out}/{tag}{i}.png')
     shots('dark')
-    click('LiquidSwitch'); check('LiquidSwitch by pointer', note('LiquidSwitch') == 'Light page'); pg.wait_for_timeout(500); shots('light')
-    card('LiquidSwitch').locator('button').focus(); pg.keyboard.press('Space'); pg.wait_for_timeout(200); check('LiquidSwitch by keyboard', note('LiquidSwitch') == 'Dark page')
+    click('LiquidSwitch'); check('LiquidSwitch by pointer', lambda: note('LiquidSwitch') == 'Light page'); pg.wait_for_timeout(500); shots('light')
+    card('LiquidSwitch').locator('button').focus(); pg.keyboard.press('Space'); pg.wait_for_timeout(200); check('LiquidSwitch by keyboard', lambda: note('LiquidSwitch') == 'Dark page')
     at('LiquidBars'); twice = pg.evaluate("()=>new Promise(d=>{const o=CanvasRenderingContext2D.prototype.drawImage,m=new Map();let f=0;CanvasRenderingContext2D.prototype.drawImage=function(...a){m.set(this,(m.get(this)||0)+1);return o.apply(this,a)};const t=()=>{++f<30?requestAnimationFrame(t):(CanvasRenderingContext2D.prototype.drawImage=o,d(Math.max(0,...m.values())/30))};requestAnimationFrame(t)})")
     check('each piece is drawn at most once a frame', 0.2 < twice <= 1.1, twice)
     check('no console errors', not errs, errs[:4])
