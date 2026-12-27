@@ -4,7 +4,7 @@ set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(dirname "$here")"
 kit="${PULSE_KIT:-$root/blood}"
-home="${PULSE_BLOOD_HOME:-$root/.toolchain}"
+home="${PULSE_BLOOD_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/pulse-blood}"
 stage="$home/web-stage"
 export BLOOD_DB="$home/web-store" BLOOD_PKG_CACHE="$home/pkgs" BLOOD_TOOLCHAIN=local BLOOD_JOBS="${BLOOD_JOBS:-2}"
 BLOOD_WASM_LD="$("$here/wasm-ld.sh")"; export BLOOD_WASM_LD

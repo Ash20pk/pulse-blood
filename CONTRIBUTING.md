@@ -12,7 +12,7 @@ For a new piece or a bigger change, open an issue first so nobody builds the sam
 
 ## Set up
 
-You need a Mac with Apple silicon, or Linux. The Blood compiler goes into `.toolchain` in this folder, and nothing is installed system-wide.
+You need a Mac with Apple silicon, or Linux. The Blood compiler goes into `~/.cache/pulse-blood`, and nothing is installed system-wide. Set `PULSE_BLOOD_HOME` to keep it somewhere else.
 
 ```sh
 ./setup.sh                                 # the kit

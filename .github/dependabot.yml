@@ -6,5 +6,8 @@ updates:
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: monthly }
+    ignore:
+      # Follows the oldest Node we support.
+      - { dependency-name: "@types/node", update-types: ["version-update:semver-major"] }
     groups:
       everything: { patterns: ["*"] }

@@ -2,7 +2,7 @@
 # Copies pieces into fresh projects the way a person would, and checks that each project compiles.
 #   examples/check.sh [PIECE...]
 set -e
-root="$(cd "$(dirname "$0")/.." && pwd)"; home="${PULSE_BLOOD_HOME:-$root/.toolchain}"
+root="$(cd "$(dirname "$0")/.." && pwd)"; home="${PULSE_BLOOD_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/pulse-blood}"
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 export BLOOD_DB="$work/store" BLOOD_PKG_CACHE="$home/pkgs" BLOOD_TOOLCHAIN=local BLOOD_JOBS="${BLOOD_JOBS:-2}"
 blood="$home/blood-0.0.24/blood"

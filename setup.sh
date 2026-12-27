@@ -1,10 +1,11 @@
 #!/bin/sh
-# Fetches the pinned tools into .toolchain, checked against known hashes. Nothing is installed system-wide.
+# Fetches the pinned tools into ~/.cache/pulse-blood, checked against known hashes. Nothing is installed system-wide.
+# Set PULSE_BLOOD_HOME to keep them elsewhere, but not inside this checkout: Blood refuses a cache in there.
 #   ./setup.sh        Blood, enough for the kit
 #   ./setup.sh web    Blood and Binaryen, for the React package too
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
-home="${PULSE_BLOOD_HOME:-$here/.toolchain}"
+home="${PULSE_BLOOD_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/pulse-blood}"
 blood=0.0.24 binaryen=version_134.a
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64)
