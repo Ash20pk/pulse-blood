@@ -79,10 +79,14 @@ with sync_playwright() as p:
     check('no console errors', not errs, errs[:4])
     q = b.new_page(viewport={'width': 1180, 'height': 1000}); q.emulate_media(reduced_motion='reduce'); q.goto(url); q.wait_for_timeout(1800)
     n = q.evaluate("()=>new Promise(d=>{let n=0;const o=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(...a){n++;return o.apply(this,a)};setTimeout(()=>d(n),1000)})"); check('reduced motion holds still', n == 0, n)
-    # Five frames a second, as on a very slow computer: 1.1 seconds of holding must still be about that.
-    q = b.new_page(viewport={'width': 1180, 'height': 1000}); q.add_init_script("window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 200)"); q.goto(url); q.wait_for_timeout(1500)
-    h = q.locator('[data-piece=HoldButton]'); r = h.locator('canvas').bounding_box(); q.mouse.move(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); q.mouse.down(); q.wait_for_timeout(2200); q.mouse.up()
-    said = h.locator('figcaption span').inner_text(); check('a slow computer keeps real time', 'Used 1 ' in said, said); q.close()
+    # Five frames a second, as on a very slow computer. Counting frames gives the same answer on any machine:
+    # 1.1 seconds is about 6 of them, but 22 or more if the clock falls behind.
+    q = b.new_page(viewport={'width': 1180, 'height': 1000}); q.add_init_script("window.__n = 0; window.requestAnimationFrame = f => setTimeout(() => { window.__n++; f(performance.now()) }, 200)"); q.goto(url)
+    h = q.locator('[data-piece=HoldButton]'); q.wait_for_function("getComputedStyle(document.querySelector('[data-piece=HoldButton] canvas')).opacity == '1'", timeout=25000)
+    r = h.locator('canvas').bounding_box(); q.mouse.move(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); q.mouse.down(); start = q.evaluate('__n')
+    try: q.wait_for_function("document.querySelector('[data-piece=HoldButton] figcaption span').innerText.includes('Used 1 ')", polling=50, timeout=20000)
+    except Exception: pass
+    n = q.evaluate('__n') - start; q.mouse.up(); check('a slow computer keeps real time', 'Used 1 ' in h.locator('figcaption span').inner_text() and n < 15, f'{n} frames'); print('held for', n, 'slow frames'); q.close()
     m = b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2); m.goto(url); m.wait_for_timeout(1000)
     check('phone has no sideways scroll', m.evaluate('document.documentElement.scrollWidth') <= 390)
     m.locator('[data-piece=CodeInput] canvas').scroll_into_view_if_needed(); m.wait_for_timeout(600); m.screenshot(path=out + '/phone.png')
