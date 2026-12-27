@@ -1,7 +1,7 @@
 {
   "name": "pulse-blood-ui",
   "version": "0.1.0",
-  "description": "Animated interface pieces written in Blood, as React components.",
+  "description": "A complete animated UI kit written in Blood. Charts, sliders, inputs, switches, tabs, buttons, loaders and more, as React components.",
   "keywords": [
     "react",
     "ui",
@@ -11,7 +11,10 @@
     "webassembly",
     "webgl",
     "vessel",
-    "buttons"
+    "ui-kit",
+    "design-system",
+    "charts",
+    "forms"
   ],
   "license": "MIT",
   "author": "Aswin Kumar",

@@ -55,8 +55,8 @@ function Film() {
 export default function Page() {
   const [paper, setPaper] = useState(false)
   return <>
-    <title>Pulse, animated pieces for React</title>
-    <meta name="description" content={`${COUNT} animated buttons, switches, charts and loaders for React, written in Blood.`} />
+    <title>Pulse, an animated UI kit</title>
+    <meta name="description" content={`${COUNT} animated charts, inputs, sliders, switches, tabs and more for React. Part of Pulse, a UI kit of 219 pieces written in Blood.`} />
     <meta name="theme-color" content="#8d0b14" />
     <link rel="icon" href="/pulse.svg" />
     <link rel="preload" href="/type/poster.woff2" as="font" type="font/woff2" crossOrigin="" />
@@ -69,8 +69,8 @@ export default function Page() {
       </nav>
       <div className="open">
         <div className="pitch">
-          <h1>Buttons with a pulse</h1>
-          <p>Pulse is {COUNT} animated pieces for React, written in Blood and drawn on the graphics chip. Every one below is live, so go and poke them.</p>
+          <h1>A UI kit with a pulse</h1>
+          <p>Pulse is 219 animated pieces for whole apps, from forms and charts to navigation and chat, written in Blood. {COUNT} of them work in React today. Those are below, and they are all live, so go and poke them.</p>
           <a className="go" href="#gallery">Play with the pieces</a>
         </div>
         <Film />
@@ -105,7 +105,7 @@ export default function Page() {
     </main>
     <footer>
       <div className="wrap">
-        <p>Pulse is written in Blood and runs in <a href="https://vesseljs.com">Vessel</a>, as does this page. It is <a href="https://github.com/Ash20pk/pulse-blood">open source on GitHub</a>, and there are 192 more pieces to bring over.</p>
+        <p>Pulse is written in Blood and runs in <a href="https://vesseljs.com">Vessel</a>, as does this page. It is <a href="https://github.com/Ash20pk/pulse-blood">open source on GitHub</a>, and you can <a href="https://github.com/Ash20pk/pulse-blood/blob/main/docs/pieces.md">see all 219 pieces there</a>.</p>
         <p>Film music: “Guess Who” and “MTA” by Kevin MacLeod (<a href="https://incompetech.com">incompetech.com</a>), licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, edited with added drums.</p>
       </div>
     </footer>
