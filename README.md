@@ -62,7 +62,7 @@ cd blood
 - **It is young.** Blood is at 0.0.24 and Pulse is pinned to that version.
 - **Tested in** Chrome, Firefox and WebKit (Safari's engine) on a Mac. Not tested yet: real phones, screen readers, Next.js. Reports are very welcome.
 - **Size.** The first piece on a page brings a shared core and font of about 71 KB. Most pieces after that add 3 to 4 KB.
-- **Browsers.** It needs WebGL2, WebAssembly and `DecompressionStream`, which every current browser has.
+- **Browsers.** It needs WebGL2, WebAssembly and `DecompressionStream`, which every current browser has. Without WebGL, plain controls show and still work.
 
 ## Help out
 

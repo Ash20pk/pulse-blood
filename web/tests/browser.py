@@ -7,5 +7,6 @@ def launch(p, kind):
     # Firefox wants a home folder it may write to, so it gets its own.
     home = {**os.environ, 'CFFIXED_USER_HOME': tempfile.mkdtemp()}
     os.makedirs(home['CFFIXED_USER_HOME'] + '/Library/Application Support')
-    more = {'firefox_user_prefs': {'webgl.force-enabled': True}} if kind == 'firefox' and not mac else {}
+    # Without a graphics chip Firefox only draws WebGL on a screen, so on Linux run it under xvfb-run.
+    more = {'headless': False} if kind == 'firefox' and not mac else {}
     return getattr(p, kind).launch(env=home, **more)
