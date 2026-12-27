@@ -23,9 +23,14 @@ with sync_playwright() as p:
     look = lambda: pg.evaluate("getComputedStyle(document.querySelector('.card')).backgroundColor")
     was = look(); pg.locator('.flip button').click(); pg.wait_for_timeout(500); check('white switch', look() == 'rgb(255, 255, 255)' != was, look()); pg.wait_for_timeout(500); pg.locator('#numbers').scroll_into_view_if_needed(); pg.wait_for_timeout(700); pg.screenshot(path=out + '/white.png')
     cut = pg.evaluate("[...document.querySelectorAll('.about pre')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.closest('article').id)"); check('no code is cut off', not cut, cut)
-    pg.evaluate('scrollTo({top:0,behavior:"instant"})'); pg.locator('.play').click(); pg.wait_for_timeout(2500)
-    t = pg.evaluate("(()=>{const v=document.querySelector('video');return [v.currentTime,v.videoWidth,v.error&&v.error.message]})()"); check('film plays', t[0] > 0.3 and t[1] == 1920, t); pg.screenshot(path=out + '/film.png')
-    pg.evaluate("document.querySelector('video').currentTime=60"); pg.wait_for_timeout(1500); check('film can be skipped through', pg.evaluate("document.querySelector('video').currentTime") > 60)
+    pg.evaluate('scrollTo({top:0,behavior:"instant"})'); pg.locator('.play').click()
+    # A slow machine takes a while to start the film, so wait for it to move rather than for a set time.
+    def reaches(t):
+        try: pg.wait_for_function('t=>document.querySelector("video").currentTime>t', arg=t, timeout=20000); return True
+        except Exception: return False
+    going = reaches(0.3)
+    t = pg.evaluate("(()=>{const v=document.querySelector('video');return [v.currentTime,v.videoWidth,v.error&&v.error.message]})()"); check('film plays', going and t[1] == 1920, t); pg.screenshot(path=out + '/film.png')
+    pg.evaluate("document.querySelector('video').currentTime=60"); check('film can be skipped through', reaches(60.2))
     check('no console errors', not errs, errs[:4])
     for tag, w, h in (('phone', 390, 844), ('tablet', 820, 1180), ('laptop', 1280, 720)):
         q = b.new_page(viewport={'width': w, 'height': h}); q.goto(url); q.wait_for_timeout(1800); check(tag + ' has no sideways scroll', q.evaluate('document.documentElement.scrollWidth') <= w); over = q.evaluate("[...document.querySelectorAll('.card')].filter(c=>[...c.querySelectorAll('.copy,.stage>*')].some(e=>e.getBoundingClientRect().right>c.getBoundingClientRect().right-4)).map(c=>c.id)"); check(tag + ' cards hold their contents', not over, over); q.screenshot(path=f'{out}/{tag}.png'); q.close()
