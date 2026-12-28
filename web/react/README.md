@@ -18,6 +18,8 @@ import { LiquidBars, ElasticSlider, DayNightSwitch } from "pulse-blood-ui/react"
 
 They are real controls underneath, so keyboards and forms work, and they hold still for people who ask for less motion. The first piece on a page brings about 71 KB, most others add 3 to 4 KB.
 
+It needs React 18 or later, and works in Vessel and Next.js. In Next.js, server components can use it directly.
+
 [Every component and its options](https://github.com/Ash20pk/pulse-blood/blob/main/docs/react.md) | [Source, and how to help](https://github.com/Ash20pk/pulse-blood)
 
 MIT. Contains the Geist typeface (SIL Open Font License) and parts of Blood (MIT); see THIRD-PARTY-NOTICES.md.

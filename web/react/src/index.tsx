@@ -439,7 +439,9 @@ export function LiquidBars({ data, title, highlight = -1, max, ...p }: Common & 
   const { actor, hover, face, box } = useActor({ ...p, piece: SLOSH, w: 560, h: 260 })
   const top = max ?? Math.max(...rows.map(r => r.value), 1e-9) * 1.05
   const key = JSON.stringify([rows.map(r => clamp(r.value / top, 0, 1)), highlight]), { demo } = p
+  const names = JSON.stringify(rows.map(r => r.label))
   useSoon(() => { actor.current?.words(0, title); actor.current?.words(1, '') }, [title, demo, actor])
+  useSoon(() => { (JSON.parse(names) as string[]).forEach((t, i) => actor.current?.words(i + 2, t)) }, [names, demo, actor])
   useSoon(() => {
     const [bars, best] = JSON.parse(key) as [number[], number]
     actor.current?.numbers(0, [best, ...bars])

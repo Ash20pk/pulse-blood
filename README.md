@@ -65,12 +65,12 @@ export default function Page() {
 }
 ```
 
-The React side has charts, sliders, a range, a dial, a stepper, a code field, switches, tabs, radios, buttons, loaders and text. They are real controls underneath, so keyboards and forms work. It needs React 18 or later, and we build and test it in [Vessel](https://vesseljs.com).
+The React side has charts, sliders, a range, a dial, a stepper, a code field, switches, tabs, radios, buttons, loaders and text. They are real controls underneath, so keyboards and forms work. It needs React 18 or later, and works in [Vessel](https://vesseljs.com), where we build it, and in Next.js.
 
 ## Good to know
 
 - **It is young.** Blood is at 0.0.24 and Pulse is pinned to that version.
-- **Tested in** Chrome, Firefox and WebKit (Safari's engine) on a Mac. Not tested yet: real phones, screen readers, Next.js. Reports are very welcome.
+- **Tested in** Chrome, Firefox and WebKit (Safari's engine) on a Mac. The React side also works in Next.js 14 and 16. Not tested yet: real phones, screen readers. Reports are very welcome.
 - **Size.** The first piece on a page brings a shared core and font of about 71 KB. Most pieces after that add 3 to 4 KB.
 - **Browsers.** It needs WebGL2, WebAssembly and `DecompressionStream`, which every current browser has. Without WebGL, plain controls show and still work.
 

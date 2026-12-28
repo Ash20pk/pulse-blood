@@ -174,8 +174,16 @@ impl pulse.web.Knobs for pulse.charts.Orb {
 }
 
 /// The bar to pick out, or -1, then every bar.
+/// Words. 0: title. 1: the button. 2 and on: a name for each bar.
 impl pulse.web.Knobs for pulse.charts.Slosh {
-    fn words(mut s: pulse.charts.Slosh, at: u32, text: str) { if at == 0 { s.title = text.clone() } else { s.label = text.clone() } }
+    fn words(mut s: pulse.charts.Slosh, at: u32, text: str) {
+        if at == 0 { s.title = text.clone(); return }
+        if at == 1 { s.label = text.clone(); return }
+        let i = (at - 2).to_u64()
+        if i >= 12 { return }
+        while s.names.len() <= i { s.names.push("") }
+        s.names[i] = text.clone()
+    }
     fn numbers(mut s: pulse.charts.Slosh, what: u32, v: [f32]) {
         if v.len() < 1 { return }
         s.best = if v[0] < 0.0 { 99 } else { v[0].to_u64() }
