@@ -7,6 +7,8 @@ pub struct Slosh {
     pub label: str = "New data"
     /// 0..1 each.
     pub bars: Vec<f32> = [0.42, 0.66, 0.5, 0.82, 0.6, 0.93, 0.72, 0.55, 0.8]
+    /// Written under each bar. When they would touch, some are left out.
+    pub names: Vec<str> = []
     /// The one to pick out.
     pub best: u64 = 5
     tilt: f32 = 0.0
@@ -40,6 +42,15 @@ impl pulse.Piece for Slosh {
             let x = 24.0 + q * (w + 12.0)
             p.box(x, 74.0, w, h, 13.0, pulse.hex(0x1e1922))
             p.liquid(f, x, 74.0, w, h, 13.0, u, 2.0 + pulse.min(6.0, pulse.abs(s.level[i].v) * 5.0), lean, if i == s.best { p.theme.bright } else { pulse.mix(p.theme.accent, pulse.hex(0x000000), 0.135) })
+        }
+        // Every second name, or every third, until they fit.
+        let named = if s.names.len() < n { s.names.len() } else { n }
+        let widest = 0.0
+        for i in 0..named { widest = pulse.max(widest, p.width(s.names[i], 13.0, .Regular)) }
+        let skip: u64 = 1
+        while skip < n && widest + 8.0 > (w + 12.0) * skip.to_f32() { skip += 1 }
+        for i in 0..named {
+            if i % skip == 0 { p.tx(s.names[i], 24.0 + i.to_f32() * (w + 12.0) + w * 0.5, 74.0 + h + 20.0, 13.0, p.theme.soft) }
         }
         p.bold(s.title, 24.0, 40.0, 15.0, .Left, p.theme.text)
         if !button { return .Idle }
