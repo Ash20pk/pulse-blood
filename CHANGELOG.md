@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Pulse is on Blood 0.0.25.
+- Pulse is on Blood 0.0.26.
 
 ## 0.1.1
 

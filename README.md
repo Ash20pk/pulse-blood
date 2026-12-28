@@ -69,7 +69,7 @@ The React side has charts, sliders, a range, a dial, a stepper, a code field, sw
 
 ## Good to know
 
-- **It is young.** Blood is at 0.0.25 and Pulse is pinned to that version.
+- **It is young.** Blood is at 0.0.26 and Pulse is pinned to that version.
 - **Tested in** Chrome, Firefox and WebKit (Safari's engine) on a Mac. The React side also works in Next.js 14 and 16. Not tested yet: real phones, screen readers. Reports are very welcome.
 - **Size.** The first piece on a page brings a shared core and font of about 71 KB. Most pieces after that add 3 to 4 KB.
 - **Browsers.** It needs WebGL2, WebAssembly and `DecompressionStream`, which every current browser has. Without WebGL, plain controls show and still work.
