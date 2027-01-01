@@ -124,6 +124,7 @@ jobs:
           for port in 4317 4318; do curl -sf --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://localhost:$port/; done
           xvfb-run -a "$RUNNER_TEMP/py/bin/python" tests/walk.py http://localhost:4317/ "$RUNNER_TEMP/out" ${{ matrix.browser }}
           xvfb-run -a "$RUNNER_TEMP/py/bin/python" tests/plain.py http://localhost:4317/ "$RUNNER_TEMP/out" ${{ matrix.browser }}
+          xvfb-run -a "$RUNNER_TEMP/py/bin/python" tests/plain.py http://localhost:4317/ "$RUNNER_TEMP/out" ${{ matrix.browser }} crash
           xvfb-run -a "$RUNNER_TEMP/py/bin/python" tests/site.py http://localhost:4318/ "$RUNNER_TEMP/out" ${{ matrix.browser }}
       - if: failure()
         uses: actions/upload-artifact@v7

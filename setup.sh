@@ -6,16 +6,16 @@
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 home="${PULSE_BLOOD_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/pulse-blood}"
-blood=0.0.26 binaryen=version_134.a
+blood=0.0.30 binaryen=version_134.a
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64)
-    b_name=macos-arm64 b_sum=d057a989731a975d68da322a5cee546b72dff5a0553ae9a7df0bf3cdbe2bf028
+    b_name=macos-arm64 b_sum=302e8fa1c7cdf15822870f8c4577eb7fd1f4796f06beedba6f545f2ac55007ed
     y_name=arm64-macos y_sum=59b85a599916ea2956cf2cd83d7daf26911b3aa695c2102bb1daf39b818d732c ;;
   Linux-x86_64)
-    b_name=linux-x86_64 b_sum=48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6
+    b_name=linux-x86_64 b_sum=634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab
     y_name=x86_64-linux y_sum=1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd ;;
   Linux-aarch64)
-    b_name=linux-arm64 b_sum=5dfb7513c951b806aa32caf6c2bfedefd07e509571634624f5f27062ad219870
+    b_name=linux-arm64 b_sum=db755c912a1de54152ba1cb7bebcc0cf7266356416df4f29e650df3bae96a387
     y_name=aarch64-linux y_sum=9dee1c7735f4aaff2a18bd62b6087147f49dff66e709de436ffa7560a208c4df ;;
   *) echo "setup: no Blood build for $(uname -s) $(uname -m)" >&2; exit 1 ;;
 esac

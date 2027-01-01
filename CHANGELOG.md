@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Pulse is on Blood 0.0.26.
+- Pulse is on Blood 0.0.30. If you copied pieces into a Blood app, add `Dep { name: "ui.tokens", source: .Blood }` to its `package.blood` when you move. On a Mac, Blood now needs Apple Clang 17 or newer.
+- React: smaller downloads. The first piece on a page brings about 69 KB instead of 71, and most pieces after that add 2 to 3 KB instead of 3 to 4.
+- React: if the Blood module ever crashes, the pieces on the page fall back to their plain controls and keep working.
 
 ## 0.1.1
 
