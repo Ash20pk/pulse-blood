@@ -1,4 +1,4 @@
-import { LiquidSwitch } from "pulse-blood/react"
+import { LiquidSwitch } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

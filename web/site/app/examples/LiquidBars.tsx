@@ -1,4 +1,4 @@
-import { LiquidBars } from "pulse-blood/react"
+import { LiquidBars } from "pulse-blood-ui/react"
 
 const months = [
   { label: "Jan", value: 42 }, { label: "Feb", value: 66 }, { label: "Mar", value: 50 },

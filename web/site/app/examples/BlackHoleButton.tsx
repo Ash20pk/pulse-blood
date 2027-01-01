@@ -1,4 +1,4 @@
-import { BlackHoleButton } from "pulse-blood/react"
+import { BlackHoleButton } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

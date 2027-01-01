@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { MoltenProgress } from "pulse-blood/react"
+import { MoltenProgress } from "pulse-blood-ui/react"
 
 export default function Example() {
   const [done, setDone] = useState(20)

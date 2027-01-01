@@ -1,4 +1,4 @@
-import { LiquidGauge } from "pulse-blood/react"
+import { LiquidGauge } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

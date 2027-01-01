@@ -170,7 +170,7 @@ let last = 0
 let calm: MediaQueryList | undefined
 
 function tick(now: number) {
-  const dt = Math.min(Math.max((now - last) / 1000, 0.001), 0.05)
+  const dt = Math.min(Math.max((now - last) / 1000, 0.001), 0.5)
   last = now
   // `frame` stays set meanwhile: a piece that wakes itself or another one here must not start a second loop.
   try { for (const a of [...awake]) a.run(now, dt) }
@@ -273,7 +273,12 @@ export class Actor {
         if (this.piece.paper) this.dress(this.look)
       }
     }
-    const did = e.step(this.seat, dt, calm!.matches)
+    // Springs need short steps, so a slow frame takes several. That way a second lasts a second on any computer.
+    const steps = Math.ceil(dt / 0.05), did: Did[] = []
+    for (let i = 0; i < steps; i++) {
+      const d = e.step(this.seat, dt / steps, calm!.matches)
+      if (d) did.push(d)
+    }
     const mesh = e.paint()
     const box = c.clientWidth || this.w
     const k = Math.min(devicePixelRatio || 1, 3) * box / this.w
@@ -288,7 +293,7 @@ export class Actor {
     } else if (!this.steadyAt) this.steadyAt = now
     // Nothing has moved for a while, so stop spending power until something happens.
     else if (!this.demo && now - this.steadyAt > 600) awake.delete(this)
-    if (did) this.onDid(did)
+    for (const d of did) this.onDid(d)
   }
 
   private same(b: Uint32Array) {

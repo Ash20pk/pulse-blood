@@ -1,4 +1,4 @@
-import { DayNightSwitch } from "pulse-blood/react"
+import { DayNightSwitch } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

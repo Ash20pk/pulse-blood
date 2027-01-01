@@ -40,7 +40,10 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install playwright && playwright install chrome firefox webkit
 npm run demo &
 python tests/walk.py http://localhost:4317/ /tmp/pulse chrome      # or firefox, webkit
+python tests/plain.py http://localhost:4317/ /tmp/pulse chrome     # the same page without WebGL
 ```
+
+On Linux without a graphics chip, put `xvfb-run -a` in front of the Firefox ones.
 
 ## Pull requests
 

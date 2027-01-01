@@ -1,4 +1,4 @@
-import { Donut } from "pulse-blood/react"
+import { Donut } from "pulse-blood-ui/react"
 
 const visits = [
   { label: "Direct", value: 38, color: "#cf1b2b" },

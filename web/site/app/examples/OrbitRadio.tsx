@@ -1,4 +1,4 @@
-import { OrbitRadio } from "pulse-blood/react"
+import { OrbitRadio } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

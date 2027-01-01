@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type { CSSProperties } from "react"
-import { LiquidSwitch } from "pulse-blood/react"
+import { LiquidSwitch } from "pulse-blood-ui/react"
 import { Creature } from "./creature-view"
 import { GALLERY } from "./gallery"
 import type { Piece } from "./gallery"
@@ -55,8 +55,8 @@ function Film() {
 export default function Page() {
   const [paper, setPaper] = useState(false)
   return <>
-    <title>Pulse, animated pieces for React</title>
-    <meta name="description" content={`${COUNT} animated buttons, switches, charts and loaders for React, written in Blood.`} />
+    <title>Pulse, an animated UI kit</title>
+    <meta name="description" content={`${COUNT} animated charts, inputs, sliders, switches, tabs and more for React. Part of Pulse, a UI kit of 219 pieces written in Blood.`} />
     <meta name="theme-color" content="#8d0b14" />
     <link rel="icon" href="/pulse.svg" />
     <link rel="preload" href="/type/poster.woff2" as="font" type="font/woff2" crossOrigin="" />
@@ -69,8 +69,8 @@ export default function Page() {
       </nav>
       <div className="open">
         <div className="pitch">
-          <h1>Buttons with a pulse</h1>
-          <p>Pulse is {COUNT} animated pieces for React, written in Blood and drawn on the graphics chip. Every one below is live, so go and poke them.</p>
+          <h1>A UI kit with a pulse</h1>
+          <p>Pulse is 219 animated pieces for whole apps, from forms and charts to navigation and chat, written in Blood. {COUNT} of them work in React today. Those are below, and they are all live, so go and poke them.</p>
           <a className="go" href="#gallery">Play with the pieces</a>
         </div>
         <Film />
@@ -92,8 +92,8 @@ export default function Page() {
           <div className="head"><h2>Set up</h2></div>
           <ol>
             <li><h3>Start a Vessel app</h3><p>Skip this if you have one.</p><pre tabIndex={0}><code>npx create-vessel-app my-app</code></pre></li>
-            <li><h3>Add Pulse</h3><p>It brings its own font and needs nothing else.</p><pre tabIndex={0}><code>npm install pulse-blood</code></pre></li>
-            <li><h3>Use a piece</h3><p>Paste this in, or copy any example above.</p><pre tabIndex={0}><code>{`import { VoltButton } from "pulse-blood/react"\n\n<VoltButton onPress={save}>Save</VoltButton>`}</code></pre></li>
+            <li><h3>Add Pulse</h3><p>It brings its own font and needs nothing else.</p><pre tabIndex={0}><code>npm install pulse-blood-ui</code></pre></li>
+            <li><h3>Use a piece</h3><p>Paste this in, or copy any example above.</p><pre tabIndex={0}><code>{`import { VoltButton } from "pulse-blood-ui/react"\n\n<VoltButton onPress={save}>Save</VoltButton>`}</code></pre></li>
           </ol>
           <dl>
             <div><dt>Small downloads</dt><dd>The first piece on a page brings a shared core of about 71 KB. Most pieces after that add 3 to 4 KB.</dd></div>
@@ -105,7 +105,7 @@ export default function Page() {
     </main>
     <footer>
       <div className="wrap">
-        <p>Pulse is written in Blood and runs in <a href="https://vesseljs.com">Vessel</a>, as does this page. It is <a href="https://github.com/Ash20pk/pulse-blood">open source on GitHub</a>, and there are 192 more pieces to bring over.</p>
+        <p>Pulse is written in Blood and runs in <a href="https://vesseljs.com">Vessel</a>, as does this page. It is <a href="https://github.com/Ash20pk/pulse-blood">open source on GitHub</a>, and you can <a href="https://github.com/Ash20pk/pulse-blood/blob/main/docs/pieces.md">see all 219 pieces there</a>.</p>
         <p>Film music: “Guess Who” and “MTA” by Kevin MacLeod (<a href="https://incompetech.com">incompetech.com</a>), licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, edited with added drums.</p>
       </div>
     </footer>

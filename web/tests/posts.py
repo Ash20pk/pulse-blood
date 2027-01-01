@@ -1,10 +1,11 @@
 """Takes the pictures for posting, from the real site.  posts.py URL OUT wide|tall"""
 import os, sys
 from playwright.sync_api import sync_playwright
+from browser import launch
 url, out, shape = sys.argv[1:4]; os.makedirs(out, exist_ok=True)
 view, dsf = (({'width': 1600, 'height': 900}, 2) if shape == 'wide' else ({'width': 720, 'height': 900}, 1.5))
 with sync_playwright() as p:
-    b = p.chromium.launch(channel='chrome', args=['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] if sys.platform == 'darwin' else ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+    b = launch(p, 'chrome')
     pg = b.new_page(viewport=view, device_scale_factor=dsf); pg.goto(url); pg.wait_for_timeout(2500)
     def box(n): return pg.locator(f'#{n} canvas').bounding_box()
     def to(n, dx=0, dy=0): r = box(n); pg.mouse.move(r['x'] + r['width'] / 2 + dx, r['y'] + r['height'] / 2 + dy)

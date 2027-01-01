@@ -1,4 +1,4 @@
-import { SignalGlobe } from "pulse-blood/react"
+import { SignalGlobe } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

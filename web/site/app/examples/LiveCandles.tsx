@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { LiveCandles } from "pulse-blood/react"
+import { LiveCandles } from "pulse-blood-ui/react"
 
 // Made-up prices. Swap in your own feed.
 type Bar = { open: number; close: number; high: number; low: number }

@@ -1,4 +1,4 @@
-import { VoltButton } from "pulse-blood/react"
+import { VoltButton } from "pulse-blood-ui/react"
 
 export default function Example() {
   return (

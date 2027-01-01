@@ -4,8 +4,8 @@ import {
   BlackHoleButton, CodeInput, DayNightSwitch, Dial, Donut, ElasticSlider, FloodButton, HoldButton, InkCheckbox, LiquidBars, LiquidGauge,
   LiquidSwitch, LiveCandles, LiveTotal, MagnetButton, MoltenProgress, MorphButton, OrbitRadio, PulseLoader, RangeSlider, SignalGlobe,
   SlideButton, SplitFlap, Stepper, StretchTabs, VoiceOrb, VoltButton,
-} from "pulse-blood/react"
-import type { Bar } from "pulse-blood/react"
+} from "pulse-blood-ui/react"
+import type { Bar } from "pulse-blood-ui/react"
 import "./style.css"
 
 const TRAFFIC = [

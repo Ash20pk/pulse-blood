@@ -1,14 +1,36 @@
 # Pulse for React
 
 ```sh
-npm install pulse-blood
+npm install pulse-blood-ui
 ```
 
 ```tsx
-import { DayNightSwitch } from "pulse-blood/react"
+import { DayNightSwitch } from "pulse-blood-ui/react"
 ```
 
 Every component is a client component and needs React 18 or later. On the server it renders the real control underneath, and the drawing starts in the browser.
+
+## In Next.js
+
+Install it and import it. There is nothing to configure, and the package marks itself as client code, so a server component can use it directly:
+
+```tsx
+// app/page.tsx
+import { LiquidBars } from "pulse-blood-ui/react"
+
+export default async function Page() {
+  const data = await getSales()
+  return <LiquidBars title="Sales" data={data} />
+}
+```
+
+A server component can't pass functions, so anything with `onChange` or `onPress` goes in a file that starts with `"use client"`. That is a Next.js rule for every library.
+
+Tested with Next.js 16 (Turbopack and webpack) and Next.js 14 with React 18, using the app router.
+
+## Content security policy
+
+If your site sends a `Content-Security-Policy` with a `script-src`, add `'wasm-unsafe-eval'` to it. It allows WebAssembly and nothing else. Without it, people get the plain controls, which still work.
 
 ## Options every component takes
 

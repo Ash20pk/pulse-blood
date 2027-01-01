@@ -4,7 +4,7 @@
 blood/      the kit: 219 pieces, the drawing code, a gallery, the `pulse` command
 web/
   blood/    the thin layer between the pieces and a web page
-  react/    the npm package, pulse-blood
+  react/    the npm package, pulse-blood-ui
   demo/     a plain page with all 27 components, used by the tests
   site/     the website
   tests/    tests that use the pages like a person would
