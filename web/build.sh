@@ -6,7 +6,7 @@ root="$(dirname "$here")"
 kit="${PULSE_KIT:-$root/blood}"
 home="${PULSE_BLOOD_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/pulse-blood}"
 stage="$home/web-stage"
-export BLOOD_DB="$home/web-store" BLOOD_PKG_CACHE="$home/pkgs" BLOOD_TOOLCHAIN=local BLOOD_JOBS="${BLOOD_JOBS:-2}"
+export BLOOD_DB="$home/web-store-0.0.30" BLOOD_PKG_CACHE="$home/pkgs" BLOOD_TOOLCHAIN=local BLOOD_JOBS="${BLOOD_JOBS:-2}"
 BLOOD_WASM_LD="$("$here/wasm-ld.sh")"; export BLOOD_WASM_LD
 mkdir -p "$stage/web" "$stage/build" "$here/react/wasm"
 rsync -a --delete "$kit/kit" "$stage/"
