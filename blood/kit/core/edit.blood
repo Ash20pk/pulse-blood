@@ -151,7 +151,7 @@ pub fn Edit.paint(mut e: pulse.Edit, mut p: pulse.Pen, f: pulse.Frame, l: pulse.
     let left = l.x - e.slide
     p.save()
     p.clip_box(l.x - 2.0, l.y - l.size, l.w + 4.0, l.size * 2.0, 0.0)
-    if f.focus && !e.field.selection.empty() {
+    if f.focus && e.field.selection.anchor != e.field.selection.caret {
         let a = left + reach(e, p, l, e.field.selection.start())
         let b = left + reach(e, p, l, e.field.selection.end())
         p.box(a, l.y - l.size * 0.72, b - a, l.size * 1.44, 4.0, pulse.fade(p.theme.accent, 0.55))

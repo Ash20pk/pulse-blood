@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Pulse is on Blood 0.0.26.
+
 ## 0.1.1
 
 - `LiquidBars` now writes each bar's label under it. Before, only screen readers got them.

@@ -2,8 +2,8 @@
 # Runs the pinned Blood compiler for this kit. Run ../setup.sh once first.
 # The compiler, its store and its package cache live in ~/.cache/pulse-blood, or in $PULSE_BLOOD_HOME.
 home="${PULSE_BLOOD_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/pulse-blood}"
-[ -x "$home/blood-0.0.24/blood" ] || { echo "Blood is not here yet. Run ./setup.sh in the repository's top folder." >&2; exit 1; }
+[ -x "$home/blood-0.0.26/blood" ] || { echo "Blood is not here yet. Run ./setup.sh in the repository's top folder." >&2; exit 1; }
 export BLOOD_DB="$home/store" BLOOD_PKG_CACHE="$home/pkgs" BLOOD_TOOLCHAIN=local
 # Two workers keep a laptop cool; raise it with BLOOD_JOBS=8.
 export BLOOD_JOBS="${BLOOD_JOBS:-2}"
-exec "$home/blood-0.0.24/blood" "$@"
+exec "$home/blood-0.0.26/blood" "$@"

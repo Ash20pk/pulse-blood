@@ -20,6 +20,6 @@ cp "$here/blood/stage.blood" "$here/blood/knobs.blood" "$stage/web/"
   while read -r name type; do sed -e "s/@NAME@/$name/g" -e "s/@TYPE@/$type/g" "$here/blood/door.tmpl"; done < "$here/blood/pieces.txt"
 } > "$stage/web/doors.blood"
 cd "$stage"
-"$home/blood-0.0.24/blood" --all-errors check
-"$home/blood-0.0.24/blood" build pulse.web --target wasm32-unknown-unknown --emit cdylib --symbols --opt "${OPT:-3}" -o build/web.wasm
+"$home/blood-0.0.26/blood" --all-errors check
+"$home/blood-0.0.26/blood" build pulse.web --target wasm32-unknown-unknown --emit cdylib --symbols --opt "${OPT:-3}" -o build/web.wasm
 python3 "$here/split.py" "${BINARYEN:-$home/binaryen/bin}" build/web.wasm "$here/react/wasm"
