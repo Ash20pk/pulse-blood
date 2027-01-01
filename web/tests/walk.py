@@ -15,6 +15,24 @@ def check(name, good, extra=''):
     if callable(extra): extra = extra()
     if not good: bad += 1
     if not good or '-v' in sys.argv: print('ok  ' if good else 'FAIL', name, extra)
+# Draws needles of triangles with the page's own shaders, a tenth of a pixel apart: how many pixels show, and how many lie past the tip.
+KEEP = "const was = WebGL2RenderingContext.prototype.shaderSource; window.shaders = []; WebGL2RenderingContext.prototype.shaderSource = function (s, t) { shaders.push(t); return was.call(this, s, t) }"
+NEEDLE = """() => {
+  const g = Object.assign(document.createElement('canvas'), { width: 64, height: 160 }).getContext('webgl2'), made = g.createProgram()
+  const pair = [shaders.find(t => t.includes('in uint sharp')), shaders.find(t => t.includes('flat in vec2 A'))]
+  pair.forEach((t, i) => { const s = g.createShader(i ? g.FRAGMENT_SHADER : g.VERTEX_SHADER); g.shaderSource(s, t); g.compileShader(s); g.attachShader(made, s) })
+  g.linkProgram(made); g.useProgram(made)
+  for (const n of ['size', 'px']) g.uniform2f(g.getUniformLocation(made, n), 64, 160)
+  for (let i = 3; i < 6; i++) g.vertexAttrib4f(i, 1, 1, 1, 1)
+  g.vertexAttribI4ui(6, 32, 0, 0, 0)
+  const d = new Uint8Array(64 * 160 * 4); let all = 0, past = 0
+  for (let x = 30; x < 31; x += 0.1) {
+    ;[[x, 150], [x, 53], [x + 0.4, 40]].forEach((at, i) => g.vertexAttrib2f(i, ...at))
+    g.clear(g.COLOR_BUFFER_BIT); g.drawArrays(g.TRIANGLES, 0, 6); g.readPixels(0, 0, 64, 160, g.RGBA, g.UNSIGNED_BYTE, d)
+    for (let i = 0; i < 64 * 160; i++) if (d[i * 4 + 3] > 8) { all++; if (159 - (i / 64 | 0) < 38) past++ }
+  }
+  return [all, past]
+}"""
 with sync_playwright() as p:
     b = launch(p, kind)
     pg = b.new_page(viewport={'width': 1180, 'height': 1000}, device_scale_factor=2)
@@ -22,7 +40,7 @@ with sync_playwright() as p:
     # Firefox says this about any page that uses its built-in unzip, even an empty one.
     own = lambda t: kind == 'firefox' and 'execution of microtasks on this page was reordered' in t
     pg.on('console', lambda m: errs.append(m.text[:300]) if m.type in ('error', 'warning') and not own(m.text) else None); pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
-    pg.goto(url)
+    pg.add_init_script(KEEP); pg.goto(url)
     try: pg.wait_for_function("(()=>{const c=[...document.querySelectorAll('canvas')];return c.length==27&&c.every(x=>getComputedStyle(x).opacity=='1')})()", timeout=25000)
     except Exception:
         pg.screenshot(path=out + '/stuck.png'); print('FAIL the pictures never appeared', errs[:4]); sys.exit(1)
@@ -76,6 +94,7 @@ with sync_playwright() as p:
     card('LiquidSwitch').locator('button').focus(); pg.keyboard.press('Space'); pg.wait_for_timeout(200); check('LiquidSwitch by keyboard', lambda: note('LiquidSwitch') == 'Dark page')
     at('LiquidBars'); twice = pg.evaluate("()=>new Promise(d=>{const o=CanvasRenderingContext2D.prototype.drawImage,m=new Map();let f=0;CanvasRenderingContext2D.prototype.drawImage=function(...a){m.set(this,(m.get(this)||0)+1);return o.apply(this,a)};const t=()=>{++f<30?requestAnimationFrame(t):(CanvasRenderingContext2D.prototype.drawImage=o,d(Math.max(0,...m.values())/30))};requestAnimationFrame(t)})")
     check('each piece is drawn at most once a frame', 0.2 < twice <= 1.1, twice)
+    needle = pg.evaluate(NEEDLE); check('a sharp tip stops where it ends', needle[0] > 400 and needle[1] == 0, needle)
     check('no console errors', not errs, errs[:4])
     q = b.new_page(viewport={'width': 1180, 'height': 1000}); q.emulate_media(reduced_motion='reduce'); q.goto(url); q.wait_for_timeout(1800)
     n = q.evaluate("()=>new Promise(d=>{let n=0;const o=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(...a){n++;return o.apply(this,a)};setTimeout(()=>d(n),1000)})"); check('reduced motion holds still', n == 0, n)
