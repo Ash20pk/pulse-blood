@@ -42,10 +42,10 @@ function useActor({ piece, w, h, width = w, height = h, scale = 1, look, demo = 
   useSoon(() => { heard.current = did })
 
   useSoon(() => {
-    const a = new Actor(canvas.current!, piece, width, height, demo, () => setReady(true), e => { console.error(e); setFailed(true) })
+    const a = new Actor(canvas.current!, piece, width, height, demo, () => setReady(true), e => { console.error(e); setReady(false); setFailed(true) })
     a.onDid = d => heard.current?.(d)
     actor.current = a
-    return () => { a.stop(); actor.current = null; setReady(false) }
+    return () => { a.stop(); actor.current = null; setReady(false); setFailed(false) }
     // Size changes go through `size`, below, so the piece keeps its state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [piece, demo])

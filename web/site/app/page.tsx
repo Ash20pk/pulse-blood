@@ -96,7 +96,7 @@ export default function Page() {
             <li><h3>Use a piece</h3><p>Paste this in, or copy any example above.</p><pre tabIndex={0}><code>{`import { VoltButton } from "pulse-blood-ui/react"\n\n<VoltButton onPress={save}>Save</VoltButton>`}</code></pre></li>
           </ol>
           <dl>
-            <div><dt>Small downloads</dt><dd>The first piece on a page brings a shared core of about 71 KB. Most pieces after that add 3 to 4 KB.</dd></div>
+            <div><dt>Small downloads</dt><dd>The first piece on a page brings a shared core of about 69 KB. Most pieces after that add 2 to 3 KB.</dd></div>
             <div><dt>Rests when you do</dt><dd>Pieces stop drawing when nothing moves or they scroll away, and hold still for people who ask for less motion.</dd></div>
             <div><dt>Works without a mouse</dt><dd>Buttons, switches, sliders and fields are real ones underneath, so the keyboard works on all of them.</dd></div>
           </dl>

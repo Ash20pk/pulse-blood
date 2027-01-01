@@ -49,6 +49,7 @@ class Engine {
   private out: number
   private mesh = 0
   private room = 0
+  dead = false
 
   constructor(e: Core, font: Uint8Array) {
     this.e = e
@@ -127,6 +128,16 @@ class Engine {
     }
     return new Uint8Array(this.e.memory.buffer, this.mesh, n * STRIDE)
   }
+}
+
+/** After a crash Blood refuses every later call into the module. So each piece in it falls back to its plain control, and pieces opened later get a new module. */
+function lost(engine: Engine | undefined, why: unknown) {
+  if (!(why instanceof WebAssembly.RuntimeError)) throw why
+  if (!engine || engine.dead) return
+  engine.dead = true
+  core = undefined
+  parts.clear()
+  for (const a of [...actors]) a.drop(engine, why)
 }
 
 // ---- colours
@@ -209,7 +220,7 @@ export class Actor {
   onDid: (d: Did) => void = () => {}
   hold = false
 
-  constructor(readonly canvas: HTMLCanvasElement, private piece: Piece, private w: number, private h: number, private demo: boolean, onReady: () => void, onFail: (e: unknown) => void) {
+  constructor(readonly canvas: HTMLCanvasElement, private piece: Piece, private w: number, private h: number, private demo: boolean, onReady: () => void, private onFail: (e: unknown) => void) {
     this.ctx = canvas.getContext('2d')!
     calm ??= matchMedia('(prefers-reduced-motion: reduce)')
     const poke = () => this.wake()
@@ -222,17 +233,23 @@ export class Actor {
       if (this.gone) return
       painter ??= new Painter(() => { for (const a of actors) { a.before = undefined; a.wake() } })
       this.engine = e
-      this.seat = e.open(piece.name, this.w, this.h, demo)
-      for (const f of this.todo.splice(0)) f(e, this.seat)
       actors.add(this)
+      try {
+        this.seat = e.open(piece.name, this.w, this.h, demo)
+        for (const f of this.todo.splice(0)) f(e, this.seat)
+      } catch (why) {
+        this.drop(e, why)
+        lost(e, why)
+        return
+      }
       this.wake()
       onReady()
     }).catch(onFail)
   }
 
   private tell(f: (e: Engine, s: Seat) => void) {
-    if (this.engine) f(this.engine, this.seat)
-    else this.todo.push(f)
+    if (this.engine) { try { f(this.engine, this.seat) } catch (why) { lost(this.engine, why) } }
+    else if (!this.gone) this.todo.push(f)
     this.wake()
   }
   private wake() {
@@ -275,11 +292,14 @@ export class Actor {
     }
     // Springs need short steps, so a slow frame takes several. That way a second lasts a second on any computer.
     const steps = Math.ceil(dt / 0.05), did: Did[] = []
-    for (let i = 0; i < steps; i++) {
-      const d = e.step(this.seat, dt / steps, calm!.matches)
-      if (d) did.push(d)
-    }
-    const mesh = e.paint()
+    let mesh: Uint8Array
+    try {
+      for (let i = 0; i < steps; i++) {
+        const d = e.step(this.seat, dt / steps, calm!.matches)
+        if (d) did.push(d)
+      }
+      mesh = e.paint()
+    } catch (why) { lost(e, why); return }
     const box = c.clientWidth || this.w
     const k = Math.min(devicePixelRatio || 1, 3) * box / this.w
     const pw = Math.max(1, Math.round(this.w * k)), ph = Math.max(1, Math.round(this.h * k))
@@ -308,8 +328,19 @@ export class Actor {
     awake.delete(this)
     actors.delete(this)
     for (const s of this.stops) s()
-    if (this.engine) this.engine.close(this.seat)
+    const e = this.engine
     this.engine = undefined
+    if (e) { try { e.close(this.seat) } catch (why) { lost(e, why) } }
+  }
+
+  /** The module is gone. */
+  drop(from: Engine, why: unknown) {
+    if (this.engine !== from) return
+    this.gone = true
+    this.engine = undefined
+    awake.delete(this)
+    actors.delete(this)
+    this.onFail(why)
   }
 }
 const actors = new Set<Actor>()
