@@ -52,6 +52,10 @@ float edge(vec2 pt, vec2 p, vec2 q, float sgn, float aa, bool hard) {
   vec2 dir = (q - p) * sgn;
   return d > 0.0 || (d == 0.0 && (dir.y < 0.0 || (dir.y == 0.0 && dir.x > 0.0))) ? 1.0 : 0.0;
 }
+float away(vec2 pt, vec2 p, vec2 q) {
+  vec2 e = q - p, d = pt - p;
+  return length(d - e * clamp(dot(d, e) / max(dot(e, e), 1e-10), 0.0, 1.0));
+}
 void main() {
   // Worked out from the pixel itself, so two triangles that share an edge always agree about it.
   vec2 pt = vec2(gl_FragCoord.x / px.x, 1.0 - gl_FragCoord.y / px.y) * size;
@@ -60,6 +64,8 @@ void main() {
   float area = cross2(e0, C - A), sgn = area >= 0.0 ? 1.0 : -1.0, aa = 0.5 / max(scale, 1.0);
   float cov = min(edge(pt, A, B, sgn, aa, (S & 8u) != 0u), min(edge(pt, B, C, sgn, aa, (S & 16u) != 0u), edge(pt, C, A, sgn, aa, (S & 32u) != 0u)));
   if (cov <= 0.0005) discard;
+  // Softened sides run on past a sharp tip, where the fade would show as a thin line. Stop it there.
+  if (cov <= 0.5 && min(away(pt, A, B), min(away(pt, B, C), away(pt, C, A))) > aa * 1.5) discard;
   if (even == 1u) { ink = IA * cov; return; }
   float wa = cross2(e1, pt - B) / area, wc = cross2(e0, pt - A) / area;
   vec3 w = max(vec3(wa, 1.0 - wa - wc, wc), vec3(0.0));

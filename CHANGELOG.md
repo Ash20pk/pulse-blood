@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- React: no more thin lines past sharp corners. They showed above full bars in `LiquidBars`, and as stray dots around letters in most pieces.
+
 ## 0.1.2
 
 - Pulse is on Blood 0.0.30. If you copied pieces into a Blood app, add `Dep { name: "ui.tokens", source: .Blood }` to its `package.blood` when you move. On a Mac, Blood now needs Apple Clang 17 or newer.
