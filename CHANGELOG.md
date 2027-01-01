@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3
 
 - React: no more thin lines past sharp corners. They showed above full bars in `LiquidBars`, and as stray dots around letters in most pieces.
 

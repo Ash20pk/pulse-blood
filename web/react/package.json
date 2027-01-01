@@ -1,6 +1,6 @@
 {
   "name": "pulse-blood-ui",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "A complete animated UI kit written in Blood. Charts, sliders, inputs, switches, tabs, buttons, loaders and more, as React components.",
   "keywords": [
     "react",
